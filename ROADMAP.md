@@ -46,9 +46,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 1 (Каркас + Математика ВПР-2027)
-- **Выполнено шагов:** 6 / 8
-- **Следующий шаг к выполнению:** Шаг 7
-- **Последний коммит:** Шаг 6 (хеш в отчёте)
+- **Выполнено шагов:** 7 / 8
+- **Следующий шаг к выполнению:** Шаг 8
+- **Последний коммит:** Шаг 7 (хеш в отчёте)
 
 ---
 
@@ -151,14 +151,14 @@
 
 ---
 
-### [ ] Шаг 7: Каркас SPA, дерево навыков, режим тренировки и компаньон
+### [x] Шаг 7: Каркас SPA, дерево навыков, режим тренировки и компаньон
 **Задача:** собрать основной пользовательский интерфейс в стиле Khan Academy.
-- [ ] Создать `index.html` и `js/app.js` с хеш-роутером (`#/home`, `#/train/:taskNum`, `#/errors`, `#/exam`, `#/report/:examId`, `#/avatar`).
-- [ ] Создать универсальные UI-виджеты в `js/ui/widgets/`:
+- [x] Создать `index.html` и `js/app.js` с хеш-роутером (`#/home`, `#/train/:taskNum`, `#/errors`, `#/exam`, `#/report/:examId`, `#/avatar`).
+- [x] Создать универсальные UI-виджеты в `js/ui/widgets/`:
   - `input-renderer.js` — рендеринг полей для всех `widgetType` (`number_input`, `time_input`, `multi_input`, `step_solution`, `choice_or_text`, подключение `grid-draw.js`).
   - `scratchpad.js` — выдвижной «Черновик» для записи промежуточных действий в задачах №3, №7, №8, №11.
   - `avatar-svg.js` — рендерер SVG-компаньона (сова/лисёнок/робот + надетые аксессуары).
-- [ ] Создать экраны в `js/ui/views/`:
+- [x] Создать экраны в `js/ui/views/`:
   - `home.js` — шапка (уровень, XP-бар, стрик с заморозками, звёздочки, кнопки бэкапа JSON / привязки файла), блок «Рекомендуем повторить сегодня» (из `errorQueue` и `needsReview`), вертикальное дерево навыков из 11 узлов с цветовой индикацией 5 уровней мастерства, кнопка «Пробный ВПР (45 мин)».
   - `trainer.js` — тренировка выбранного номера и режим «Работа над ошибками»: карточка условия + SVG, виджет ввода, пошаговые подсказки (1/3..3/3), черновик, кнопка «Проверить», моментальный разбор, анимация начисления XP/звёздочек/бейджа, кнопка «Следующая задача».
   - `avatar.js` — экран компаньона и магазин SVG-предметов за звёздочки + витрина полученных и закрытых бейджей.
@@ -243,3 +243,14 @@
 - `task11.js`: шесть моделей `heads_legs`, `equalizing`, `intervals`, `age`, `distribution`, `reverse`; генерация выполняется от ответа с обратной подстановкой, разборы арифметические и без уравнений с `x`.
 - `js/generators/math/index.js` зарегистрировал все 11 генераторов; прежние named exports сохранены.
 - Проверки `node --check`, полный `node qa-cli.mjs` (11 генераторов, 11 000 задач) и дополнительные inline-тесты завершились со статусом PASS. В `hints` и `solutionSteps` задания №11 латинской `x` нет.
+
+### Шаг 7 — 2026-12-21
+- Созданы `index.html`, `css/app.css`, `js/app.js`, модули `js/ui/widgets/input-renderer.js`, `scratchpad.js`, `avatar-svg.js` и экраны `js/ui/views/home.js`, `trainer.js`, `avatar.js`, `errors.js`, `shared.js`.
+- `js/app.js`: `parseHash`, `startApp`; хеш-роутер поддерживает `#/home`, `#/train/:taskNum`, `#/errors`, `#/exam`, `#/report/:examId`, `#/avatar`. В шапке есть XP, серия дней, звёздочки и операции с JSON.
+- `input-renderer.js`: `InputRenderer`, `createInputRenderer`, `renderInput`, `renderInputWidget`, `renderInputRenderer`, `isEmptyAnswer`; поддержаны все типы полей и подключение `grid-draw.js`.
+- `scratchpad.js`: `Scratchpad`, `ScratchpadWidget`, `createScratchpad`, `renderScratchpad`; черновик сохраняется в `localStorage` по задаче и `seed`.
+- `avatar-svg.js`: `AVATAR_BASES`, `AvatarSvgWidget`, `createAvatarSvg`, `buildAvatarSvg`, `renderAvatarSvg`, `renderAvatar`, `createAvatarSvgWidget`; доступны сова, лисёнок и робот с аксессуарами.
+- Экраны экспортируют `renderHome`, `createHomeView`, `renderTrainer`, `createTrainerView`, `renderAvatar`, `createAvatarView`, `renderErrors`, `createErrorsView`; `shared.js` содержит `makeTaskLink`, `formatAnswer` и DOM-утилиты.
+- Тренировка вызывает `runTask` с `normalize: false`, потому что виджет уже возвращает каноническую форму ответа; подсказки, разбор, XP, бейджи и очередь ошибок подключены.
+- Маршруты `#/exam` и `#/report/:examId` пока показывают информационные панели; полный боевой режим и подробный отчёт остаются на шаге 8.
+- Проверки: `node --check`, статическая проверка 30 относительных импортов, браузерные тесты 33 вариантов ответов и 8 геометрических сеток, `node qa-cli.mjs` — 11 000 задач, 100% PASS.

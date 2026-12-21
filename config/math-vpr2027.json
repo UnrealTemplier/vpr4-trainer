@@ -1,0 +1,99 @@
+{
+  "exam": {
+    "title": "ВПР по математике",
+    "grade": 4,
+    "schoolYear": "2026/2027",
+    "durationMinutes": 45,
+    "totalMaxPoints": 18
+  },
+  "topics": [
+    {
+      "taskId": "math_01",
+      "number": 1,
+      "title": "Базовые арифметические вычисления",
+      "maxPoints": 1
+    },
+    {
+      "taskId": "math_02",
+      "number": 2,
+      "title": "Порядок действий",
+      "maxPoints": 1
+    },
+    {
+      "taskId": "math_03",
+      "number": 3,
+      "title": "Практические покупки и расчёты",
+      "maxPoints": 2
+    },
+    {
+      "taskId": "math_04",
+      "number": 4,
+      "title": "Время, расписание и величины",
+      "maxPoints": 1
+    },
+    {
+      "taskId": "math_05",
+      "number": 5,
+      "title": "Геометрия на клетчатой сетке",
+      "maxPoints": 2
+    },
+    {
+      "taskId": "math_06",
+      "number": 6,
+      "title": "Таблицы и диаграммы",
+      "maxPoints": 2
+    },
+    {
+      "taskId": "math_07",
+      "number": 7,
+      "title": "Письменные вычисления",
+      "maxPoints": 1
+    },
+    {
+      "taskId": "math_08",
+      "number": 8,
+      "title": "Составные текстовые задачи",
+      "maxPoints": 2
+    },
+    {
+      "taskId": "math_09",
+      "number": 9,
+      "title": "Логика и анализ условия",
+      "maxPoints": 2
+    },
+    {
+      "taskId": "math_10",
+      "number": 10,
+      "title": "Пространственное мышление",
+      "maxPoints": 2
+    },
+    {
+      "taskId": "math_11",
+      "number": 11,
+      "title": "Олимпиадная логика",
+      "maxPoints": 2
+    }
+  ],
+  "gradeThresholds": [
+    {
+      "grade": 2,
+      "minPoints": 0,
+      "maxPoints": 5
+    },
+    {
+      "grade": 3,
+      "minPoints": 6,
+      "maxPoints": 9
+    },
+    {
+      "grade": 4,
+      "minPoints": 10,
+      "maxPoints": 14
+    },
+    {
+      "grade": 5,
+      "minPoints": 15,
+      "maxPoints": 18
+    }
+  ]
+}

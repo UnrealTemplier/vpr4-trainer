@@ -1,0 +1,145 @@
+import { getGenerator } from '../generators/math/index.js';
+import { calculateExamScore } from './exam-builder.js';
+
+function dateValue(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new TypeError('Некорректная дата сессии экзамена.');
+  }
+  return date;
+}
+
+function taskDescriptor(task, index) {
+  const generated = task?.task && typeof task.task === 'object' ? task.task : task;
+  const taskId = task?.taskId ?? generated?.id;
+  const number = Number.isInteger(task?.number)
+    ? task.number
+    : (Number.isInteger(generated?.taskNumber) ? generated.taskNumber : index + 1);
+  const seed = Number.isFinite(task?.seed) ? task.seed : generated?.seed;
+  if (typeof taskId !== 'string' || !taskId || !Number.isFinite(seed)) {
+    throw new TypeError('В варианте экзамена есть задание без идентификатора или seed.');
+  }
+  const difficulty = [1, 2, 3].includes(task?.difficulty)
+    ? task.difficulty
+    : ([1, 2, 3].includes(generated?.difficulty) ? generated.difficulty : 2);
+  return {
+    taskId,
+    number,
+    title: task?.title ?? generated?.title ?? '',
+    maxPoints: Number.isInteger(task?.maxPoints)
+      ? task.maxPoints
+      : (Number.isInteger(generated?.maxPoints) ? generated.maxPoints : 1),
+    seed,
+    difficulty,
+    subType: task?.subType ?? generated?.subType ?? '',
+  };
+}
+
+export function createExamSession(variant, now = new Date(), options = {}) {
+  if (!variant || !Array.isArray(variant.tasks) || variant.tasks.length === 0) {
+    throw new TypeError('Для создания сессии нужен вариант с заданиями.');
+  }
+  const start = dateValue(now);
+  const durationMinutes = Number.isFinite(variant.durationMinutes) ? variant.durationMinutes : 45;
+  const durationSec = Math.max(0, Math.round(durationMinutes * 60));
+  const tasks = variant.tasks.map(taskDescriptor);
+  const maxScore = Number.isInteger(variant.maxScore)
+    ? variant.maxScore
+    : tasks.reduce((sum, task) => sum + task.maxPoints, 0);
+  const thresholds = Array.isArray(variant.config?.gradeThresholds)
+    ? variant.config.gradeThresholds.map((threshold) => ({
+      grade: threshold.grade,
+      minPoints: threshold.minPoints,
+      maxPoints: threshold.maxPoints,
+    }))
+    : [];
+  return {
+    id: options.id ?? variant.id ?? `exam_${variant.seed ?? start.getTime()}`,
+    seed: Number.isFinite(variant.seed) ? variant.seed : start.getTime(),
+    startedAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + durationSec * 1000).toISOString(),
+    durationSec,
+    currentTaskNumber: tasks[0].number,
+    tasks,
+    answers: options.answers ?? {},
+    flagged: Array.isArray(options.flagged) ? [...options.flagged] : [],
+    maxScore,
+    gradeThresholds: thresholds,
+    status: 'in_progress',
+  };
+}
+
+export function getExamRemainingSeconds(session, now = new Date()) {
+  if (!session || typeof session.endsAt !== 'string') {
+    throw new TypeError('В сессии экзамена отсутствует время завершения.');
+  }
+  const end = dateValue(session.endsAt).getTime();
+  const current = dateValue(now).getTime();
+  return Math.max(0, Math.ceil((end - current) / 1000));
+}
+
+export function getExamElapsedSeconds(session, now = new Date()) {
+  if (!session || typeof session.startedAt !== 'string') {
+    throw new TypeError('В сессии экзамена отсутствует время начала.');
+  }
+  const start = dateValue(session.startedAt).getTime();
+  const current = dateValue(now).getTime();
+  const elapsed = Math.max(0, Math.floor((current - start) / 1000));
+  const maximum = Number.isInteger(session.durationSec) && session.durationSec >= 0
+    ? session.durationSec
+    : Number.POSITIVE_INFINITY;
+  return Math.min(elapsed, maximum);
+}
+
+export function formatExamTime(value) {
+  const seconds = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+}
+
+export function generateSessionTasks(session) {
+  if (!session || !Array.isArray(session.tasks) || session.tasks.length === 0) {
+    throw new TypeError('В сессии экзамена нет заданий.');
+  }
+  return session.tasks.map((descriptor, index) => {
+    const generator = getGenerator(descriptor.number) ?? getGenerator(descriptor.taskId);
+    if (!generator) {
+      throw new Error(`Генератор задания №${descriptor.number ?? index + 1} не зарегистрирован.`);
+    }
+    const generated = generator.generate(descriptor.seed, descriptor.difficulty);
+    if (generated.id !== generator.meta.id) {
+      throw new Error(`Генератор ${generator.meta.id} вернул некорректную задачу.`);
+    }
+    return {
+      ...generated,
+      taskId: descriptor.taskId ?? generated.id,
+      number: descriptor.number ?? generator.meta.taskNumber,
+      title: descriptor.title || generator.meta.title,
+      maxPoints: descriptor.maxPoints ?? generator.meta.maxPoints,
+      seed: generated.seed,
+      difficulty: generated.difficulty,
+      task: generated,
+    };
+  });
+}
+
+export function scoreExamSession(session, perTask = {}) {
+  if (!session || !Array.isArray(session.tasks)) {
+    throw new TypeError('Для подсчёта экзамена нужна сессия с заданиями.');
+  }
+  const config = session.config ?? {
+    topics: session.tasks.map((task) => ({
+      taskId: task.taskId,
+      number: task.number,
+      title: task.title,
+      maxPoints: task.maxPoints,
+    })),
+    exam: { totalMaxPoints: session.maxScore },
+    gradeThresholds: session.gradeThresholds,
+  };
+  return calculateExamScore(perTask, config);
+}
+
+export const createExamVariantSession = createExamSession;
+export const getRemainingExamTime = getExamRemainingSeconds;

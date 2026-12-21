@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import { getGenerator, getRegisteredGenerators } from './js/generators/math/index.js';
 import { createRng, hashSeed } from './js/engine/rng.js';
 import { MAX_GRADE4_VALUE } from './js/generators/math/validators.js';
@@ -10,10 +8,6 @@ const DEFAULT_ENTROPY_ITERATIONS = 100;
 const FORBIDDEN_TEXT = ['undefined', 'null', 'NaN', 'Infinity', '[object Object]'];
 const NUMBER_SOURCE = '[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?';
 const NUMBER_PATTERN = new RegExp(NUMBER_SOURCE, 'g');
-const examConfig = JSON.parse(readFileSync(
-  new URL('./config/math-vpr2027.json', import.meta.url),
-  'utf8',
-));
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
@@ -654,6 +648,13 @@ export function main(args = process.argv.slice(2)) {
   return result.passed ? 0 : 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main();
+if (typeof process !== 'undefined' && process.argv?.[1]) {
+  import('node:url').then(({ pathToFileURL }) => {
+    if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+      process.exitCode = main();
+    }
+  }).catch((error) => {
+    console.error(`Не удалось запустить консольный QA-раннер: ${error.message}`);
+    process.exitCode = 1;
+  });
 }

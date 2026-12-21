@@ -13,6 +13,8 @@ import { renderHome } from './ui/views/home.js';
 import { renderTrainer } from './ui/views/trainer.js';
 import { renderErrors } from './ui/views/errors.js';
 import { renderAvatar } from './ui/views/avatar.js';
+import { renderExam } from './ui/views/exam.js';
+import { renderExamReport } from './ui/views/exam-report.js';
 import { createElement } from './ui/views/shared.js';
 
 let appStarted = false;
@@ -52,65 +54,6 @@ function renderNotFound(root, route) {
   const link = createElement(document, 'a', 'primary-button', 'На главную');
   link.href = '#/home';
   panel.append(link);
-  root.append(panel);
-}
-
-function renderExamRoute(root) {
-  const document = root.ownerDocument;
-  root.replaceChildren();
-  const panel = createElement(document, 'section', 'panel');
-  panel.append(
-    createElement(document, 'h1', '', 'Пробный ВПР'),
-    createElement(document, 'p', '', 'Вариант состоит из 11 заданий и рассчитан на 45 минут. Боевой режим с таймером и сохранением ответов будет добавлен на следующем шаге.'),
-  );
-  const trainLink = createElement(document, 'a', 'primary-button', 'Потренировать задания');
-  trainLink.href = '#/train/1';
-  const homeLink = createElement(document, 'a', 'secondary-button', 'На главную');
-  homeLink.href = '#/home';
-  panel.append(trainLink, homeLink);
-  root.append(panel);
-}
-
-function renderReportRoute(root, context, route) {
-  const document = root.ownerDocument;
-  root.replaceChildren();
-  const exam = context.state.examHistory?.find((item) => item.id === route.examId);
-  const panel = createElement(document, 'section', 'panel');
-  if (!exam) {
-    panel.append(
-      createElement(document, 'h1', '', 'Отчёт не найден'),
-      createElement(document, 'p', '', 'В истории сохранений нет пробного ВПР с таким номером.'),
-    );
-  } else {
-    panel.append(
-      createElement(document, 'h1', '', `Отчёт пробного ВПР ${exam.id}`),
-      createElement(document, 'p', '', `Оценка «${exam.grade}» · ${exam.primaryScore} из ${exam.maxScore} первичных баллов · ${exam.durationSec} секунд.`),
-    );
-    const table = document.createElement('table');
-    table.className = 'report-table';
-    const header = document.createElement('tr');
-    for (const label of ['Задание', 'Баллы']) {
-      const cell = document.createElement('th');
-      cell.textContent = label;
-      header.append(cell);
-    }
-    table.append(header);
-    for (let number = 1; number <= 11; number += 1) {
-      const row = document.createElement('tr');
-      const numberCell = document.createElement('td');
-      const link = createElement(document, 'a', '', `Задание №${number}`);
-      link.href = `#/train/${number}`;
-      numberCell.append(link);
-      const scoreCell = document.createElement('td');
-      scoreCell.textContent = String(exam.perTask?.[`math_${String(number).padStart(2, '0')}`] ?? 0);
-      row.append(numberCell, scoreCell);
-      table.append(row);
-    }
-    panel.append(table);
-  }
-  const homeLink = createElement(document, 'a', 'secondary-button', 'На главную');
-  homeLink.href = '#/home';
-  panel.append(homeLink);
   root.append(panel);
 }
 
@@ -227,8 +170,8 @@ export function startApp() {
       }
       else if (route.name === 'errors') currentCleanup = renderErrors(main, context);
       else if (route.name === 'avatar') currentCleanup = renderAvatar(main, context);
-      else if (route.name === 'exam') renderExamRoute(main, context, route);
-      else if (route.name === 'report') renderReportRoute(main, context, route);
+      else if (route.name === 'exam') currentCleanup = renderExam(main, context);
+      else if (route.name === 'report') currentCleanup = renderExamReport(main, context, route);
       else renderNotFound(main, route);
     } catch (error) {
       main.replaceChildren();

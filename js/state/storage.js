@@ -108,6 +108,79 @@ function normalizeProfile(raw, now) {
   return profile;
 }
 
+function copyJsonValue(value) {
+  if (value === undefined) return null;
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (Array.isArray(value)) return value.map(copyJsonValue);
+  if (typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, copyJsonValue(item)]),
+    );
+  }
+  return null;
+}
+
+function normalizeExamTaskDescriptor(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const generated = entry.task && typeof entry.task === 'object' ? entry.task : entry;
+  const taskId = entry.taskId ?? generated.id;
+  if (typeof taskId !== 'string' || !TASK_IDS.includes(taskId)) return null;
+  const number = Number.isInteger(entry.number)
+    ? entry.number
+    : (Number.isInteger(generated.taskNumber) ? generated.taskNumber : Number(taskId.slice(-2)));
+  const seed = Number.isFinite(entry.seed) ? entry.seed : generated.seed;
+  if (!Number.isInteger(number) || number < 1 || number > 11 || !Number.isFinite(seed)) return null;
+  return {
+    taskId,
+    number,
+    title: typeof entry.title === 'string' ? entry.title : '',
+    maxPoints: Number.isInteger(entry.maxPoints) && entry.maxPoints > 0 ? entry.maxPoints : 1,
+    seed,
+    difficulty: [1, 2, 3].includes(entry.difficulty) ? entry.difficulty : 2,
+    subType: typeof entry.subType === 'string' ? entry.subType : '',
+  };
+}
+
+function normalizeActiveExam(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const tasks = Array.isArray(raw.tasks)
+    ? raw.tasks.map(normalizeExamTaskDescriptor).filter(Boolean)
+    : [];
+  if (tasks.length === 0) return null;
+  const startedAt = typeof raw.startedAt === 'string' && !Number.isNaN(new Date(raw.startedAt).getTime())
+    ? new Date(raw.startedAt).toISOString()
+    : null;
+  const endsAt = typeof raw.endsAt === 'string' && !Number.isNaN(new Date(raw.endsAt).getTime())
+    ? new Date(raw.endsAt).toISOString()
+    : null;
+  if (!startedAt || !endsAt) return null;
+  const maxScore = Number.isInteger(raw.maxScore) && raw.maxScore >= 0
+    ? raw.maxScore
+    : tasks.reduce((sum, task) => sum + task.maxPoints, 0);
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : `exam_${Date.parse(startedAt)}`,
+    seed: Number.isFinite(raw.seed) ? raw.seed : 0,
+    startedAt,
+    endsAt,
+    durationSec: Number.isInteger(raw.durationSec) && raw.durationSec >= 0 ? raw.durationSec : 2700,
+    currentTaskNumber: tasks.some((task) => task.number === raw.currentTaskNumber)
+      ? raw.currentTaskNumber
+      : tasks[0].number,
+    tasks,
+    answers: raw.answers && typeof raw.answers === 'object' && !Array.isArray(raw.answers)
+      ? copyJsonValue(raw.answers)
+      : {},
+    flagged: Array.isArray(raw.flagged) ? copyJsonValue(raw.flagged) : [],
+    maxScore,
+    gradeThresholds: Array.isArray(raw.gradeThresholds)
+      ? copyJsonValue(raw.gradeThresholds)
+      : (Array.isArray(raw.config?.gradeThresholds) ? copyJsonValue(raw.config.gradeThresholds) : []),
+    status: 'in_progress',
+  };
+}
+
 function normalizeExamHistoryEntry(entry) {
   if (!entry || typeof entry !== 'object') {
     return null;
@@ -116,7 +189,7 @@ function normalizeExamHistoryEntry(entry) {
     ? new Date(entry.date).toISOString()
     : new Date().toISOString();
   const perTask = entry.perTask && typeof entry.perTask === 'object' ? entry.perTask : {};
-  return {
+  const normalized = {
     id: typeof entry.id === 'string' ? entry.id : `exam_${Date.parse(date)}`,
     date,
     seed: Number.isFinite(entry.seed) ? entry.seed : 0,
@@ -128,6 +201,17 @@ function normalizeExamHistoryEntry(entry) {
       Object.entries(perTask).filter(([taskId, score]) => TASK_IDS.includes(taskId) && Number.isFinite(score)),
     ),
   };
+  if (Array.isArray(entry.tasks)) {
+    const tasks = entry.tasks.map(normalizeExamTaskDescriptor).filter(Boolean);
+    if (tasks.length > 0) normalized.tasks = tasks;
+  }
+  if (entry.answers && typeof entry.answers === 'object' && !Array.isArray(entry.answers)) {
+    normalized.answers = copyJsonValue(entry.answers);
+  }
+  if (entry.results && typeof entry.results === 'object' && !Array.isArray(entry.results)) {
+    normalized.results = copyJsonValue(entry.results);
+  }
+  return normalized;
 }
 
 export function normalizeState(raw, now = new Date()) {
@@ -144,7 +228,7 @@ export function normalizeState(raw, now = new Date()) {
     .map((entry) => normalizeErrorQueueEntry(entry));
   const sourceHistory = Array.isArray(raw.examHistory) ? raw.examHistory : [];
   const examHistory = sourceHistory.map(normalizeExamHistoryEntry).filter(Boolean);
-  return {
+  const normalized = {
     schemaVersion: SCHEMA_VERSION,
     profile: normalizeProfile(raw.profile, now),
     gamification: normalizeGamificationState(raw.gamification, now),
@@ -152,6 +236,10 @@ export function normalizeState(raw, now = new Date()) {
     errorQueue,
     examHistory,
   };
+  if (Object.prototype.hasOwnProperty.call(raw, 'activeExam')) {
+    normalized.activeExam = normalizeActiveExam(raw.activeExam);
+  }
+  return normalized;
 }
 
 export function parseState(json) {

@@ -46,9 +46,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 1 (Каркас + Математика ВПР-2027)
-- **Выполнено шагов:** 1 / 8
-- **Следующий шаг к выполнению:** Шаг 2
-- **Последний коммит:** Шаг 1 (хеш в отчёте)
+- **Выполнено шагов:** 2 / 8
+- **Следующий шаг к выполнению:** Шаг 3
+- **Последний коммит:** Шаг 2 (хеш в отчёте)
 
 ---
 
@@ -76,12 +76,12 @@
 
 ---
 
-### [ ] Шаг 2: Движок задач, сборщик экзамена и консольный QA-раннер
+### [x] Шаг 2: Движок задач, сборщик экзамена и консольный QA-раннер
 **Задача:** создать исполняемое ядро и автоматическую проверку инвариантов до написания генераторов.
-- [ ] Создать `js/generators/math/index.js` — реестр генераторов (поддерживает частичную загрузку: на шагах 3–5 регистрирует уже готовые задания, к шагу 6 — все 11).
-- [ ] Создать `js/engine/task-runner.js` — единая обёртка запуска задачи, нормализация пользовательского ввода, вызов `evaluate()`, учёт использованных подсказок, связка с `mastery.js` и `gamification.js`.
-- [ ] Создать `js/engine/exam-builder.js` — детерминированная сборка варианта по `seed` на основе `config/math-vpr2027.json`, подсчёт первичных баллов и перевод в школьную оценку «2»–«5».
-- [ ] Создать `qa-cli.mjs` — автономный консольный тест-раннер под Node.js:
+- [x] Создать `js/generators/math/index.js` — реестр генераторов (поддерживает частичную загрузку: на шагах 3–5 регистрирует уже готовые задания, к шагу 6 — все 11).
+- [x] Создать `js/engine/task-runner.js` — единая обёртка запуска задачи, нормализация пользовательского ввода, вызов `evaluate()`, учёт использованных подсказок, связка с `mastery.js` и `gamification.js`.
+- [x] Создать `js/engine/exam-builder.js` — детерминированная сборка варианта по `seed` на основе `config/math-vpr2027.json`, подсчёт первичных баллов и перевод в школьную оценку «2»–«5».
+- [x] Создать `qa-cli.mjs` — автономный консольный тест-раннер под Node.js:
   - Принимает опциональный аргумент (например, `node qa-cli.mjs` — проверяет все зарегистрированные генераторы; `node qa-cli.mjs 5` — только задание №5).
   - Прогоняет каждый генератор на **1000 разных `seed`** (равномерно распределённых по `difficulty = 1, 2, 3`).
   - Проверяет **все 7 инвариантов** из раздела 4.1 `stage-1-task.md`: отсутствие исключений; отсутствие `undefined/null/NaN/Infinity/[object Object]`; границы 4 класса; `evaluate(correctAnswer)` даёт `maxPoints` и `isFullCorrect === true`, а заведомо неверный ответ даёт `0`; единственность решения (для №6 и №9); валидность SVG-координат в пределах `viewBox` (для №5 и №10); энтропию (дублей условий не более 5% на 100 генераций).
@@ -206,3 +206,11 @@
 - `js/state/mastery.js`: `createSkillState`, `createSkillsState`, `recordTrainingResult`, `recordExamResult`, `recordErrorFix`, `getRecommendations`; состояния изменяются в переданном объекте.
 - `js/state/gamification.js`: `awardXp`, `getLevelFromXp`, `xpForNextLevel`, `checkBadges`, `BADGE_DEFINITIONS`, `COMPANION_ITEMS`, `purchaseAvatarItem`; вне браузера хранилище использует память.
 - Проверки `node --check` и inline-тесты завершились со статусом PASS. Интерфейсные экраны и генераторы не созданы до следующих шагов.
+
+### Шаг 2 — 2026-12-21
+- Созданы `js/generators/math/index.js`, `js/engine/task-runner.js`, `js/engine/exam-builder.js` и `qa-cli.mjs`.
+- `js/generators/math/index.js`: `generatorRegistry`, `GENERATORS` (обе ссылки на `Map`), `registerGenerator`, `registerGenerators`, `getGenerator`, `getRegisteredGenerators`, `hasGenerator`, `getRegistrySize`; реестр пока пуст, генераторы регистрируются по частям.
+- `js/engine/task-runner.js`: `TaskRunner`, `createTaskRunner`, `runTask`, `resolveGenerator`, `evaluateTask`, `normalizeAnswer`, `normalizeUserInput`; поддерживаются числовые, временные и составные ответы, подсказки, обновление мастерства, очереди ошибок, XP и значков при переданном состоянии.
+- `js/engine/exam-builder.js`: `buildExam`, `finalizeExam`, `calculateExamScore`, `calculateGrade`; детерминированные `seed` и `difficulty`, неполный реестр описывается через `missingTasks`, оценка рассчитывается по конфигу.
+- `qa-cli.mjs`: `runQa`, `main`, `checkSvgCoordinates`, `makeWrongAnswer`; по умолчанию 1000 различных `seed` на генератор с чередованием сложности, дополнительная проверка разнообразия на 100 генерациях. Для заданий №6 и №9 QA ожидает `solutionCount` либо методы `countSolutions()`/`getSolutionCount()`; для №5 и №10 проверяются SVG и `viewBox`.
+- Проверки `node --check`, `node qa-cli.mjs` и inline-тесты завершились со статусом PASS. Реальные генераторы заданий ещё не созданы.

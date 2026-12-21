@@ -1,0 +1,490 @@
+import { createRng } from '../../engine/rng.js';
+import { normalizeIntegerInput, pluralize } from './validators.js';
+
+const SUBTYPES = ['schedule', 'floors', 'excursions'];
+const WEEKDAYS = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница'];
+const FREE_DAY = 'Свободный день';
+const CLUB_POOL = ['Шахматы', 'Плавание', 'Театр', 'Робототехника', 'Рисование'];
+const NAMES = ['Аня', 'Борис', 'Вера', 'Гоша', 'Даша', 'Егор'];
+const ROUTES = ['Древний город', 'Космос', 'Животные', 'Искусство', 'Техника'];
+const ORDINALS = ['первый', 'второй', 'третий', 'четвёртый', 'пятый'];
+const ORDINAL_PREPOSITIONAL = ['первом', 'втором', 'третьем', 'четвёртом', 'пятом'];
+
+function normalizedDifficulty(difficulty) {
+  return [1, 2, 3].includes(difficulty) ? difficulty : 2;
+}
+
+function evaluation(points) {
+  return {
+    points,
+    isFullCorrect: points === 2,
+    feedback: points === 2
+      ? 'Оба ответа верные.'
+      : points === 1
+        ? 'Один ответ верный, другой нужно проверить.'
+        : 'Ответы неверные. Перебери варианты и посмотри разбор.',
+  };
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function normalizeText(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const normalized = value.trim().toLocaleLowerCase('ru-RU')
+    .replace(/^[«"']+|[»"']+$/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^(в|во)\s+/, '');
+  return normalized;
+}
+
+function answersMatch(actual, expected) {
+  if (typeof expected === 'number') {
+    return normalizeIntegerInput(actual) === expected;
+  }
+  if (typeof expected === 'string') {
+    const normalizedActual = normalizeText(actual);
+    const normalizedExpected = normalizeText(expected);
+    return normalizedActual !== null && normalizedActual === normalizedExpected;
+  }
+  return false;
+}
+
+function readPair(userAnswer) {
+  if (Array.isArray(userAnswer)) {
+    return [userAnswer[0], userAnswer[1]];
+  }
+  if (userAnswer && typeof userAnswer === 'object') {
+    if (Array.isArray(userAnswer.answers)) {
+      return [userAnswer.answers[0], userAnswer.answers[1]];
+    }
+    return [
+      userAnswer.first ?? userAnswer.answer1 ?? userAnswer.firstAnswer
+        ?? userAnswer['9.1'] ?? userAnswer.day ?? userAnswer.floor,
+      userAnswer.second ?? userAnswer.answer2 ?? userAnswer.secondAnswer
+        ?? userAnswer['9.2'] ?? userAnswer.club ?? userAnswer.route ?? userAnswer.person,
+    ];
+  }
+  return [userAnswer, undefined];
+}
+
+function formatList(values) {
+  if (values.length <= 1) {
+    return values[0] ?? '';
+  }
+  return `${values.slice(0, -1).join(', ')} и ${values[values.length - 1]}`;
+}
+
+function dayWithPreposition(day) {
+  return day === 'вторник' ? 'во вторник' : `в ${day}`;
+}
+
+function capitalize(value) {
+  return value.charAt(0).toLocaleUpperCase('ru-RU') + value.slice(1);
+}
+
+function floorPhrase(index) {
+  return `на ${ORDINAL_PREPOSITIONAL[index]} этаже`;
+}
+
+// Перебор всех размещений элементов по позициям. Для пяти элементов получается не более 120 вариантов.
+export function permutations(values) {
+  if (!Array.isArray(values) || values.length === 0) {
+    return [];
+  }
+  const result = [];
+  const current = [];
+  const used = Array(values.length).fill(false);
+  function visit() {
+    if (current.length === values.length) {
+      result.push(current.slice());
+      return;
+    }
+    for (let index = 0; index < values.length; index += 1) {
+      if (used[index]) {
+        continue;
+      }
+      used[index] = true;
+      current.push(values[index]);
+      visit();
+      current.pop();
+      used[index] = false;
+    }
+  }
+  visit();
+  return result;
+}
+
+function constraintSatisfied(order, constraint) {
+  if (constraint.type === 'fixed') {
+    return order[constraint.positionIndex] === constraint.item;
+  }
+  if (constraint.type === 'notFixed') {
+    return order[constraint.positionIndex] !== constraint.item;
+  }
+  const firstIndex = order.indexOf(constraint.first);
+  const secondIndex = order.indexOf(constraint.second);
+  if (firstIndex < 0 || secondIndex < 0) {
+    return false;
+  }
+  if (constraint.type === 'before') {
+    return firstIndex < secondIndex;
+  }
+  if (constraint.type === 'next') {
+    return secondIndex === firstIndex + 1;
+  }
+  return false;
+}
+
+// Солвер используется и при генерации, и при повторной проверке готовой задачи.
+export function solveAssignment(data) {
+  if (!data || !Array.isArray(data.items) || !Array.isArray(data.positions)
+    || !Array.isArray(data.constraints) || data.items.length === 0
+    || data.items.length > 5 || data.items.length !== data.positions.length
+    || new Set(data.items).size !== data.items.length) {
+    return [];
+  }
+  return permutations(data.items).filter((order) => (
+    data.constraints.every((constraint) => constraintSatisfied(order, constraint))
+  ));
+}
+
+function makeCandidates(order, relativeFilter) {
+  const candidates = [];
+  for (let index = 0; index < order.length; index += 1) {
+    candidates.push({
+      type: 'fixed',
+      item: order[index],
+      positionIndex: index,
+      key: `fixed:${index}`,
+    });
+  }
+  for (let first = 0; first < order.length; first += 1) {
+    for (let second = first + 1; second < order.length; second += 1) {
+      const candidate = {
+        type: 'before',
+        first: order[first],
+        second: order[second],
+        key: `before:${first}:${second}`,
+      };
+      if (relativeFilter(candidate)) {
+        candidates.push(candidate);
+      }
+    }
+  }
+  for (let index = 0; index < order.length - 1; index += 1) {
+    const candidate = {
+      type: 'next',
+      first: order[index],
+      second: order[index + 1],
+      key: `next:${index}`,
+    };
+    if (relativeFilter(candidate)) {
+      candidates.push(candidate);
+    }
+  }
+  return candidates;
+}
+
+function buildUniqueAssignment(rng, config, order) {
+  const initialConstraints = config.initialConstraints ?? [];
+  const candidates = makeCandidates(order, config.relativeFilter ?? (() => true));
+  const relative = rng.shuffle(candidates.filter((candidate) => candidate.type !== 'fixed'));
+  const fixed = rng.shuffle(candidates.filter((candidate) => candidate.type === 'fixed'));
+  let constraints = initialConstraints.slice();
+  let solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
+
+  if (solutions.length !== 1) {
+    for (const candidate of relative) {
+      if (constraints.length >= 3 + initialConstraints.length) {
+        break;
+      }
+      constraints.push(candidate);
+      solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
+      if (solutions.length === 1) {
+        break;
+      }
+    }
+  }
+
+  if (solutions.length !== 1) {
+    for (const candidate of fixed) {
+      if (constraints.length >= 6 + initialConstraints.length) {
+        break;
+      }
+      constraints.push(candidate);
+      solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
+      if (solutions.length === 1) {
+        break;
+      }
+    }
+  }
+
+  // Если случайный набор ещё не однозначен, оставляем N−1 фиксированных позиции.
+  // Последний элемент тогда занимает единственную оставшуюся позицию.
+  if (solutions.length !== 1) {
+    constraints = initialConstraints.concat(order.slice(0, -1).map((item, index) => ({
+      type: 'fixed', item, positionIndex: index, key: `fallback:${index}`,
+    })));
+    if (relative.length > 0) {
+      constraints.push(relative[0]);
+    }
+    solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
+  }
+
+  if (solutions.length !== 1) {
+    constraints = initialConstraints.concat(order.map((item, index) => ({
+      type: 'fixed', item, positionIndex: index, key: `last:${index}`,
+    })));
+    solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
+  }
+
+  return {
+    kind: config.kind,
+    items: config.items,
+    positions: config.positions,
+    constraints,
+    order: solutions[0],
+    solutionCount: solutions.length,
+  };
+}
+
+function describeConstraint(data, constraint) {
+  if (constraint.type === 'fixed') {
+    if (data.kind === 'floors') {
+      return `${constraint.item} живёт ${floorPhrase(constraint.positionIndex)}.`;
+    }
+    const day = data.positions[constraint.positionIndex];
+    if (data.kind === 'schedule') {
+      return `${constraint.item} — ${dayWithPreposition(day)}.`;
+    }
+    return `Экскурсия «${constraint.item}» — ${dayWithPreposition(day)}.`;
+  }
+  if (constraint.type === 'notFixed') {
+    const day = data.positions[constraint.positionIndex];
+    if (data.kind === 'schedule' && constraint.item === FREE_DAY) {
+      return `${capitalize(dayWithPreposition(day))} свободного дня нет.`;
+    }
+    return `${constraint.item} не ${dayWithPreposition(day)}.`;
+  }
+  if (constraint.type === 'before') {
+    if (data.kind === 'floors') {
+      return `Этаж «${constraint.first}» находится ниже этажа «${constraint.second}».`;
+    }
+    if (data.kind === 'schedule') {
+      return `Занятие «${constraint.first}» раньше занятия «${constraint.second}».`;
+    }
+    return `Экскурсия «${constraint.first}» раньше экскурсии «${constraint.second}».`;
+  }
+  if (data.kind === 'floors') {
+    return `Этаж «${constraint.second}» находится сразу выше этажа «${constraint.first}».`;
+  }
+  if (data.kind === 'schedule') {
+    return `Занятие «${constraint.second}» строго на следующий день после занятия «${constraint.first}».`;
+  }
+  return `Экскурсия «${constraint.second}» строго на следующий день после экскурсии «${constraint.first}».`;
+}
+
+function assignmentText(data) {
+  return data.order.map((item, index) => {
+    const position = data.kind === 'floors' ? `${ORDINALS[index]} этаж` : data.positions[index];
+    return `${position} — ${item}`;
+  }).join('; ');
+}
+
+function makeTaskResult(subType, data, promptHtml, correctAnswer, fields, hints, solutionSteps) {
+  return {
+    subType,
+    data,
+    promptHtml,
+    correctAnswer,
+    inputSchema: { widgetType: 'multi_input', fields },
+    hints,
+    solutionSteps,
+  };
+}
+
+function makeScheduleTask(rng) {
+  const start = rng.int(0, 1);
+  const positions = WEEKDAYS.slice(start, start + 4);
+  const otherClubs = rng.shuffle(CLUB_POOL.filter((name) => name !== 'Рисование')).slice(0, 2);
+  const items = ['Рисование', ...otherClubs, FREE_DAY];
+  const thursdayIndex = positions.indexOf('четверг');
+  const order = rng.shuffle(items);
+  if (order[thursdayIndex] === FREE_DAY) {
+    const swapIndex = order.findIndex((item, index) => index !== thursdayIndex && item !== FREE_DAY);
+    [order[thursdayIndex], order[swapIndex]] = [order[swapIndex], order[thursdayIndex]];
+  }
+  const initialConstraints = [{
+    type: 'notFixed', item: FREE_DAY, positionIndex: thursdayIndex, key: 'thursday-club',
+  }];
+  const data = buildUniqueAssignment(rng, {
+    kind: 'schedule',
+    items,
+    positions,
+    initialConstraints,
+    relativeFilter: (candidate) => candidate.first !== FREE_DAY && candidate.second !== FREE_DAY,
+  }, order);
+  const drawingIndex = data.order.indexOf('Рисование');
+  const first = positions[drawingIndex];
+  const second = data.order[thursdayIndex];
+  const intro = `За четыре дня — ${formatList(positions)} — ученик посещает три кружка и имеет один свободный день. Каждый кружок проходит в свой день.`;
+  const conditions = data.constraints.map((constraint) => (
+    `<li>${escapeHtml(describeConstraint(data, constraint))}</li>`
+  )).join('');
+  const promptHtml = `<p><b>Расписание кружков</b></p><p>${escapeHtml(intro)}</p><ul>${conditions}</ul><p><b>9.1.</b> В какой день ученик ходит на рисование?</p><p><b>9.2.</b> Какой кружок у него в четверг?</p>`;
+  const hints = [
+    'Перебери все варианты размещения трёх кружков и свободного дня.',
+    'Проверяй каждый вариант сразу по всем условиям.',
+    'Сначала используй условия про свободный день в четверг и порядок кружков.',
+  ];
+  const solutionSteps = [
+    `1) Перебираем все ${permutations(items).length} вариантов размещения.`,
+    `2) После проверки условий остаётся один вариант: ${assignmentText(data)}.`,
+    `3) 9.1 — ${first}; 9.2 — ${second}.`,
+  ];
+  return makeTaskResult(
+    'schedule', data, promptHtml, { first, second },
+    [
+      { name: 'first', label: '9.1. День', type: 'text', options: positions },
+      { name: 'second', label: '9.2. Кружок', type: 'text', options: items.filter((item) => item !== FREE_DAY) },
+    ],
+    hints, solutionSteps,
+  );
+}
+
+function makeFloorsTask(rng, level) {
+  const count = level === 3 ? 5 : 4;
+  const items = rng.shuffle(NAMES).slice(0, count);
+  const positions = Array.from({ length: count }, (_, index) => index + 1);
+  const order = rng.shuffle(items);
+  const data = buildUniqueAssignment(rng, { kind: 'floors', items, positions }, order);
+  const firstItem = rng.pick(items);
+  const first = data.order.indexOf(firstItem) + 1;
+  const secondIndex = rng.int(0, count - 1);
+  const second = data.order[secondIndex];
+  const residentWord = pluralize(count, ['житель', 'жителя', 'жителей']);
+  const intro = `В доме ${count} ${pluralize(count, ['этаж', 'этажа', 'этажей'])}. ${count} ${residentWord} живут на разных этажах, по одному на каждом этаже.`;
+  const conditions = data.constraints.map((constraint) => (
+    `<li>${escapeHtml(describeConstraint(data, constraint))}</li>`
+  )).join('');
+  const promptHtml = `<p><b>Этажи в доме</b></p><p>${escapeHtml(intro)}</p><ul>${conditions}</ul><p><b>9.1.</b> На каком этаже живёт ${escapeHtml(firstItem)}? Ответ — номер этажа.</p><p><b>9.2.</b> Кто живёт ${floorPhrase(secondIndex)}?</p>`;
+  const hints = [
+    'Перебери все варианты распределения жителей по этажам.',
+    'Сопоставь каждый вариант с условиями «выше», «ниже» и «сразу выше».',
+    'Не забывай, что на каждом этаже живёт только один житель.',
+  ];
+  const solutionSteps = [
+    `1) Перебираем все ${permutations(items).length} вариантов распределения.`,
+    `2) Условия оставляют только один вариант: ${assignmentText(data)}.`,
+    `3) 9.1 — этаж ${first}; 9.2 — ${second}.`,
+  ];
+  return makeTaskResult(
+    'floors', data, promptHtml, { first, second },
+    [
+      { name: 'first', label: '9.1. Номер этажа', type: 'number', options: positions },
+      { name: 'second', label: '9.2. Житель', type: 'text', options: items },
+    ],
+    hints, solutionSteps,
+  );
+}
+
+function makeExcursionsTask(rng) {
+  const start = rng.int(0, 1);
+  const positions = WEEKDAYS.slice(start, start + 4);
+  const items = rng.shuffle(ROUTES).slice(0, 4);
+  const order = rng.shuffle(items);
+  const data = buildUniqueAssignment(rng, { kind: 'excursions', items, positions }, order);
+  const firstItem = rng.pick(items);
+  const first = positions[data.order.indexOf(firstItem)];
+  const secondIndex = rng.int(0, positions.length - 1);
+  const second = data.order[secondIndex];
+  const intro = `Музей предлагает четыре экскурсии. Дни расписания: ${formatList(positions)}. Для каждой экскурсии действуют правила работы музея.`;
+  const conditions = data.constraints.map((constraint) => (
+    `<li>${escapeHtml(describeConstraint(data, constraint))}</li>`
+  )).join('');
+  const promptHtml = `<p><b>Экскурсии по музею</b></p><p>${escapeHtml(intro)}</p><ul>${conditions}</ul><p><b>9.1.</b> В какой день проходит экскурсия «${escapeHtml(firstItem)}»?</p><p><b>9.2.</b> Какая экскурсия проходит ${dayWithPreposition(positions[secondIndex])}?</p>`;
+  const hints = [
+    'Перебери все варианты размещения экскурсий по дням.',
+    'Проверяй каждое правило расписания для каждого варианта.',
+    'После одного оставшегося варианта прочитай ответы на оба вопроса.',
+  ];
+  const solutionSteps = [
+    `1) Перебираем все ${permutations(items).length} вариантов расписания.`,
+    `2) Правила оставляют только один вариант: ${assignmentText(data)}.`,
+    `3) 9.1 — ${first}; 9.2 — ${second}.`,
+  ];
+  return makeTaskResult(
+    'excursions', data, promptHtml, { first, second },
+    [
+      { name: 'first', label: '9.1. День', type: 'text', options: positions },
+      { name: 'second', label: '9.2. Экскурсия', type: 'text', options: items },
+    ],
+    hints, solutionSteps,
+  );
+}
+
+export default {
+  meta: {
+    id: 'math_09',
+    taskNumber: 9,
+    title: 'Анализ сложного текстового условия',
+    vprYear: 2027,
+    maxPoints: 2,
+    widgetType: 'multi_input',
+    subTypes: SUBTYPES,
+  },
+
+  generate(seed, difficulty = 2) {
+    const level = normalizedDifficulty(difficulty);
+    const rng = createRng(seed);
+    const subType = rng.pick(SUBTYPES);
+    let result;
+    if (subType === 'schedule') {
+      result = makeScheduleTask(rng);
+    } else if (subType === 'floors') {
+      result = makeFloorsTask(rng, level);
+    } else {
+      result = makeExcursionsTask(rng);
+    }
+    return {
+      id: 'math_09',
+      seed,
+      difficulty: level,
+      subType: result.subType,
+      promptHtml: result.promptHtml,
+      visualSvg: null,
+      inputSchema: result.inputSchema,
+      correctAnswer: result.correctAnswer,
+      hints: result.hints,
+      solutionSteps: result.solutionSteps,
+      data: result.data,
+      solutionCount: result.data.solutionCount,
+    };
+  },
+
+  countSolutions(task) {
+    return solveAssignment(task?.data).length;
+  },
+
+  getSolutionCount(task) {
+    return solveAssignment(task?.data).length;
+  },
+
+  evaluate(userAnswer, task) {
+    if (!task || !task.correctAnswer) {
+      return evaluation(0);
+    }
+    const [first, second] = readPair(userAnswer);
+    const correctCount = Number(answersMatch(first, task.correctAnswer.first))
+      + Number(answersMatch(second, task.correctAnswer.second));
+    return evaluation(correctCount);
+  },
+};

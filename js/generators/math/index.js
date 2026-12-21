@@ -1,7 +1,10 @@
 import task01 from './task01.js';
 import task02 from './task02.js';
+import task03 from './task03.js';
 import task04 from './task04.js';
+import task06 from './task06.js';
 import task07 from './task07.js';
+import task10 from './task10.js';
 
 const registry = new Map();
 
@@ -78,4 +81,4 @@ export const getAllGenerators = getRegisteredGenerators;
 export const getGeneratorByNumber = getGenerator;
 export const registerMathGenerator = registerGenerator;
 
-registerGenerators([task01, task02, task04, task07]);
+registerGenerators([task01, task02, task03, task04, task06, task07, task10]);

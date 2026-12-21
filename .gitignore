@@ -5,3 +5,5 @@ Thumbs.db
 *.swp
 *~
 node_modules/
+build/*
+!build/.gitkeep

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-cd /d "%~dp0build"
+cd /d "%~dp0src"
 
 where python >nul 2>&1
 if not errorlevel 1 (

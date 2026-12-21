@@ -1,3 +1,8 @@
+import task01 from './task01.js';
+import task02 from './task02.js';
+import task04 from './task04.js';
+import task07 from './task07.js';
+
 const registry = new Map();
 
 export const generatorRegistry = registry;
@@ -72,3 +77,5 @@ export function getRegistrySize() {
 export const getAllGenerators = getRegisteredGenerators;
 export const getGeneratorByNumber = getGenerator;
 export const registerMathGenerator = registerGenerator;
+
+registerGenerators([task01, task02, task04, task07]);

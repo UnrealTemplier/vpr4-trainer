@@ -1,0 +1,64 @@
+name: Публикация GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+
+      - name: Собрать статическое приложение
+        run: bash src/scripts/build.sh
+
+      - name: Проверить содержимое сборки
+        run: |
+          set -euo pipefail
+          for path in build/js build/css build/config build/data; do
+            if [[ ! -d "$path" ]]; then
+              printf 'В сборке отсутствует обязательный каталог: %s\n' "$path" >&2
+              exit 1
+            fi
+          done
+          for path in build/index.html build/js/app.js build/config/math-vpr2027.json; do
+            if [[ ! -f "$path" ]]; then
+              printf 'В сборке отсутствует обязательный файл: %s\n' "$path" >&2
+              exit 1
+            fi
+          done
+          if [[ -d src/audio && ! -d build/audio ]]; then
+            printf 'Исходный каталог audio есть, но он не попал в сборку.\n' >&2
+            exit 1
+          fi
+
+      - name: Настроить GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Загрузить статическую версию
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Опубликовать сайт
+        id: deployment
+        uses: actions/deploy-pages@v4

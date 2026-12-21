@@ -635,7 +635,7 @@ function printReport(result) {
 
 export function main(args = process.argv.slice(2)) {
   if (args.length > 1 || (args.length === 1 && !/^[1-9]\d?$/.test(args[0]))) {
-    console.error('Использование: node qa-cli.mjs [номер задания от 1 до 11]');
+    console.error('Использование: node src/qa-cli.mjs [номер задания от 1 до 11]');
     return 1;
   }
   const taskNumber = args.length === 1 ? Number(args[0]) : null;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 
-cd -- "$(dirname -- "$0")"
+cd -- "$(dirname -- "$0")/build"
 PORT=8765
 SERVER_PID=""
 

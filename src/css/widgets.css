@@ -1,0 +1,133 @@
+@import url("tokens.css");
+
+.widget {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
+.widget__label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.number-input,
+.time-input,
+.text-input,
+.scratchpad__area {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.number-input:focus,
+.time-input:focus,
+.text-input:focus,
+.scratchpad__area:focus {
+  border-color: var(--color-primary);
+}
+
+.grid-widget {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
+.grid-widget__canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 720px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: #ffffff;
+  touch-action: none;
+}
+
+.grid-widget__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.grid-widget__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.scratchpad {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-muted);
+}
+
+.scratchpad__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
+}
+
+.scratchpad__area {
+  min-height: 120px;
+  resize: vertical;
+  background: #ffffff;
+}
+
+.badge-list,
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--spacing-md);
+}
+
+.badge-card,
+.item-card {
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+
+.item-card__preview,
+.avatar-preview {
+  display: grid;
+  min-height: 120px;
+  place-items: center;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-small);
+}
+
+.item-card__preview svg,
+.avatar-preview svg {
+  width: 96px;
+  height: 96px;
+}
+
+.streak-freeze {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .badge-list,
+  .item-grid {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}

@@ -18,7 +18,7 @@
    - Прочитай только те разделы `docs/stage-1-task.md`, которые относятся к текущему шагу.
    - Перед импортом из существующих модулей проверяй их реальные `export` в файлах.
 3. **Выполни РОВНО ОДИН шаг:** запрещено забегать вперёд и начинать следующий шаг в этой же сессии. Лучше сделать один шаг идеально, чем два с ошибками.
-4. **Пройди самопроверку:** выполни все команды проверки, указанные в текущем шаге (`node --check`, `node qa-cli.mjs` и др.). Чини любые ошибки, пока проверка не даст **100% PASS** с кодом выхода `0`.
+4. **Пройди самопроверку:** выполни все команды проверки, указанные в текущем шаге (`node --check`, `node src/qa-cli.mjs` и др.). Чини любые ошибки, пока проверка не даст **100% PASS** с кодом выхода `0`.
 5. **Обнови `docs/stage-1-roadmap.md`:**
    - Поставь `[x]` на выполненном шаге и его подпунктах.
    - Обнови блок «Статус проекта».
@@ -36,7 +36,7 @@
 1. **Чистый офлайн-стек:** только HTML5, CSS3, нативный ES6 Modules JavaScript и процедурный SVG. Никаких npm-зависимостей для рантайма, сборщиков, React/Vue/Tailwind, внешних CDN или Google Fonts.
 2. **Язык:** весь интерфейс, условия задач, подсказки, разборы, сообщения об ошибках и названия — на грамотном русском языке, понятном ученику 4 класса (10–11 лет).
 3. **Запрет заглушек:** никаких `// TODO`, пустых функций-заглушек, неработающих кнопок или хардкода из 3–5 примеров вместо процедурного генератора.
-4. **Детерминированность:** внутри генераторов (`task01.js`–`task11.js`) запрещён `Math.random()`. Использовать ТОЛЬКО PRNG из `js/engine/rng.js` по переданному `seed`.
+4. **Детерминированность:** внутри генераторов (`task01.js`–`task11.js`) запрещён `Math.random()`. Использовать ТОЛЬКО PRNG из `src/js/engine/rng.js` по переданному `seed`.
 5. **Границы 4 класса:** все числа и промежуточные результаты — целые неотрицательные (в задачах на деление остаток всегда `0`), без выхода за `1 000 000`.
 6. **Педагогика:**
    - В задании №9 обязателен перебор перестановок (солвер), гарантирующий **ровно 1 решение**.
@@ -59,140 +59,140 @@
 ### [x] Шаг 1: Git, структура папок, конфиг, стили, утилиты и слой состояния
 **Задача:** подготовить фундамент проекта без UI-экранов и генераторов.
 - [x] Проверить инициализацию Git: если репозитория нет — выполнить `git init -b main`, создать `.gitignore` (исключить `.DS_Store`, `Thumbs.db`, временные файлы).
-- [x] Создать структуру директорий: `config/`, `css/`, `js/state/`, `js/engine/`, `js/generators/math/`, `js/ui/views/`, `js/ui/widgets/`.
-- [x] Создать `config/math-vpr2027.json` (11 тем математики ВПР-2027, названия, макс. баллы, суммарно 18 баллов, пороги оценок «2»–«5», время экзамена 45 мин).
+- [x] Создать структуру директорий: `src/config/`, `src/css/`, `src/js/state/`, `src/js/engine/`, `src/js/generators/math/`, `src/js/ui/views/`, `src/js/ui/widgets/`.
+- [x] Создать `src/config/math-vpr2027.json` (11 тем математики ВПР-2027, названия, макс. баллы, суммарно 18 баллов, пороги оценок «2»–«5», время экзамена 45 мин).
 - [x] Создать стили в эстетике Khan Academy (спокойная светлая палитра, крупный читаемый шрифт от 16–18px для задач, адаптив под ПК и планшет):
-  - `css/tokens.css`
-  - `css/layout.css`
-  - `css/widgets.css`
-- [x] Создать `js/engine/rng.js` — детерминированный PRNG (Mulberry32) с удобными методами: `next()`, `int(min, max)`, `pick(arr)`, `shuffle(arr)`, `chance(p)`.
-- [x] Создать `js/generators/math/validators.js` — утилиту `pluralize(n, [one, few, many])`, форматтер времени/чисел, проверки целых положительных чисел и границ 4 класса.
+  - `src/css/tokens.css`
+  - `src/css/layout.css`
+  - `src/css/widgets.css`
+- [x] Создать `src/js/engine/rng.js` — детерминированный PRNG (Mulberry32) с удобными методами: `next()`, `int(min, max)`, `pick(arr)`, `shuffle(arr)`, `chance(p)`.
+- [x] Создать `src/js/generators/math/validators.js` — утилиту `pluralize(n, [one, few, many])`, форматтер времени/чисел, проверки целых положительных чисел и границ 4 класса.
 - [x] Создать слой состояния (строго по JSON-схеме из раздела 1.3 и правилам раздела 2 `docs/stage-1-task.md`):
-  - `js/state/storage.js` (`localStorage` под ключом `vpr4_state_v1`, поддержка File System Access API с мягким фолбэком, экспорт/импорт `.json`, профили).
-  - `js/state/mastery.js` (5 уровней мастерства 0–4, откат при ошибке на экзамене, очередь `errorQueue` со снятием после 2 верных решений в разные сессии).
-  - `js/state/gamification.js` (начисление XP, формула уровней `100*L + 50*(L-1)`, звёздочки, ежедневный стрик от 30 XP с 2 автозаморозками в месяц, 10 бейджей, каталог 15–20 SVG-предметов для компаньона).
+  - `src/js/state/storage.js` (`localStorage` под ключом `vpr4_state_v1`, поддержка File System Access API с мягким фолбэком, экспорт/импорт `.json`, профили).
+  - `src/js/state/mastery.js` (5 уровней мастерства 0–4, откат при ошибке на экзамене, очередь `errorQueue` со снятием после 2 верных решений в разные сессии).
+  - `src/js/state/gamification.js` (начисление XP, формула уровней `100*L + 50*(L-1)`, звёздочки, ежедневный стрик от 30 XP с 2 автозаморозками в месяц, 10 бейджей, каталог 15–20 SVG-предметов для компаньона).
 
 **Проверка Шага 1:**
 - Проверить синтаксис всех `.js` файлов через `node --check`.
-- Запустить короткий inline-тест через `node --input-type=module -e "..."`, проверяющий: детерминированность `rng.js` (два вызова с одним `seed` дают одинаковую последовательность), корректность `pluralize(1/2/5/11/21)` и валидность парсинга `config/math-vpr2027.json`.
+- Запустить короткий inline-тест через `node --input-type=module -e "..."`, проверяющий: детерминированность `rng.js` (два вызова с одним `seed` дают одинаковую последовательность), корректность `pluralize(1/2/5/11/21)` и валидность парсинга `src/config/math-vpr2027.json`.
 
 ---
 
 ### [x] Шаг 2: Движок задач, сборщик экзамена и консольный QA-раннер
 **Задача:** создать исполняемое ядро и автоматическую проверку инвариантов до написания генераторов.
-- [x] Создать `js/generators/math/index.js` — реестр генераторов (поддерживает частичную загрузку: на шагах 3–5 регистрирует уже готовые задания, к шагу 6 — все 11).
-- [x] Создать `js/engine/task-runner.js` — единая обёртка запуска задачи, нормализация пользовательского ввода, вызов `evaluate()`, учёт использованных подсказок, связка с `mastery.js` и `gamification.js`.
-- [x] Создать `js/engine/exam-builder.js` — детерминированная сборка варианта по `seed` на основе `config/math-vpr2027.json`, подсчёт первичных баллов и перевод в школьную оценку «2»–«5».
-- [x] Создать `qa-cli.mjs` — автономный консольный тест-раннер под Node.js:
-  - Принимает опциональный аргумент (например, `node qa-cli.mjs` — проверяет все зарегистрированные генераторы; `node qa-cli.mjs 5` — только задание №5).
+- [x] Создать `src/js/generators/math/index.js` — реестр генераторов (поддерживает частичную загрузку: на шагах 3–5 регистрирует уже готовые задания, к шагу 6 — все 11).
+- [x] Создать `src/js/engine/task-runner.js` — единая обёртка запуска задачи, нормализация пользовательского ввода, вызов `evaluate()`, учёт использованных подсказок, связка с `mastery.js` и `gamification.js`.
+- [x] Создать `src/js/engine/exam-builder.js` — детерминированная сборка варианта по `seed` на основе `src/config/math-vpr2027.json`, подсчёт первичных баллов и перевод в школьную оценку «2»–«5».
+- [x] Создать `src/qa-cli.mjs` — автономный консольный тест-раннер под Node.js:
+  - Принимает опциональный аргумент (например, `node src/qa-cli.mjs` — проверяет все зарегистрированные генераторы; `node src/qa-cli.mjs 5` — только задание №5).
   - Прогоняет каждый генератор на **1000 разных `seed`** (равномерно распределённых по `difficulty = 1, 2, 3`).
   - Проверяет **все 7 инвариантов** из раздела 4.1 `docs/stage-1-task.md`: отсутствие исключений; отсутствие `undefined/null/NaN/Infinity/[object Object]`; границы 4 класса; `evaluate(correctAnswer)` даёт `maxPoints` и `isFullCorrect === true`, а заведомо неверный ответ даёт `0`; единственность решения (для №6 и №9); валидность SVG-координат в пределах `viewBox` (для №5 и №10); энтропию (дублей условий не более 5% на 100 генераций).
   - Возвращает exit code `0` при 100% PASS и `1` при любой ошибке (с печатью проблемного `taskId`, `seed`, `difficulty` и причины падения).
 
 **Проверка Шага 2:**
 - `node --check` для всех созданных модулей.
-- Запуск `node qa-cli.mjs` проходит без падений (корректно обрабатывает пустой или тестовый список генераторов).
+- Запуск `node src/qa-cli.mjs` проходит без падений (корректно обрабатывает пустой или тестовый список генераторов).
 
 ---
 
 ### [x] Шаг 3: Генераторы математики (Группа 1 — вычисления и величины): №1, №2, №4, №7
 **Задача:** реализовать 4 базовых вычислительных генератора по контракту из раздела 3.1 и требованиям раздела 3.3 `docs/stage-1-task.md`.
-- [x] `js/generators/math/task01.js` — Базовые арифметические вычисления (2 подтипа: сложение/вычитание с переходом через разряд и внетабличное умножение/деление; без тривиальных `+0`, `*1`, `:1`).
-- [x] `js/generators/math/task02.js` — Порядок действий (4 шаблона со скобками и без; генерация от результата; запрещены избыточные скобки; 2–3 нарастающие подсказки).
-- [x] `js/generators/math/task04.js` — Время, расписание и величины (4 подтипа, все времена `07:00–22:00`, обязательный переход через час в подтипах 1–3; `widgetType: 'time_input'` или число с единицами).
-- [x] `js/generators/math/task07.js` — Письменные вычисления с многозначными числами (3 подтипа; минимум один четырёхзначный операнд; в ~30% случаев частное содержит `0` в середине, например `4024 : 4 = 1006`).
-- [x] Зарегистрировать `task01`, `task02`, `task04`, `task07` в `js/generators/math/index.js`.
+- [x] `src/js/generators/math/task01.js` — Базовые арифметические вычисления (2 подтипа: сложение/вычитание с переходом через разряд и внетабличное умножение/деление; без тривиальных `+0`, `*1`, `:1`).
+- [x] `src/js/generators/math/task02.js` — Порядок действий (4 шаблона со скобками и без; генерация от результата; запрещены избыточные скобки; 2–3 нарастающие подсказки).
+- [x] `src/js/generators/math/task04.js` — Время, расписание и величины (4 подтипа, все времена `07:00–22:00`, обязательный переход через час в подтипах 1–3; `widgetType: 'time_input'` или число с единицами).
+- [x] `src/js/generators/math/task07.js` — Письменные вычисления с многозначными числами (3 подтипа; минимум один четырёхзначный операнд; в ~30% случаев частное содержит `0` в середине, например `4024 : 4 = 1006`).
+- [x] Зарегистрировать `task01`, `task02`, `task04`, `task07` в `src/js/generators/math/index.js`.
 
 **Проверка Шага 3:**
-- Запустить `node qa-cli.mjs` — все 4 генератора должны пройти 1000 итераций со статусом **100% PASS**.
+- Запустить `node src/qa-cli.mjs` — все 4 генератора должны пройти 1000 итераций со статусом **100% PASS**.
 
 ---
 
 ### [x] Шаг 4: Генераторы математики (Группа 2 — визуал и данные): №3, №6, №10
 **Задача:** реализовать 3 генератора с процедурной SVG-графикой и таблицами.
-- [x] `js/generators/math/task03.js` — Практическая задача с ценами и покупками (SVG-витрина с 3–4 ценниками и простыми SVG-иконками; 3 подтипа расчёта; реалистичные цены; склонения через `pluralize()`; 2 балла).
-- [x] `js/generators/math/task06.js` — Таблицы и столбчатые SVG-диаграммы (2 подзадания 6.1 и 6.2; чередование HTML-таблицы и SVG-диаграммы с понятной сеткой и ценой деления; гарантированная единственность максимума/минимума/второго места; 2 балла).
-- [x] `js/generators/math/task10.js` — Пространственное мышление (3 подтипа в SVG: 1) надпись на стекле `scale(-1, 1)` с минимум 2 асимметричными буквами + 4 варианта/сборка; 2) план квартала с маршрутом и стрелкой «Север»; 3) изометрическая 3D-фигура из кубиков без «висящих» пустот с подсчётом кубиков; 2 балла).
-- [x] Зарегистрировать `task03`, `task06`, `task10` в `js/generators/math/index.js`.
+- [x] `src/js/generators/math/task03.js` — Практическая задача с ценами и покупками (SVG-витрина с 3–4 ценниками и простыми SVG-иконками; 3 подтипа расчёта; реалистичные цены; склонения через `pluralize()`; 2 балла).
+- [x] `src/js/generators/math/task06.js` — Таблицы и столбчатые SVG-диаграммы (2 подзадания 6.1 и 6.2; чередование HTML-таблицы и SVG-диаграммы с понятной сеткой и ценой деления; гарантированная единственность максимума/минимума/второго места; 2 балла).
+- [x] `src/js/generators/math/task10.js` — Пространственное мышление (3 подтипа в SVG: 1) надпись на стекле `scale(-1, 1)` с минимум 2 асимметричными буквами + 4 варианта/сборка; 2) план квартала с маршрутом и стрелкой «Север»; 3) изометрическая 3D-фигура из кубиков без «висящих» пустот с подсчётом кубиков; 2 балла).
+- [x] Зарегистрировать `task03`, `task06`, `task10` в `src/js/generators/math/index.js`.
 
 **Проверка Шага 4:**
-- Запустить `node qa-cli.mjs` — все 7 зарегистрированных генераторов должны пройти 1000 итераций со статусом **100% PASS** (включая проверку корректности SVG и `viewBox`).
+- Запустить `node src/qa-cli.mjs` — все 7 зарегистрированных генераторов должны пройти 1000 итераций со статусом **100% PASS** (включая проверку корректности SVG и `viewBox`).
 
 ---
 
 ### [x] Шаг 5: Интерактивная геометрия на клетчатой сетке — Задание №5
 **Задача:** реализовать самый ответственный интерактивный модуль (генератор + геометрический проверщик + UI-виджет сетки).
-- [x] `js/generators/math/task05.js`:
+- [x] `src/js/generators/math/task05.js`:
   - Поле `10x8` или `12x8` клеток (`1 клетка = 1 см`), отступ от края минимум 1 клетка.
   - Фигуры строго по линиям сетки: прямоугольник, квадрат, Г-образная и Т-образная фигуры.
   - **Подзадание 5.1 (1 балл):** расчёт площади (`см²`) или периметра (`см`).
   - **Подзадание 5.2 (1 балл):** Вариант А — провести 1 отрезок по узлам сетки, чтобы разбить фигуру на заданные части (например, квадрат и прямоугольник, или два равных прямоугольника); Вариант Б — построить рядом на свободном месте прямоугольник заданной площади `S` или периметра `P`.
   - **Алгоритмический `evaluate()`:** честная геометрическая проверка любого корректного положения/ориентации прямоугольника (без пересечения с исходной фигурой и выхода за сетку) и честная проверка разрезания фигуры отрезком (разбиение связных компонент клеток и проверка их форм).
-- [x] `js/ui/widgets/grid-draw.js` — переиспользуемый интерактивный SVG-виджет клетчатой сетки:
+- [x] `src/js/ui/widgets/grid-draw.js` — переиспользуемый интерактивный SVG-виджет клетчатой сетки:
   - Режим «Отрезок»: клик по двум узлам сетки с подсветкой наведения и кнопкой «Очистить».
   - Режим «Прямоугольник»: выделение области кликом/протягиванием (поддержка мыши и тача) с отображением текущих сторон в см.
   - Режим «Просмотр решения» (только чтение): показ ответа пользователя и эталонного варианта.
-- [x] Зарегистрировать `task05` в `js/generators/math/index.js`.
+- [x] Зарегистрировать `task05` в `src/js/generators/math/index.js`.
 
 **Проверка Шага 5:**
-- Запустить `node qa-cli.mjs` — все 8 генераторов **100% PASS**.
+- Запустить `node src/qa-cli.mjs` — все 8 генераторов **100% PASS**.
 - Дополнительно прогнать через `node --input-type=module -e "..."` юнит-тесты для `task05.evaluate()`: проверить, что принимаются альтернативные валидные прямоугольники (например, `3x4` и `2x6` для площади 12 в другом месте сетки) и отклоняются пересекающиеся или неверные по площади.
 
 ---
 
 ### [x] Шаг 6: Генераторы сложной логики (Группа 3): №8, №9, №11
 **Задача:** закрыть все 11 заданий ВПР-2027 по математике.
-- [x] `js/generators/math/task08.js` — Составная текстовая задача в 3–4 действия с величинами (4 подтипа: масса/тара, движение, производительность/покупки, расход ткани/длина; физически реалистичные значения; целые переводы единиц; 2 балла).
-- [x] `js/generators/math/task09.js` — Анализ сложного текстового условия с 2 подзаданиями 9.1 и 9.2 (3 сценария: расписание кружков, этажи/очередь, правила скидок/экскурсии). **Обязателен встроенный солвер перебора всех перестановок**, отбраковывающий наборы условий, если число решений не равно ровно `1`.
-- [x] `js/generators/math/task11.js` — Олимпиадная логика (все 6 классических моделей из раздела 3.3 `docs/stage-1-task.md`: головы/ноги, перекладывание/уравнивание, распилы/интервалы, возраст, раздача с остатком/нехваткой, обратный ход). Генерация строго «от ответа» + обратная подстановка + **арифметический разбор без `x`**.
-- [x] Зарегистрировать `task08`, `task09`, `task11` в `js/generators/math/index.js` (в реестре теперь все 11 заданий).
+- [x] `src/js/generators/math/task08.js` — Составная текстовая задача в 3–4 действия с величинами (4 подтипа: масса/тара, движение, производительность/покупки, расход ткани/длина; физически реалистичные значения; целые переводы единиц; 2 балла).
+- [x] `src/js/generators/math/task09.js` — Анализ сложного текстового условия с 2 подзаданиями 9.1 и 9.2 (3 сценария: расписание кружков, этажи/очередь, правила скидок/экскурсии). **Обязателен встроенный солвер перебора всех перестановок**, отбраковывающий наборы условий, если число решений не равно ровно `1`.
+- [x] `src/js/generators/math/task11.js` — Олимпиадная логика (все 6 классических моделей из раздела 3.3 `docs/stage-1-task.md`: головы/ноги, перекладывание/уравнивание, распилы/интервалы, возраст, раздача с остатком/нехваткой, обратный ход). Генерация строго «от ответа» + обратная подстановка + **арифметический разбор без `x`**.
+- [x] Зарегистрировать `task08`, `task09`, `task11` в `src/js/generators/math/index.js` (в реестре теперь все 11 заданий).
 
 **Проверка Шага 6:**
-- Запустить полный `node qa-cli.mjs` на всех 11 генераторах (11 000 сгенерированных задач) — строго **100% PASS**.
+- Запустить полный `node src/qa-cli.mjs` на всех 11 генераторах (11 000 сгенерированных задач) — строго **100% PASS**.
 - Проверить поиском, что в `task11.js` в текстах `hints` и `solutionSteps` не используются алгебраические уравнения с `x`.
 
 ---
 
 ### [x] Шаг 7: Каркас SPA, дерево навыков, режим тренировки и компаньон
 **Задача:** собрать основной пользовательский интерфейс в стиле Khan Academy.
-- [x] Создать `index.html` и `js/app.js` с хеш-роутером (`#/home`, `#/train/:taskNum`, `#/errors`, `#/exam`, `#/report/:examId`, `#/avatar`).
-- [x] Создать универсальные UI-виджеты в `js/ui/widgets/`:
+- [x] Создать `src/index.html` и `src/js/app.js` с хеш-роутером (`#/home`, `#/train/:taskNum`, `#/errors`, `#/exam`, `#/report/:examId`, `#/avatar`).
+- [x] Создать универсальные UI-виджеты в `src/js/ui/widgets/`:
   - `input-renderer.js` — рендеринг полей для всех `widgetType` (`number_input`, `time_input`, `multi_input`, `step_solution`, `choice_or_text`, подключение `grid-draw.js`).
   - `scratchpad.js` — выдвижной «Черновик» для записи промежуточных действий в задачах №3, №7, №8, №11.
   - `avatar-svg.js` — рендерер SVG-компаньона (сова/лисёнок/робот + надетые аксессуары).
-- [x] Создать экраны в `js/ui/views/`:
+- [x] Создать экраны в `src/js/ui/views/`:
   - `home.js` — шапка (уровень, XP-бар, стрик с заморозками, звёздочки, кнопки бэкапа JSON / привязки файла), блок «Рекомендуем повторить сегодня» (из `errorQueue` и `needsReview`), вертикальное дерево навыков из 11 узлов с цветовой индикацией 5 уровней мастерства, кнопка «Пробный ВПР (45 мин)».
   - `trainer.js` — тренировка выбранного номера и режим «Работа над ошибками»: карточка условия + SVG, виджет ввода, пошаговые подсказки (1/3..3/3), черновик, кнопка «Проверить», моментальный разбор, анимация начисления XP/звёздочек/бейджа, кнопка «Следующая задача».
   - `avatar.js` — экран компаньона и магазин SVG-предметов за звёздочки + витрина полученных и закрытых бейджей.
 
 **Проверка Шага 7:**
-- `node --check` для всех JS-модулей в `js/ui/` и `js/app.js`.
-- Проверить статическим скриптом через Node, что все относительные `import` пути в `js/` реально существуют на диске и не содержат битых ссылок.
+- `node --check` для всех JS-модулей в `src/js/ui/` и `src/js/app.js`.
+- Проверить статическим скриптом через Node, что все относительные `import` пути в `src/js/` реально существуют на диске и не содержат битых ссылок.
 
 ---
 
 ### [x] Шаг 8: Боевой ВПР, отчёт, веб-раннер QA, лаунчеры и финальная приёмка
 **Задача:** завершить Этап 1 и подготовить приложение к ежедневному запуску ребёнком.
-- [x] Создать `js/ui/views/exam.js` — режим «Боевой ВПР»:
+- [x] Создать `src/js/ui/views/exam.js` — режим «Боевой ВПР»:
   - Верхняя панель навигации по номерам 1–11 (статусы: не начато / отвечено / отмечено флагом).
   - Обратный таймер `45:00` с мягким визуальным предупреждением за 5 минут до конца и автозавершением на `00:00`.
   - Подсказки и мгновенная проверка отключены; сохранение промежуточных ответов при переключении между номерами; подтверждение досрочной сдачи.
-- [x] Создать `js/ui/views/exam-report.js` — экран отчёта по экзамену и истории пробников:
+- [x] Создать `src/js/ui/views/exam-report.js` — экран отчёта по экзамену и истории пробников:
   - Крупная итоговая оценка («2»–«5»), первичные баллы (из 18), затраченное время.
   - Таблица по всем 11 заданиям с раскрытием каждой задачи (условие, ответ ученика, правильный ответ, разбор) и кнопкой «Потренировать этот номер».
   - Обновление `mastery` (повышение до «Мастер ВПР» или откат при ошибке) и добавление проваленных номеров в `errorQueue`.
-- [x] Создать `qa-runner.html` (автономная браузерная страница QA):
+- [x] Создать `src/qa-runner.html` (автономная браузерная страница QA):
   - Вкладка 1: «Автотесты (1000 итераций)» — кнопка запуска всех 7 инвариантов прямо в браузере с таблицей PASS/FAIL и логом ошибок.
   - Вкладка 2: «Превью варианта» — генерация случайного полного варианта ВПР (1–11) на одной странице со всеми SVG-иллюстрациями, эталонными ответами и разборами для быстрой визуальной проверки родителем.
 - [x] Создать скрипты-лаунчеры в корне проекта:
-  - `start_windows.bat` (поднимает `python -m http.server 8765`, открывает `http://localhost:8765`, имеет фолбэк на `py -m http.server` / `npx serve` и понятное сообщение на русском при отсутствии Python).
-  - `start_mac_linux.command` (аналогичный bash-скрипт, добавить права `chmod +x`).
+  - `Start-Windows.bat` (поднимает `python -m http.server 8765`, открывает `http://localhost:8765`, имеет фолбэк на `py -m http.server` / `npx serve` и понятное сообщение на русском при отсутствии Python).
+  - `Start-Linux.command` (аналогичный bash-скрипт, добавить права `chmod +x`).
 - [x] Финальная сверка всех критериев приёмки из раздела 5 `docs/stage-1-task.md`.
 
 **Проверка Шага 8:**
 - `node --check` для всех `.js` файлов проекта.
-- Полный прогон `node qa-cli.mjs` — **100% PASS** по всем 11 заданиям.
-- Проверка наличия и валидности всех импортов, `index.html`, `qa-runner.html`, `config/math-vpr2027.json` и лаунчеров.
+- Полный прогон `node src/qa-cli.mjs` — **100% PASS** по всем 11 заданиям.
+- Проверка наличия и валидности всех импортов, `src/index.html`, `src/qa-runner.html`, `src/config/math-vpr2027.json` и лаунчеров.
 
 ---
 
@@ -201,66 +201,66 @@
 > Агент дописывает сюда короткую сводку после каждого завершённого шага, чтобы следующая сессия после `/clear` точно знала имена экспортов и принятые решения.
 
 ### Шаг 1 — 2026-12-21
-- Созданы структура проекта, `.gitignore`, `config/math-vpr2027.json`, три CSS-файла и слой состояния.
-- `js/engine/rng.js`: `Rng`, `createRng`, `mulberry32`, `hashSeed`; методы `next()`, `int()`, `pick()`, `shuffle()`, `chance()`.
-- `js/generators/math/validators.js`: `pluralize`, `formatNumber`, `formatTime`, `formatDuration`, `normalizeIntegerInput`, `isPositiveInteger`, `isNonNegativeInteger`, `isWithinGrade4Bounds`, `assertGrade4Bounds`, `isValidGrade4Number`.
-- `js/state/storage.js`: `STORAGE_KEY`, `createDefaultState`, `loadState`, `saveState`, `exportState`, `importState`, `pickStateFile`, `readStateFromHandle`, `writeStateToHandle`, `createProfile`, `createProfileState`.
-- `js/state/mastery.js`: `createSkillState`, `createSkillsState`, `recordTrainingResult`, `recordExamResult`, `recordErrorFix`, `getRecommendations`; состояния изменяются в переданном объекте.
-- `js/state/gamification.js`: `awardXp`, `getLevelFromXp`, `xpForNextLevel`, `checkBadges`, `BADGE_DEFINITIONS`, `COMPANION_ITEMS`, `purchaseAvatarItem`; вне браузера хранилище использует память.
+- Созданы структура проекта, `.gitignore`, `src/config/math-vpr2027.json`, три CSS-файла и слой состояния.
+- `src/js/engine/rng.js`: `Rng`, `createRng`, `mulberry32`, `hashSeed`; методы `next()`, `int()`, `pick()`, `shuffle()`, `chance()`.
+- `src/js/generators/math/validators.js`: `pluralize`, `formatNumber`, `formatTime`, `formatDuration`, `normalizeIntegerInput`, `isPositiveInteger`, `isNonNegativeInteger`, `isWithinGrade4Bounds`, `assertGrade4Bounds`, `isValidGrade4Number`.
+- `src/js/state/storage.js`: `STORAGE_KEY`, `createDefaultState`, `loadState`, `saveState`, `exportState`, `importState`, `pickStateFile`, `readStateFromHandle`, `writeStateToHandle`, `createProfile`, `createProfileState`.
+- `src/js/state/mastery.js`: `createSkillState`, `createSkillsState`, `recordTrainingResult`, `recordExamResult`, `recordErrorFix`, `getRecommendations`; состояния изменяются в переданном объекте.
+- `src/js/state/gamification.js`: `awardXp`, `getLevelFromXp`, `xpForNextLevel`, `checkBadges`, `BADGE_DEFINITIONS`, `COMPANION_ITEMS`, `purchaseAvatarItem`; вне браузера хранилище использует память.
 - Проверки `node --check` и inline-тесты завершились со статусом PASS. Интерфейсные экраны и генераторы не созданы до следующих шагов.
 
 ### Шаг 2 — 2026-12-21
-- Созданы `js/generators/math/index.js`, `js/engine/task-runner.js`, `js/engine/exam-builder.js` и `qa-cli.mjs`.
-- `js/generators/math/index.js`: `generatorRegistry`, `GENERATORS` (обе ссылки на `Map`), `registerGenerator`, `registerGenerators`, `getGenerator`, `getRegisteredGenerators`, `hasGenerator`, `getRegistrySize`; на шаге 2 реестр был пуст; генераторы регистрируются по частям.
-- `js/engine/task-runner.js`: `TaskRunner`, `createTaskRunner`, `runTask`, `resolveGenerator`, `evaluateTask`, `normalizeAnswer`, `normalizeUserInput`; поддерживаются числовые, временные и составные ответы, подсказки, обновление мастерства, очереди ошибок, XP и значков при переданном состоянии.
-- `js/engine/exam-builder.js`: `buildExam`, `finalizeExam`, `calculateExamScore`, `calculateGrade`; детерминированные `seed` и `difficulty`, неполный реестр описывается через `missingTasks`, оценка рассчитывается по конфигу.
-- `qa-cli.mjs`: `runQa`, `main`, `checkSvgCoordinates`, `makeWrongAnswer`; по умолчанию 1000 различных `seed` на генератор с чередованием сложности, дополнительная проверка разнообразия на 100 генерациях. Для заданий №6 и №9 QA ожидает `solutionCount` либо методы `countSolutions()`/`getSolutionCount()`; для №5 и №10 проверяются SVG и `viewBox`.
-- Проверки `node --check`, `node qa-cli.mjs` и inline-тесты завершились со статусом PASS. На шаге 2 реальные генераторы заданий ещё не были созданы.
+- Созданы `src/js/generators/math/index.js`, `src/js/engine/task-runner.js`, `src/js/engine/exam-builder.js` и `src/qa-cli.mjs`.
+- `src/js/generators/math/index.js`: `generatorRegistry`, `GENERATORS` (обе ссылки на `Map`), `registerGenerator`, `registerGenerators`, `getGenerator`, `getRegisteredGenerators`, `hasGenerator`, `getRegistrySize`; на шаге 2 реестр был пуст; генераторы регистрируются по частям.
+- `src/js/engine/task-runner.js`: `TaskRunner`, `createTaskRunner`, `runTask`, `resolveGenerator`, `evaluateTask`, `normalizeAnswer`, `normalizeUserInput`; поддерживаются числовые, временные и составные ответы, подсказки, обновление мастерства, очереди ошибок, XP и значков при переданном состоянии.
+- `src/js/engine/exam-builder.js`: `buildExam`, `finalizeExam`, `calculateExamScore`, `calculateGrade`; детерминированные `seed` и `difficulty`, неполный реестр описывается через `missingTasks`, оценка рассчитывается по конфигу.
+- `src/qa-cli.mjs`: `runQa`, `main`, `checkSvgCoordinates`, `makeWrongAnswer`; по умолчанию 1000 различных `seed` на генератор с чередованием сложности, дополнительная проверка разнообразия на 100 генерациях. Для заданий №6 и №9 QA ожидает `solutionCount` либо методы `countSolutions()`/`getSolutionCount()`; для №5 и №10 проверяются SVG и `viewBox`.
+- Проверки `node --check`, `node src/qa-cli.mjs` и inline-тесты завершились со статусом PASS. На шаге 2 реальные генераторы заданий ещё не были созданы.
 
 ### Шаг 3 — 2026-12-21
-- Созданы `js/generators/math/task01.js`, `task02.js`, `task04.js` и `task07.js`. Каждый файл экспортирует по умолчанию объект генератора с `meta`, `generate(seed, difficulty)` и `evaluate(userAnswer, task)`.
-- `js/generators/math/index.js` зарегистрировал `task01`, `task02`, `task04` и `task07`; прежние named exports сохранены. Реестр теперь содержит четыре генератора.
+- Созданы `src/js/generators/math/task01.js`, `task02.js`, `task04.js` и `task07.js`. Каждый файл экспортирует по умолчанию объект генератора с `meta`, `generate(seed, difficulty)` и `evaluate(userAnswer, task)`.
+- `src/js/generators/math/index.js` зарегистрировал `task01`, `task02`, `task04` и `task07`; прежние named exports сохранены. Реестр теперь содержит четыре генератора.
 - Для №4 ответы `event_end` и `departure_time` имеют вид `{ hours, minutes }`, а `duration` и `calendar` — целое число; `inputSchema.widgetType` задаёт подходящий виджет для каждого подтипа. Для №7 ноль в середине частного подбирается с вероятностью 0,3 в подтипах с делением.
-- Проверки `node --check`, `node qa-cli.mjs` и дополнительные inline-тесты математики, времени, детерминированности и `task-runner` завершились со статусом PASS. В QA-последовательности №7 ноль в середине частного встретился в 28,6% случаев.
+- Проверки `node --check`, `node src/qa-cli.mjs` и дополнительные inline-тесты математики, времени, детерминированности и `task-runner` завершились со статусом PASS. В QA-последовательности №7 ноль в середине частного встретился в 28,6% случаев.
 
 ### Шаг 4 — 2026-12-21
-- Созданы `js/generators/math/task03.js`, `task06.js` и `task10.js`. Каждый файл экспортирует объект по умолчанию с `meta`, `generate(seed, difficulty)` и `evaluate(userAnswer, task)`.
+- Созданы `src/js/generators/math/task03.js`, `task06.js` и `task10.js`. Каждый файл экспортирует объект по умолчанию с `meta`, `generate(seed, difficulty)` и `evaluate(userAnswer, task)`.
 - `task03.js`: три подтипа покупок, процедурные SVG-ценники и иконки, реалистичные цены, склонения через `pluralize()`, два балла и частичный бал за верные промежуточные шаги.
 - `task06.js`: чередование HTML-таблицы и SVG-диаграммы, две подзадачи, проверка уникальности через `solutionCount` и метод `countSolutions(task)`; для диаграмм генерируются сетка и цена деления.
 - `task10.js`: зеркальные надписи с `scale(-1, 1)` и четырьмя вариантами, план квартала с маршрутом и стрелкой «Север», изометрические фигуры из кубиков с подсчётом или достройкой до параллелепипеда.
-- `js/generators/math/index.js` зарегистрировал `task01`, `task02`, `task03`, `task04`, `task06`, `task07` и `task10`; прежние named exports сохранены.
-- Проверки `node --check`, полный `node qa-cli.mjs` (семь генераторов, 1000 seed на каждый) и дополнительные inline-тесты математики, SVG и текстов завершились со статусом PASS.
+- `src/js/generators/math/index.js` зарегистрировал `task01`, `task02`, `task03`, `task04`, `task06`, `task07` и `task10`; прежние named exports сохранены.
+- Проверки `node --check`, полный `node src/qa-cli.mjs` (семь генераторов, 1000 seed на каждый) и дополнительные inline-тесты математики, SVG и текстов завершились со статусом PASS.
 
 ### Шаг 5 — 2026-12-21
-- Созданы `js/generators/math/task05.js` и `js/ui/widgets/grid-draw.js`; `task05` зарегистрирован в `js/generators/math/index.js`, в `css/widgets.css` добавлена адаптивная высота SVG.
+- Созданы `src/js/generators/math/task05.js` и `src/js/ui/widgets/grid-draw.js`; `task05` зарегистрирован в `src/js/generators/math/index.js`, в `src/css/widgets.css` добавлена адаптивная высота SVG.
 - `task05.js`: экспорт по умолчанию с `meta`, `generate(seed, difficulty)` и `evaluate(userAnswer, task)`; named exports `calculateFigureMetrics`, `isRectangleCells`, `nodesToSegment`, `nodesToRectangle`, `rectangleFromPoints`, `normalizeSegment`, `normalizeRectangle`, `normalizeConstruction`, `findCutSolutions`, `validateRectangleAnswer`, `validateCutAnswer`, `isValidRectangle`, `isValidCut`.
 - Генератор строит сетку 10×8 или 12×8, прямоугольники, квадраты, Г- и Т-фигуры, вычисляет площадь и периметр, поддерживает разрезы и построение прямоугольника с алгоритмической проверкой любых свободных позиций.
 - `grid-draw.js`: `GridDrawWidget`, `GridDraw`, `createGridDraw`, `createGridDrawWidget`, `buildGridSvg`, `renderGridSvg`, `normalizeGridValue`, `nodesToSegment`, `nodesToRectangle`, `rectangleFromPoints`; поддержаны режимы отрезка, прямоугольника и только для чтения с показом эталона.
-- Проверки `node --check`, полный `node qa-cli.mjs` (восемь генераторов, 1000 seed на каждый), inline-тесты альтернатив `3×4` и `2×6`, разрезов и SVG, а также headless Chromium (клики, перетаскивание, очистка и просмотр решения) завершились со статусом PASS.
+- Проверки `node --check`, полный `node src/qa-cli.mjs` (восемь генераторов, 1000 seed на каждый), inline-тесты альтернатив `3×4` и `2×6`, разрезов и SVG, а также headless Chromium (клики, перетаскивание, очистка и просмотр решения) завершились со статусом PASS.
 
 ### Шаг 6 — 2026-12-21
-- Созданы `js/generators/math/task08.js`, `task09.js` и `task11.js`; все три экспортируют объект по умолчанию с `meta`, `generate(seed, difficulty)` и `evaluate(userAnswer, task)`.
+- Созданы `src/js/generators/math/task08.js`, `task09.js` и `task11.js`; все три экспортируют объект по умолчанию с `meta`, `generate(seed, difficulty)` и `evaluate(userAnswer, task)`.
 - `task08.js`: четыре подтипа `mass_tare`, `movement`, `productivity`, `fabric`; итоговый ответ числовой, промежуточные результаты и необязательный частичный бал за верные шаги реализованы.
 - `task09.js`: именованные экспорты `permutations`, `solveAssignment`; методы генератора `countSolutions`, `getSolutionCount`. Солвер перебирает не более 120 перестановок, а генератор оставляет только наборы условий с `solutionCount === 1`; сценарии `schedule`, `floors`, `excursions` имеют два ответа и частичный бал.
 - `task11.js`: шесть моделей `heads_legs`, `equalizing`, `intervals`, `age`, `distribution`, `reverse`; генерация выполняется от ответа с обратной подстановкой, разборы арифметические и без уравнений с `x`.
-- `js/generators/math/index.js` зарегистрировал все 11 генераторов; прежние named exports сохранены.
-- Проверки `node --check`, полный `node qa-cli.mjs` (11 генераторов, 11 000 задач) и дополнительные inline-тесты завершились со статусом PASS. В `hints` и `solutionSteps` задания №11 латинской `x` нет.
+- `src/js/generators/math/index.js` зарегистрировал все 11 генераторов; прежние named exports сохранены.
+- Проверки `node --check`, полный `node src/qa-cli.mjs` (11 генераторов, 11 000 задач) и дополнительные inline-тесты завершились со статусом PASS. В `hints` и `solutionSteps` задания №11 латинской `x` нет.
 
 ### Шаг 7 — 2026-12-21
-- Созданы `index.html`, `css/app.css`, `js/app.js`, модули `js/ui/widgets/input-renderer.js`, `scratchpad.js`, `avatar-svg.js` и экраны `js/ui/views/home.js`, `trainer.js`, `avatar.js`, `errors.js`, `shared.js`.
-- `js/app.js`: `parseHash`, `startApp`; хеш-роутер поддерживает `#/home`, `#/train/:taskNum`, `#/errors`, `#/exam`, `#/report/:examId`, `#/avatar`. В шапке есть XP, серия дней, звёздочки и операции с JSON.
+- Созданы `src/index.html`, `src/css/app.css`, `src/js/app.js`, модули `src/js/ui/widgets/input-renderer.js`, `scratchpad.js`, `avatar-svg.js` и экраны `src/js/ui/views/home.js`, `trainer.js`, `avatar.js`, `errors.js`, `shared.js`.
+- `src/js/app.js`: `parseHash`, `startApp`; хеш-роутер поддерживает `#/home`, `#/train/:taskNum`, `#/errors`, `#/exam`, `#/report/:examId`, `#/avatar`. В шапке есть XP, серия дней, звёздочки и операции с JSON.
 - `input-renderer.js`: `InputRenderer`, `createInputRenderer`, `renderInput`, `renderInputWidget`, `renderInputRenderer`, `isEmptyAnswer`; поддержаны все типы полей и подключение `grid-draw.js`.
 - `scratchpad.js`: `Scratchpad`, `ScratchpadWidget`, `createScratchpad`, `renderScratchpad`; черновик сохраняется в `localStorage` по задаче и `seed`.
 - `avatar-svg.js`: `AVATAR_BASES`, `AvatarSvgWidget`, `createAvatarSvg`, `buildAvatarSvg`, `renderAvatarSvg`, `renderAvatar`, `createAvatarSvgWidget`; доступны сова, лисёнок и робот с аксессуарами.
 - Экраны экспортируют `renderHome`, `createHomeView`, `renderTrainer`, `createTrainerView`, `renderAvatar`, `createAvatarView`, `renderErrors`, `createErrorsView`; `shared.js` содержит `makeTaskLink`, `formatAnswer` и DOM-утилиты.
 - Тренировка вызывает `runTask` с `normalize: false`, потому что виджет уже возвращает каноническую форму ответа; подсказки, разбор, XP, бейджи и очередь ошибок подключены.
 - Маршруты `#/exam` и `#/report/:examId` пока показывают информационные панели; полный боевой режим и подробный отчёт остаются на шаге 8.
-- Проверки: `node --check`, статическая проверка 30 относительных импортов, браузерные тесты 33 вариантов ответов и 8 геометрических сеток, `node qa-cli.mjs` — 11 000 задач, 100% PASS.
+- Проверки: `node --check`, статическая проверка 30 относительных импортов, браузерные тесты 33 вариантов ответов и 8 геометрических сеток, `node src/qa-cli.mjs` — 11 000 задач, 100% PASS.
 
 ### Шаг 8 — 2026-12-21
-- Созданы `js/engine/exam-session.js`, `js/ui/views/exam.js`, `js/ui/views/exam-report.js`, `qa-runner.html`, `start_windows.bat` и `start_mac_linux.command`; обновлены `js/app.js`, `js/state/storage.js`, `css/app.css` и `qa-cli.mjs`.
-- `js/engine/exam-session.js`: `createExamSession`, `getExamRemainingSeconds`, `getExamElapsedSeconds`, `formatExamTime`, `generateSessionTasks`, `scoreExamSession`. Сессия хранится в `state.activeExam`, а в историю попадают описания заданий, ответы ученика и результаты по каждому номеру.
-- `js/ui/views/exam.js`: `renderExam`, `evaluateExamSession`, `getExamTaskStatus`, `loadExamConfig`. Реализованы таймер 45 минут, предупреждение за 5 минут, автоматическая сдача, навигация, флаги, сохранение ответов и подтверждение досрочной сдачи.
-- `js/ui/views/exam-report.js`: `renderExamReport`. Отчёт показывает оценку, баллы, время, историю и раскрываемый разбор всех 11 заданий; мастерство и очередь ошибок обновляются через `recordExamResult`.
-- `qa-cli.mjs` можно импортировать из браузера: зависимости Node.js запускаются только в консольном режиме. `qa-runner.html` использует тот же `runQa` для 1000 итераций и показывает полный вариант с SVG, ответами и разборами.
-- Проверки: `node --check`, `bash -n`, статическая проверка 34 модулей и 88 относительных импортов, полный `node qa-cli.mjs` — 11 000 задач, 100% PASS. Headless Chromium подтвердил запуск экзамена, сохранение ответа и флага, подтверждение сдачи, отчёт, браузерный QA и превью 11 заданий.
+- Созданы `src/js/engine/exam-session.js`, `src/js/ui/views/exam.js`, `src/js/ui/views/exam-report.js`, `src/qa-runner.html`, `Start-Windows.bat` и `Start-Linux.command`; обновлены `src/js/app.js`, `src/js/state/storage.js`, `src/css/app.css` и `src/qa-cli.mjs`.
+- `src/js/engine/exam-session.js`: `createExamSession`, `getExamRemainingSeconds`, `getExamElapsedSeconds`, `formatExamTime`, `generateSessionTasks`, `scoreExamSession`. Сессия хранится в `state.activeExam`, а в историю попадают описания заданий, ответы ученика и результаты по каждому номеру.
+- `src/js/ui/views/exam.js`: `renderExam`, `evaluateExamSession`, `getExamTaskStatus`, `loadExamConfig`. Реализованы таймер 45 минут, предупреждение за 5 минут, автоматическая сдача, навигация, флаги, сохранение ответов и подтверждение досрочной сдачи.
+- `src/js/ui/views/exam-report.js`: `renderExamReport`. Отчёт показывает оценку, баллы, время, историю и раскрываемый разбор всех 11 заданий; мастерство и очередь ошибок обновляются через `recordExamResult`.
+- `src/qa-cli.mjs` можно импортировать из браузера: зависимости Node.js запускаются только в консольном режиме. `src/qa-runner.html` использует тот же `runQa` для 1000 итераций и показывает полный вариант с SVG, ответами и разборами.
+- Проверки: `node --check`, `bash -n`, статическая проверка 34 модулей и 88 относительных импортов, полный `node src/qa-cli.mjs` — 11 000 задач, 100% PASS. Headless Chromium подтвердил запуск экзамена, сохранение ответа и флага, подтверждение сдачи, отчёт, браузерный QA и превью 11 заданий.

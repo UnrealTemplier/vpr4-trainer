@@ -1,7 +1,13 @@
 @echo off
 setlocal
 chcp 65001 >nul
-cd /d "%~dp0src"
+cd /d "%~dp0" || exit /b 1
+call "%~dp0src\scripts\build.bat"
+if errorlevel 1 (
+  echo Не удалось собрать приложение.
+  exit /b 1
+)
+cd /d "%~dp0build" || exit /b 1
 
 where python >nul 2>&1
 if not errorlevel 1 (

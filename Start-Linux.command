@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -u
 
-cd -- "$(dirname -- "$0")/src"
+PROJECT_DIR=$(cd -- "$(dirname -- "$0")" && pwd) || exit 1
+if ! bash "$PROJECT_DIR/src/scripts/build.sh"; then
+  printf 'Не удалось собрать приложение.\n' >&2
+  exit 1
+fi
+cd -- "$PROJECT_DIR/build" || exit 1
 PORT=8765
 SERVER_PID=""
 

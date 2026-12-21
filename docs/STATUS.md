@@ -136,9 +136,11 @@
 ## 8. Структура, проверки и состояние Git
 
 - Рабочий каталог перед реорганизацией был чистым, активная ветка — `main`; HEAD до реорганизации — `802438b`.
-- Рабочие файлы перенесены в `src/`; документация остаётся в `docs/`; `build/` предназначен только для артефактов сборки и не содержит копию исходников.
-- Лаунчеры переименованы в `Start-Linux.command` и `Start-Windows.bat` и открывают `src/` через локальный сервер.
+- Рабочие файлы находятся в `src/`; документация — в `docs/`; `build/` — генерируемый каталог статической версии без тестов и скриптов сборки.
+- Лаунчеры `Start-Linux.command` и `Start-Windows.bat` сначала вызывают `src/scripts/build.sh` или `src/scripts/build.bat`, затем открывают `build/index.html` через локальный сервер.
+- Ручная сборка: `bash src/scripts/build.sh` для macOS/Linux или `src\scripts\build.bat` для Windows.
 - QA-файлы находятся в `src/qa-cli.mjs` и `src/qa-runner.html`; консольная команда — `node src/qa-cli.mjs`.
-- После переноса полный прогон `node src/qa-cli.mjs` завершился с кодом `0`: все 11 генераторов, 11 000 задач, **100% PASS**.
-- Тест `node --test src/tests/phonetics-ru.test.mjs`: 12 тестов пройдено; синтаксис JS-модулей и `bash -n Start-Linux.command` проверен.
-- Приложение из `src/` проверено локальным сервером: `src/index.html`, `src/qa-runner.html` и `src/config/math-vpr2027.json` отдаются с кодом HTTP 200; каталог `build/` не содержит копию исходников.
+- Полный прогон `node src/qa-cli.mjs` завершился с кодом `0`: все 11 генераторов, 11 000 задач, **100% PASS**.
+- Тест `node --test src/tests/phonetics-ru.test.mjs`: 12 тестов пройдено; синтаксис JS-модулей и скриптов запуска проверен.
+- Скрипт `src/scripts/build.sh` проверен повторным запуском и очисткой устаревших файлов; `build/index.html`, `build/qa-runner.html` и `build/config/math-vpr2027.json` отдаются локальным сервером с кодом HTTP 200.
+- Скрипт `src/scripts/build.bat` для Windows добавлен, но его выполнение на Linux не проверялось.

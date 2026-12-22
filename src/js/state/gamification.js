@@ -1,7 +1,17 @@
-export const TASK_IDS = Object.freeze([
+export const MATH_TASK_IDS = Object.freeze([
   'math_01', 'math_02', 'math_03', 'math_04', 'math_05', 'math_06',
   'math_07', 'math_08', 'math_09', 'math_10', 'math_11',
 ]);
+
+export const RUSSIAN_TASK_IDS = Object.freeze([
+  'rus_01', 'rus_02', 'rus_03', 'rus_04', 'rus_05', 'rus_06', 'rus_07', 'rus_08',
+  'rus_09', 'rus_10', 'rus_11', 'rus_12', 'rus_13', 'rus_14', 'rus_15',
+]);
+
+export const ALL_TASK_IDS = Object.freeze([...MATH_TASK_IDS, ...RUSSIAN_TASK_IDS]);
+
+// Алиас сохраняет прежний контракт модулей Этапа 1.
+export const TASK_IDS = MATH_TASK_IDS;
 
 export const BADGE_DEFINITIONS = Object.freeze([
   { id: 'first_steps', name: 'Первый шаг', description: 'Решить первую задачу.' },
@@ -247,7 +257,9 @@ export function checkBadges(target, context = {}) {
   const mastery = context.masteryLevels && typeof context.masteryLevels === 'object' ? context.masteryLevels : {};
   grant(Number(mastery.math_05) >= 4, 'grid_master');
   grant(Number(context.task11Correct) >= 5, 'logic_master');
-  grant(TASK_IDS.every((taskId) => Number(mastery[taskId]) >= 3), 'full_ready');
+  const requestedSubject = context.subject ?? context.activeSubject ?? target?.settings?.activeSubject;
+  const readinessTaskIds = requestedSubject === 'russian' ? RUSSIAN_TASK_IDS : MATH_TASK_IDS;
+  grant(readinessTaskIds.every((taskId) => Number(mastery[taskId]) >= 3), 'full_ready');
   return awarded;
 }
 

@@ -6,11 +6,11 @@
 ## 1. Краткое состояние
 
 - **Этап 1 завершён:** по плану в `docs/stage-1-roadmap.md` выполнены все 8 шагов. Реализованы математика ВПР, тренажёр, боевой экзамен, отчёты, компаньон и консольные проверки.
-- **Этап 2 пока не начат по плану реализации:** в `docs/stage-2-roadmap.md` отмечены 0 шагов из 15. Следующий шаг — **Шаг 1**.
+- **Этап 2 начат по плану реализации:** в `docs/stage-2-roadmap.md` отмечен 1 шаг из 15. Выполнен **Шаг 1**; следующий шаг — **Шаг 2**.
 - В репозитории уже есть подготовительные материалы для Этапа 2: три JSON-банка в `src/data/russian/`, фонетический модуль `src/js/engine/phonetics-ru.js` и тест `src/tests/phonetics-ru.test.mjs`. Они не засчитываются как завершённые шаги: полные проверки этапа 2 ещё не реализованы, а частичная сверка от 22.12.2026 отражена ниже.
 - Документация находится в каталоге `docs/`. Файл `CLAUDE.md` остаётся в корне проекта.
 - Перенос документации не относится к шагам Этапа 2 и не меняет статусы `[ ]` в плане реализации.
-- Локальный сервер на Go с встроенными ресурсами и платформенные исполняемые файлы реализованы как отдельная инфраструктурная работа; статус Шага 1 Этапа 2 не изменился.
+- Локальный сервер на Go с встроенными ресурсами и платформенные исполняемые файлы реализованы как отдельная инфраструктурная работа; она не меняет статусы шагов Этапа 2.
 - **План развёртывания завершён:** в `docs/deployment.md` нет незавершённых пунктов. Релизы `v1` и `v2` опубликованы, лаунчеры обновлены, Linux-лаунчер и скачанный бинарник проверены. Ручная проверка на Windows не включена в план инфраструктуры и выполняется отдельно при необходимости.
 - **Редизайн интерфейса под FullHD+ завершён (23.12.2026):** переработана светлая тема, введена чёткая иерархия границ и спокойный синий акцент `#356396`, исправлены размеры полей, кнопок, двойная нумерация разбора и посадка очков у всех компаньонов. Подробности — в `docs/ui-redesign-report.md`, правила для дальнейшей разработки — в `docs/ui-style-guide.md`. Статусы `[ ]` Этапа 2 не менялись.
 
@@ -61,38 +61,29 @@
 - В `variants-part2.json` три варианта прошли простую проверку объёма текста, сумм критериев, индексов ударения и склейки морфем. Фонетическая проверка `validateTask05Item` прошла для 16 записей `drills-bank.json` и трёх вариантов Части 2.
 - В `drills-bank.json` сейчас 20, 16, 16, 16 и 15 записей в пяти словарях соответственно; целевые минимальные объёмы ещё не достигнуты. Это частичная сверка, а не замена будущей команды `node src/qa-cli.mjs russian`.
 
+### 3.3. Шаг 1 Этапа 2 — выполнен (23.12.2026)
+
+- Создана `src/config/russian-vpr2027.json`: 15 заданий, части на 12 и 26 баллов, сводный максимум 38 баллов, таймеры по 45 минут, пороги оценок и таблицы К1/К2 для диктанта.
+- В `src/js/state/gamification.js` добавлены `MATH_TASK_IDS`, `RUSSIAN_TASK_IDS` и `ALL_TASK_IDS`; `TASK_IDS` сохранён как алиас математических идентификаторов. В `src/js/state/mastery.js` все операции с навыками, очередью ошибок и рекомендациями используют `ALL_TASK_IDS`.
+- Созданы `src/js/state/migrations.js` с экспортом `migrateState(raw, now)` и `src/js/state/parent-store.js` с `DEFAULT_PIN_HASH`, `hashPin`, `hashPinFallback`, функцией проверки и смены PIN, управлением очередью и закреплёнными темами, финализацией экзаменов и уведомлениями.
+- В `src/js/state/storage.js` поднята `SCHEMA_VERSION` до 2, сохранён `STORAGE_KEY = 'vpr4_state_v1'`, добавлены поля новой схемы и поддержка непроверенных экзаменов. Прогресс математики, XP, серия дней, звёздочки, компаньон и история экзаменов сохраняются.
+- Созданы каталоги `src/audio/russian/`, `src/js/generators/russian/` и `src/js/ui/views/parent/`; добавлен тест `src/tests/stage2-state.test.mjs`.
+- Проверки шага: синтаксис — успешно; `node --test src/tests/stage2-state.test.mjs src/tests/stage1-audit.test.mjs src/tests/phonetics-ru.test.mjs src/tests/server-status.test.mjs` — **23/23 PASS**; `node src/qa-cli.mjs` — **11 000 задач, 100% PASS**, код выхода 0. Коммит этапа: `stage-2/step-1`.
+
 ## 4. Следующий шаг
 
-**Этап 2, Шаг 1: конфигурация русского языка, `ALL_TASK_IDS`, миграция состояния (`v1 -> v2`) и `parent-store.js`.**
+**Этап 2, Шаг 2: движки `dictation-grader.js`, `russian-bank.js` и расширение `src/qa-cli.mjs`.**
 
-Источник: `docs/stage-2-roadmap.md`, раздел «Шаг 1».
+Источник: `docs/stage-2-roadmap.md`, раздел «Шаг 2».
 
 Необходимо выполнить следующее:
 
-1. Создать недостающие каталоги `src/audio/russian/` (с файлом-памяткой `README.txt` для опциональных MP3 диктантов), `src/js/generators/russian/` и `src/js/ui/views/parent/`. Каталог `src/data/russian/` уже существует и должен сохраниться.
-2. Создать `src/config/russian-vpr2027.json` (совместимый с `validateExamConfig()`):
-   - 15 заданий русского языка с `taskId`, `number`, `part`, `title`, `maxPoints`, `checkType`, `widgetType`;
-   - часть 1 — 12 баллов (ориентировочные пороги `0–4 / 5–7 / 8–10 / 11–12`), часть 2 — 26 баллов (ориентировочные пороги `0–9 / 10–15 / 16–21 / 22–26`), всего 38 баллов;
-   - таблицы перевода ошибок диктанта в баллы К1 и К2 (`dictationScoring`);
-   - сводные пороги школьных оценок «2»–«5» (`0–14 / 15–23 / 24–32 / 33–38`);
-   - таймеры по 45 минут для каждой части.
-3. Обновить `src/js/state/gamification.js` и `src/js/state/mastery.js`: добавить `MATH_TASK_IDS`, `RUSSIAN_TASK_IDS` и `ALL_TASK_IDS` (сохранив `TASK_IDS = MATH_TASK_IDS` для обратной совместимости) и переключить `skills`, `errorQueue`, `getRecommendationDetails()` на `ALL_TASK_IDS`.
-4. Создать `src/js/state/migrations.js` и обновить `src/js/state/storage.js`:
-   - сохранить `STORAGE_KEY = 'vpr4_state_v1'`, поднять `SCHEMA_VERSION = 2`;
-   - схема `schemaVersion: 1` (или `undefined`) бесшовно переходит в `schemaVersion: 2`, версии `> 2` отклоняются;
-   - данные математики, очки опыта, серия дней, звёздочки, компаньон и история экзаменов сохраняются;
-   - добавляются `settings` (`activeSubject`, `enabledSubjects`, `ttsVoice`, `ttsRate`, `ttsPauseSec`, `lastBackupAt`), `parent` (`pinHash`, `pinConfigured`, `pinnedTopics`), `reviewQueue`, `pendingNotifications` и пометка `subject: "math"` для старых записей истории экзаменов;
-   - поддержать `number` `1..15`, поля `subject`/`part`/`variantId`/`status`/`autoScore`/`manualScore`/`reviews`/`dictationDone`/`highlights` и допуск `null` для `primaryScore`/`grade`/`perTask[id]` в статусе `pending_review`;
-   - при `parent.pinConfigured === false` сбрасывать `pinHash` на `DEFAULT_PIN_HASH` (SHA-256 от `"0000"`).
-5. Создать `src/js/state/parent-store.js`:
-   - хеширование 4-значного PIN (SHA-256 через Web Crypto API + чистый JS SHA-256 фолбэк с идентичным выходом), проверка, смена, сброс PIN и in-memory флаг разблокировки;
-   - управление `reviewQueue` и закреплёнными темами `pinnedTopics` (до 3 тем);
-   - финализация экзаменов из `pending_review` в `graded`, однократное начисление XP и добавление записи в `pendingNotifications`.
-6. Создать модульные тесты `src/tests/stage2-state.test.mjs`.
+1. Создать `src/js/engine/dictation-grader.js` с экспортом `gradeDictation(errors, scoringConfig)`: учёт повторяющихся ошибок, дедупликация по `(type, ruleKey)` и возврат К1, К2, суммарных баллов и количества ошибок.
+2. Создать `src/js/engine/russian-bank.js` с предзагрузкой JSON-банков, фильтрацией `verified: true`, синхронными геттерами и детерминированной выборкой без повторов через `src/js/engine/rng.js`. В браузере использовать `fetch()`, в Node — динамический импорт `node:fs/promises`.
+3. Расширить `src/qa-cli.mjs`: поддержать запуск без аргументов, режимы `math` и `russian`, проверку одного математического задания от 1 до 11 и стартовые пороги подготовительных банков.
+4. Создать `src/tests/stage2-engines.test.mjs` с граничными тестами оценивания диктанта, загрузки банков и детерминированной выборки.
 
-Движки `dictation-grader.js`, `russian-bank.js` и расширение `src/qa-cli.mjs` (аргументы `math`, `russian`, `<1..11>` и запуск без аргументов) выполняются на **Шаге 2**.
-
-Проверки шага: `node --check` новых и изменённых файлов, `node --test src/tests/stage2-state.test.mjs src/tests/stage1-audit.test.mjs src/tests/phonetics-ru.test.mjs src/tests/server-status.test.mjs` и `node src/qa-cli.mjs` (**100% PASS**, код выхода `0`).
+Проверки шага: `node --check src/js/engine/dictation-grader.js src/js/engine/russian-bank.js src/qa-cli.mjs`; `node --test src/tests/stage2-engines.test.mjs src/tests/stage2-state.test.mjs src/tests/phonetics-ru.test.mjs`; `node src/qa-cli.mjs math`; `node src/qa-cli.mjs russian`; `node src/qa-cli.mjs 5`. Ожидается **100% PASS** и код выхода `0`.
 
 ### Дополнительные шаги по инфраструктуре
 
@@ -107,7 +98,7 @@
 - [x] Перенести открытие терминала, вывод ошибок и ожидание Enter перед закрытием окна в Go-сервер; лаунчеры больше не передают серверу статическую сборку.
 - [x] Добавить заметную шапку предупреждения об остановке локального сервера без блокировки работы приложения и сохранения прогресса.
 
-Итог инфраструктурного плана: незавершённых пунктов не осталось. Windows-лаунчер и Windows-скрипты сборки на Linux не запускались; ручная проверка на Windows не включена в план и выполняется отдельно при необходимости. Следующий проектный шаг — Этап 2, Шаг 1.
+Итог инфраструктурного плана: незавершённых пунктов не осталось. Windows-лаунчер и Windows-скрипты сборки на Linux не запускались; ручная проверка на Windows не включена в план и выполняется отдельно при необходимости. Следующий проектный шаг — Этап 2, Шаг 2.
 
 ---
 
@@ -117,8 +108,8 @@
 
 | Шаг | Статус | Основное содержание |
 | --- | --- | --- |
-| 1 | `[ ]` — следующий | Конфиг `russian-vpr2027.json`, `ALL_TASK_IDS`, миграция `v1 -> v2`, `parent-store.js` и тесты `stage2-state.test.mjs`. |
-| 2 | `[ ]` | Движки `dictation-grader.js`, `russian-bank.js`, расширение `src/qa-cli.mjs` (`math`/`russian`/`1..11`) и тесты `stage2-engines.test.mjs`. |
+| 1 | `[x]` — выполнен | Конфиг `russian-vpr2027.json`, `ALL_TASK_IDS`, миграция `v1 -> v2`, `parent-store.js` и тесты `stage2-state.test.mjs`. |
+| 2 | `[ ]` — следующий | Движки `dictation-grader.js`, `russian-bank.js`, расширение `src/qa-cli.mjs` (`math`/`russian`/`1..11`) и тесты `stage2-engines.test.mjs`. |
 | 3 | `[ ]` | Расширение `drills-bank.json` (часть А): `stressWords` ≥ 80 и `phoneticSentences` ≥ 60 (≥ 15 на каждый `trait`). |
 | 4 | `[ ]` | Расширение `drills-bank.json` (часть Б): `lexicalPairs` ≥ 60 (≥ 30/30), `morphemeWords` ≥ 60, `morphologyItems` ≥ 40. |
 | 5 | `[ ]` | Доводка `variants-part1.json` до 10 верифицированных вариантов (`p1_v01`–`p1_v10`). |
@@ -137,15 +128,11 @@
 
 На момент обновления в репозитории ещё отсутствуют:
 
-- `src/config/russian-vpr2027.json`;
-- `src/js/state/migrations.js`;
-- `src/js/state/parent-store.js`;
 - `src/js/engine/dictation-grader.js`;
 - `src/js/engine/russian-bank.js`;
-- каталог `src/js/generators/russian/`;
-- каталог `src/js/ui/views/parent/`;
+- адаптеры заданий в каталоге `src/js/generators/russian/`;
 - специализированные виджеты русского языка: `dictation-player.js`, `dictation-checker.js`, `stress-picker.js`, `morpheme-builder.js`, `sentence-markup.js`, `text-reader.js` и `rubric-checker.js`;
-- каталог `src/audio/russian/`;
+- каталог `src/js/ui/views/parent/` для экранов кабинета родителя;
 - полные банки Части 1 и Части 2 требуемого объёма.
 
 ## 6. Ключевые ограничения и решения

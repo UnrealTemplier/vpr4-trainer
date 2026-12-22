@@ -52,23 +52,23 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2 (Русский язык ВПР-2027 + Кабинет родителя)
-- **Выполнено шагов:** 0 / 15
-- **Следующий шаг к выполнению:** Шаг 1
-- **Последний коммит этапа 2:** —
+- **Выполнено шагов:** 1 / 15
+- **Следующий шаг к выполнению:** Шаг 2
+- **Последний коммит этапа 2:** `stage-2/step-1`
 
 ---
 
 ## План реализации (Этап 2 — 15 шагов)
 
-### [ ] Шаг 1: Конфиг русского языка, `ALL_TASK_IDS`, миграция состояния (`v1 -> v2`) и `parent-store.js`
+### [x] Шаг 1: Конфиг русского языка, `ALL_TASK_IDS`, миграция состояния (`v1 -> v2`) и `parent-store.js`
 **Читать:** `docs/stage-2-task.md` §§1.1, 1.3, 2.1, 5.1; текущие `src/js/state/gamification.js`, `src/js/state/mastery.js`, `src/js/state/storage.js`.
-- [ ] Создать недостающие каталоги `src/audio/russian/` (с файлом-памяткой `README.txt` о формате опциональных MP3 `dict_01.mp3`), `src/js/generators/russian/` и `src/js/ui/views/parent/`. Существующий каталог `src/data/russian/` сохранить.
-- [ ] Создать `src/config/russian-vpr2027.json` (структура совместима с `validateExamConfig()`): `vprYear: 2027`, `subject: "russian"`, `exam` (`totalMaxPoints: 38`, `durationMinutes: 45`), `parts.part1` (12 б., пороги `0–4 / 5–7 / 8–10 / 11–12`), `parts.part2` (26 б., пороги `0–9 / 10–15 / 16–21 / 22–26`), `topics` (15 заданий с `taskId`, `number`, `part`, `title`, `maxPoints`, `checkType`, `widgetType`), корневой `gradeThresholds` (`0–14 / 15–23 / 24–32 / 33–38`) и `dictationScoring` (таблицы К1 и К2).
-- [ ] Обновить `src/js/state/gamification.js`: добавить экспорты `MATH_TASK_IDS` (`math_01`–`math_11`), `RUSSIAN_TASK_IDS` (`rus_01`–`rus_15`), `ALL_TASK_IDS`; сохранить `TASK_IDS` (= `MATH_TASK_IDS`) для обратной совместимости тестов Этапа 1 и бейджа `full_ready`.
-- [ ] Обновить `src/js/state/mastery.js`: переключить валидацию/создание/нормализацию `skills`, `errorQueue` и `getRecommendationDetails()` на `ALL_TASK_IDS` (сохранив сигнатуры всех экспортов).
-- [ ] Создать `src/js/state/migrations.js` (`migrateState(raw, now)`): бесшовная миграция `schemaVersion: 1` (или `undefined`) → `2` с добавлением `settings` (`activeSubject`, `enabledSubjects`, `ttsVoice`, `ttsRate`, `ttsPauseSec`, `lastBackupAt`), `parent` (`pinHash` = SHA-256 от `"0000"`, `pinConfigured: false`, `pinnedTopics: []`), `reviewQueue: []`, `pendingNotifications: []`, навыков `rus_01`–`rus_15` и полей `subject: "math"`, `part: null`, `status: "graded"` для старых записей `examHistory`.
-- [ ] Обновить `src/js/state/storage.js`: сохранить `STORAGE_KEY = 'vpr4_state_v1'`, поднять `SCHEMA_VERSION = 2`, вызвать `migrateState()` в `normalizeState()`, отклонять `schemaVersion > 2`, переключить `perTask`/`errorQueue`/`activeExam` на `ALL_TASK_IDS`, поддержать `number` `1..15`, поля `subject`/`part`/`variantId`/`status`/`autoScore`/`manualScore`/`reviews`/`dictationDone`/`highlights` и допуск `null` для `primaryScore`/`grade`/`perTask[id]` в статусе `pending_review`. Если `parent.pinConfigured === false`, сбрасывать `pinHash` на `DEFAULT_PIN_HASH`.
-- [ ] Создать `src/js/state/parent-store.js`:
+- [x] Создать недостающие каталоги `src/audio/russian/` (с файлом-памяткой `README.txt` о формате опциональных MP3 `dict_01.mp3`), `src/js/generators/russian/` и `src/js/ui/views/parent/`. Существующий каталог `src/data/russian/` сохранить.
+- [x] Создать `src/config/russian-vpr2027.json` (структура совместима с `validateExamConfig()`): `vprYear: 2027`, `subject: "russian"`, `exam` (`totalMaxPoints: 38`, `durationMinutes: 45`), `parts.part1` (12 б., пороги `0–4 / 5–7 / 8–10 / 11–12`), `parts.part2` (26 б., пороги `0–9 / 10–15 / 16–21 / 22–26`), `topics` (15 заданий с `taskId`, `number`, `part`, `title`, `maxPoints`, `checkType`, `widgetType`), корневой `gradeThresholds` (`0–14 / 15–23 / 24–32 / 33–38`) и `dictationScoring` (таблицы К1 и К2).
+- [x] Обновить `src/js/state/gamification.js`: добавить экспорты `MATH_TASK_IDS` (`math_01`–`math_11`), `RUSSIAN_TASK_IDS` (`rus_01`–`rus_15`), `ALL_TASK_IDS`; сохранить `TASK_IDS` (= `MATH_TASK_IDS`) для обратной совместимости тестов Этапа 1 и бейджа `full_ready`.
+- [x] Обновить `src/js/state/mastery.js`: переключить валидацию/создание/нормализацию `skills`, `errorQueue` и `getRecommendationDetails()` на `ALL_TASK_IDS` (сохранив сигнатуры всех экспортов).
+- [x] Создать `src/js/state/migrations.js` (`migrateState(raw, now)`): бесшовная миграция `schemaVersion: 1` (или `undefined`) → `2` с добавлением `settings` (`activeSubject`, `enabledSubjects`, `ttsVoice`, `ttsRate`, `ttsPauseSec`, `lastBackupAt`), `parent` (`pinHash` = SHA-256 от `"0000"`, `pinConfigured: false`, `pinnedTopics: []`), `reviewQueue: []`, `pendingNotifications: []`, навыков `rus_01`–`rus_15` и полей `subject: "math"`, `part: null`, `status: "graded"` для старых записей `examHistory`.
+- [x] Обновить `src/js/state/storage.js`: сохранить `STORAGE_KEY = 'vpr4_state_v1'`, поднять `SCHEMA_VERSION = 2`, вызвать `migrateState()` в `normalizeState()`, отклонять `schemaVersion > 2`, переключить `perTask`/`errorQueue`/`activeExam` на `ALL_TASK_IDS`, поддержать `number` `1..15`, поля `subject`/`part`/`variantId`/`status`/`autoScore`/`manualScore`/`reviews`/`dictationDone`/`highlights` и допуск `null` для `primaryScore`/`grade`/`perTask[id]` в статусе `pending_review`. Если `parent.pinConfigured === false`, сбрасывать `pinHash` на `DEFAULT_PIN_HASH`.
+- [x] Создать `src/js/state/parent-store.js`:
   - `DEFAULT_PIN_HASH = '9af15b336e6a9619928537df30b2e6a2376569fcf9d7e773eccede65606529a0'`;
   - `hashPin(pin)` — стандартный SHA-256 hex в нижнем регистре (Web Crypto API + чистый JS SHA-256 фолбэк с **идентичным** выходом);
   - `verifyPin`, `setPin`, `resetPin`, in-memory флаг сессии (`isParentUnlocked`, `unlockParent`, `lockParent`);
@@ -76,7 +76,7 @@
   - управление `pinnedTopics` (`togglePinnedTopic`, лимит до 3 тем);
   - `finalizeRussianExamIfReady(state, examId, config, now)` — перевод `pending_review -> graded`, расчёт `autoScore + manualScore`, ориентировочной оценки части и сводной оценки Ч.1+Ч.2 (из 38 б.), обновление `mastery`/`errorQueue`, **однократное** начисление XP и добавление записи в `pendingNotifications`;
   - `dismissNotification(state, notificationId)`.
-- [ ] Создать `src/tests/stage2-state.test.mjs`: тесты миграции `v1 -> v2` (данные математики сохраняются), сброса PIN при `pinConfigured: false`, совпадения JS-фолбэка `hashPin('0000')` с `DEFAULT_PIN_HASH`, лимита `pinnedTopics` и финализации экзамена с `pendingNotifications`.
+- [x] Создать `src/tests/stage2-state.test.mjs`: тесты миграции `v1 -> v2` (данные математики сохраняются), сброса PIN при `pinConfigured: false`, совпадения JS-фолбэка `hashPin('0000')` с `DEFAULT_PIN_HASH`, лимита `pinnedTopics` и финализации экзамена с `pendingNotifications`.
 
 **Проверка Шага 1:**
 ```bash
@@ -355,4 +355,4 @@ go test ./src/server && go vet ./src/server
 
 > Агент дописывает сюда короткую сводку после каждого завершённого шага, чтобы следующая сессия после `/clear` точно знала имена экспортов и принятые решения.
 
-*(Пока пусто — ожидается Шаг 1)*
+- **Шаг 1 — 23.12.2026:** созданы конфигурация `src/config/russian-vpr2027.json`, каталоги `src/audio/russian/`, `src/js/generators/russian/` и `src/js/ui/views/parent/`; добавлены `src/js/state/migrations.js`, `src/js/state/parent-store.js` и тест `src/tests/stage2-state.test.mjs`. В `gamification.js` появились `MATH_TASK_IDS`, `RUSSIAN_TASK_IDS` и `ALL_TASK_IDS`, в `mastery.js` и `storage.js` поддержаны все 26 тем. Миграция сохраняет прогресс Этапа 1, а `parent-store.js` реализует PIN, очередь проверки, закреплённые темы, финализацию экзаменов и уведомления. Проверки: синтаксис — успешно; модульные тесты — 23/23 PASS; `node src/qa-cli.mjs` — 11 000 задач, **100% PASS**, код выхода 0. Коммит: `stage-2/step-1`.

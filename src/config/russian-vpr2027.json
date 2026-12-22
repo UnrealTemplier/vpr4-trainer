@@ -1,0 +1,197 @@
+{
+  "vprYear": 2027,
+  "subject": "russian",
+  "exam": {
+    "title": "ВПР по русскому языку",
+    "grade": 4,
+    "schoolYear": "2026/2027",
+    "durationMinutes": 45,
+    "totalMaxPoints": 38
+  },
+  "parts": {
+    "part1": {
+      "durationMinutes": 45,
+      "totalMaxPoints": 12,
+      "gradeThresholds": [
+        { "grade": 2, "minPoints": 0, "maxPoints": 4 },
+        { "grade": 3, "minPoints": 5, "maxPoints": 7 },
+        { "grade": 4, "minPoints": 8, "maxPoints": 10 },
+        { "grade": 5, "minPoints": 11, "maxPoints": 12 }
+      ]
+    },
+    "part2": {
+      "durationMinutes": 45,
+      "totalMaxPoints": 26,
+      "gradeThresholds": [
+        { "grade": 2, "minPoints": 0, "maxPoints": 9 },
+        { "grade": 3, "minPoints": 10, "maxPoints": 15 },
+        { "grade": 4, "minPoints": 16, "maxPoints": 21 },
+        { "grade": 5, "minPoints": 22, "maxPoints": 26 }
+      ]
+    }
+  },
+  "topics": [
+    {
+      "taskId": "rus_01",
+      "number": 1,
+      "part": "part1",
+      "title": "Диктант",
+      "maxPoints": 7,
+      "checkType": "manual",
+      "widgetType": "dictation_notebook"
+    },
+    {
+      "taskId": "rus_02",
+      "number": 2,
+      "part": "part1",
+      "title": "Однородные члены предложения",
+      "maxPoints": 2,
+      "checkType": "auto",
+      "widgetType": "sentence_homogeneous"
+    },
+    {
+      "taskId": "rus_03",
+      "number": 3,
+      "part": "part1",
+      "title": "Разбор предложения",
+      "maxPoints": 3,
+      "checkType": "auto",
+      "widgetType": "sentence_parse"
+    },
+    {
+      "taskId": "rus_04",
+      "number": 4,
+      "part": "part2",
+      "title": "Орфоэпия — ударения",
+      "maxPoints": 2,
+      "checkType": "auto",
+      "widgetType": "stress_picker"
+    },
+    {
+      "taskId": "rus_05",
+      "number": 5,
+      "part": "part2",
+      "title": "Фонетический разбор",
+      "maxPoints": 1,
+      "checkType": "auto",
+      "widgetType": "word_picker"
+    },
+    {
+      "taskId": "rus_06",
+      "number": 6,
+      "part": "part2",
+      "title": "Основная мысль текста",
+      "maxPoints": 2,
+      "checkType": "manual",
+      "widgetType": "rubric_text"
+    },
+    {
+      "taskId": "rus_07",
+      "number": 7,
+      "part": "part2",
+      "title": "План текста",
+      "maxPoints": 3,
+      "checkType": "manual",
+      "widgetType": "rubric_plan"
+    },
+    {
+      "taskId": "rus_08",
+      "number": 8,
+      "part": "part2",
+      "title": "Вопрос к тексту",
+      "maxPoints": 2,
+      "checkType": "manual",
+      "widgetType": "rubric_text"
+    },
+    {
+      "taskId": "rus_09",
+      "number": 9,
+      "part": "part2",
+      "title": "Лексическое значение слова",
+      "maxPoints": 2,
+      "checkType": "manual",
+      "widgetType": "rubric_text"
+    },
+    {
+      "taskId": "rus_10",
+      "number": 10,
+      "part": "part2",
+      "title": "Синонимы и антонимы",
+      "maxPoints": 1,
+      "checkType": "hybrid",
+      "widgetType": "lexical_input"
+    },
+    {
+      "taskId": "rus_11",
+      "number": 11,
+      "part": "part2",
+      "title": "Состав слова",
+      "maxPoints": 2,
+      "checkType": "auto",
+      "widgetType": "morpheme_builder"
+    },
+    {
+      "taskId": "rus_12",
+      "number": 12,
+      "part": "part2",
+      "title": "Имя существительное",
+      "maxPoints": 3,
+      "checkType": "auto",
+      "widgetType": "morphology_noun"
+    },
+    {
+      "taskId": "rus_13",
+      "number": 13,
+      "part": "part2",
+      "title": "Имя прилагательное",
+      "maxPoints": 3,
+      "checkType": "auto",
+      "widgetType": "morphology_adj"
+    },
+    {
+      "taskId": "rus_14",
+      "number": 14,
+      "part": "part2",
+      "title": "Глагол",
+      "maxPoints": 2,
+      "checkType": "auto",
+      "widgetType": "morphology_verb"
+    },
+    {
+      "taskId": "rus_15",
+      "number": 15,
+      "part": "part2",
+      "title": "Толкование пословицы",
+      "maxPoints": 3,
+      "checkType": "manual",
+      "widgetType": "rubric_text"
+    }
+  ],
+  "gradeThresholds": [
+    { "grade": 2, "minPoints": 0, "maxPoints": 14 },
+    { "grade": 3, "minPoints": 15, "maxPoints": 23 },
+    { "grade": 4, "minPoints": 24, "maxPoints": 32 },
+    { "grade": 5, "minPoints": 33, "maxPoints": 38 }
+  ],
+  "dictationScoring": {
+    "k1": {
+      "maxPoints": 4,
+      "bands": [
+        { "minErrors": 0, "maxErrors": 0, "points": 4 },
+        { "minErrors": 1, "maxErrors": 2, "points": 3 },
+        { "minErrors": 3, "maxErrors": 3, "points": 2 },
+        { "minErrors": 4, "maxErrors": 4, "points": 1 },
+        { "minErrors": 5, "maxErrors": null, "points": 0 }
+      ]
+    },
+    "k2": {
+      "maxPoints": 3,
+      "bands": [
+        { "minErrors": 0, "maxErrors": 1, "points": 3 },
+        { "minErrors": 2, "maxErrors": 2, "points": 2 },
+        { "minErrors": 3, "maxErrors": 3, "points": 1 },
+        { "minErrors": 4, "maxErrors": null, "points": 0 }
+      ]
+    }
+  }
+}

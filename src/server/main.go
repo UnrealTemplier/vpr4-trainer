@@ -22,6 +22,8 @@ const (
 	defaultAddress    = "127.0.0.1:8765"
 	shutdownTimeout   = 5 * time.Second
 	readHeaderTimeout = 5 * time.Second
+	localServerHeader = "X-Vpr4-Server"
+	localServerValue  = "local"
 )
 
 func main() {
@@ -181,6 +183,7 @@ func runWithState(args []string, state *runState) int {
 
 func newStaticHandler(files http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set(localServerHeader, localServerValue)
 		// FileServer обычно перенаправляет /index.html на /. Для локальной
 		// проверки и прямого открытия файла нужен ответ с кодом 200.
 		if request.URL.Path == "/index.html" {

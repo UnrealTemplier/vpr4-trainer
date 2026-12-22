@@ -16,6 +16,7 @@ import { renderAvatar } from './ui/views/avatar.js';
 import { renderExam } from './ui/views/exam.js';
 import { renderExamReport } from './ui/views/exam-report.js';
 import { createElement } from './ui/views/shared.js';
+import { startServerStatusMonitor } from './ui/server-status.js';
 
 let appStarted = false;
 
@@ -87,6 +88,12 @@ export function startApp() {
       <footer class="app-footer">Все данные хранятся только на этом устройстве.</footer>
     </div>
   `;
+  startServerStatusMonitor({
+    document,
+    container: root.querySelector('.app-header'),
+    location: window.location,
+  });
+
   const main = root.querySelector('#main-content');
   const headerStats = root.querySelector('#header-stats');
   const headerActions = root.querySelector('#header-actions');

@@ -1,0 +1,95 @@
+name: Сборка релиза локального сервера
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Существующий тег релиза, например v1 или v1.0.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: server-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходный код и теги
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Настроить Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Определить тег релиза
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            release_tag="$GITHUB_REF_NAME"
+          else
+            release_tag="$INPUT_TAG"
+          fi
+          if [[ ! "$release_tag" =~ ^v[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            printf 'Укажите существующий тег, например v1 или v1.2.3.\n' >&2
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "refs/tags/$release_tag" >/dev/null; then
+            printf 'Тег %s не найден в репозитории.\n' "$release_tag" >&2
+            exit 1
+          fi
+          printf 'tag=%s\n' "$release_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Проверить сервер на Go
+        run: |
+          go test ./src/server
+          go vet ./src/server
+
+      - name: Собрать все исполняемые файлы
+        run: bash src/scripts/build-server.sh
+
+      - name: Проверить файлы и сформировать контрольные суммы
+        run: |
+          set -euo pipefail
+          targets=(linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64)
+          for target in "${targets[@]}"; do
+            goos="${target%%/*}"
+            goarch="${target##*/}"
+            artifact="bin/vpr4-trainer-server-$goos-$goarch"
+            if [[ "$goos" == "windows" ]]; then
+              artifact="$artifact.exe"
+            fi
+            if [[ ! -s "$artifact" ]]; then
+              printf 'Не найден или пуст файл сборки: %s\n' "$artifact" >&2
+              exit 1
+            fi
+          done
+          (
+            cd bin
+            sha256sum vpr4-trainer-server-* > SHA256SUMS
+          )
+
+      - name: Опубликовать GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            bin/vpr4-trainer-server-* \
+            bin/SHA256SUMS \
+            --verify-tag \
+            --title "Локальный сервер $RELEASE_TAG" \
+            --notes "Исполняемые файлы локального сервера для Linux, macOS и Windows. Контрольные суммы SHA-256 находятся в файле SHA256SUMS."

@@ -7,6 +7,7 @@ import { createScratchpad } from '../widgets/scratchpad.js';
 import {
   createElement,
   formatAnswer,
+  hasNumberedSteps,
   makeTaskLink,
   resolveContainer,
 } from './shared.js';
@@ -30,6 +31,10 @@ function nextSeed(seed) {
 
 function pointsText(points, maximum) {
   return `${points} из ${maximum} ${pluralize(maximum, ['балла', 'баллов', 'баллов'])}`;
+}
+
+function maxPointsBadge(maximum) {
+  return `Макс. балл: ${maximum}`;
 }
 
 function starsText(value) {
@@ -91,74 +96,22 @@ export function renderTrainer(container, context) {
   root.replaceChildren();
   const sessionId = `training_${taskNumber}_${task.seed}_${Date.now()}`;
   const isReview = params.review === '1' || params.review === 'true';
+  const hasScratchpad = SCRATCHPAD_TASKS.has(taskNumber) || task.inputSchema?.scratchpad === true;
+
+  /* Верхняя панель навигации и сложности */
+  const topbar = createElement(document, 'div', 'trainer-topbar');
   const navigation = createElement(document, 'nav', 'trainer-navigation');
   navigation.setAttribute('aria-label', 'Навигация по тренировке');
-  const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
+  const homeLink = createElement(document, 'a', 'secondary-button button--compact', '← На главную');
   homeLink.href = '#/home';
-  const errorsLink = createElement(document, 'a', 'secondary-button', 'Работа над ошибками');
+  const errorsLink = createElement(document, 'a', 'secondary-button button--compact', 'Работа над ошибками');
   errorsLink.href = '#/errors';
   navigation.append(homeLink, errorsLink);
-  root.append(navigation);
-
-  const taskCard = createElement(document, 'article', 'task-card trainer-task');
-  const taskHeading = createElement(document, 'div', 'task-card__heading');
-  taskHeading.append(
-    createElement(document, 'p', 'task-card__eyebrow', `Задание №${taskNumber} · ${generator.meta.title}`),
-    createElement(document, 'h1', '', isReview ? 'Работа над ошибками' : `Тренировка задания №${taskNumber}`),
-  );
-  if (isReview) taskHeading.append(createElement(document, 'p', 'trainer-review-note', 'Эта задача взята из очереди ошибок.'));
-  const condition = createElement(document, 'div', 'task-card__condition');
-  condition.innerHTML = task.promptHtml ?? '';
-  taskCard.append(taskHeading, condition);
-  if (task.visualSvg && taskNumber !== 5) {
-    const visual = createElement(document, 'div', 'task-card__visual');
-    visual.innerHTML = task.visualSvg;
-    taskCard.append(visual);
-  }
-  root.append(taskCard);
-
-  const answerPanel = createElement(document, 'section', 'panel trainer-answer');
-  answerPanel.append(createElement(document, 'h2', '', 'Твой ответ'));
-  const inputHost = createElement(document, 'div', 'trainer-input');
-  answerPanel.append(inputHost);
-  const scratchpadHost = createElement(document, 'div', 'trainer-scratchpad');
-  if (SCRATCHPAD_TASKS.has(taskNumber) || task.inputSchema?.scratchpad === true) {
-    answerPanel.append(scratchpadHost);
-  }
-  const hintsHost = createElement(document, 'div', 'trainer-hints');
-  hintsHost.hidden = true;
-  answerPanel.append(hintsHost);
-  const feedback = createElement(document, 'div', 'trainer-feedback');
-  feedback.setAttribute('role', 'status');
-  feedback.hidden = true;
-  answerPanel.append(feedback);
-  const solution = createElement(document, 'div', 'trainer-solution');
-  solution.hidden = true;
-  answerPanel.append(solution);
-  const rewards = createElement(document, 'div', 'trainer-rewards');
-  rewards.setAttribute('aria-live', 'polite');
-  answerPanel.append(rewards);
-
-  const actions = createElement(document, 'div', 'trainer-actions');
-  const hintButton = document.createElement('button');
-  hintButton.type = 'button';
-  hintButton.className = 'secondary-button';
-  hintButton.dataset.trainerAction = 'hint';
-  const checkButton = document.createElement('button');
-  checkButton.type = 'button';
-  checkButton.className = 'primary-button';
-  checkButton.dataset.trainerAction = 'check';
-  checkButton.textContent = 'Проверить';
-  const nextLink = createElement(document, 'a', 'primary-button', 'Следующая задача →');
-  nextLink.hidden = true;
-  nextLink.href = makeTaskLink(taskNumber, { seed: nextSeed(task.seed), difficulty: task.difficulty });
-  actions.append(hintButton, checkButton, nextLink);
-  answerPanel.append(actions);
 
   const difficultyLabel = createElement(document, 'label', 'trainer-difficulty');
-  difficultyLabel.append(createElement(document, 'span', 'widget__label', 'Уровень сложности'));
+  difficultyLabel.append(createElement(document, 'span', 'trainer-difficulty__label', 'Сложность:'));
   const difficultySelect = document.createElement('select');
-  difficultySelect.className = 'text-input';
+  difficultySelect.className = 'text-input trainer-difficulty__select';
   difficultySelect.dataset.trainerAction = 'difficulty';
   for (const [value, label] of [[1, 'База'], [2, 'Стандарт ВПР'], [3, 'Усложнённый']]) {
     const option = document.createElement('option');
@@ -168,11 +121,83 @@ export function renderTrainer(container, context) {
     difficultySelect.append(option);
   }
   difficultyLabel.append(difficultySelect);
-  answerPanel.append(difficultyLabel);
+  topbar.append(navigation, difficultyLabel);
+  root.append(topbar);
+
+  /* Карточка условия */
+  const taskCard = createElement(document, 'article', 'task-card trainer-task');
+  const taskHeader = createElement(document, 'div', 'task-card__header');
+  const taskHeading = createElement(document, 'div', 'task-card__heading');
+  taskHeading.append(
+    createElement(document, 'span', 'task-card__eyebrow', `Задание №${taskNumber}`),
+    createElement(
+      document,
+      'h1',
+      '',
+      isReview ? `Работа над ошибками · ${generator.meta.title}` : generator.meta.title,
+    ),
+  );
+  const taskBadges = createElement(document, 'div', 'task-card__badges');
+  if (isReview) {
+    taskBadges.append(createElement(document, 'span', 'status-pill status-pill--warning', 'Из очереди ошибок'));
+  }
+  taskBadges.append(createElement(document, 'span', 'status-pill status-pill--info', maxPointsBadge(generator.meta.maxPoints)));
+  taskHeader.append(taskHeading, taskBadges);
+
+  const condition = createElement(document, 'div', 'task-card__condition');
+  condition.innerHTML = task.promptHtml ?? '';
+  taskCard.append(taskHeader, condition);
+  if (task.visualSvg && taskNumber !== 5) {
+    const visual = createElement(document, 'div', 'task-card__visual');
+    visual.innerHTML = task.visualSvg;
+    taskCard.append(visual);
+  }
+  root.append(taskCard);
+
+  /* Карточка ответа */
+  const answerPanel = createElement(document, 'section', 'panel trainer-answer');
+  const answerHeader = createElement(document, 'div', 'trainer-answer__header');
+  answerHeader.append(createElement(document, 'h2', '', 'Твой ответ'));
+  const scratchpadHost = createElement(document, 'div', 'trainer-scratchpad');
+  if (hasScratchpad) answerHeader.append(scratchpadHost);
+  answerPanel.append(answerHeader);
+
+  const inputHost = createElement(document, 'div', 'trainer-input');
+  answerPanel.append(inputHost);
+
+  const actions = createElement(document, 'div', 'trainer-actions');
+  const checkButton = document.createElement('button');
+  checkButton.type = 'button';
+  checkButton.className = 'primary-button';
+  checkButton.dataset.trainerAction = 'check';
+  checkButton.textContent = 'Проверить';
+  const hintButton = document.createElement('button');
+  hintButton.type = 'button';
+  hintButton.className = 'secondary-button';
+  hintButton.dataset.trainerAction = 'hint';
+  const nextLink = createElement(document, 'a', 'primary-button trainer-next-link', 'Следующая задача →');
+  nextLink.hidden = true;
+  nextLink.href = makeTaskLink(taskNumber, { seed: nextSeed(task.seed), difficulty: task.difficulty });
+  actions.append(checkButton, hintButton, nextLink);
+  answerPanel.append(actions);
+
+  const hintsHost = createElement(document, 'div', 'trainer-hints');
+  hintsHost.hidden = true;
+  answerPanel.append(hintsHost);
+  const feedback = createElement(document, 'div', 'trainer-feedback');
+  feedback.setAttribute('role', 'status');
+  feedback.hidden = true;
+  answerPanel.append(feedback);
+  const rewards = createElement(document, 'div', 'trainer-rewards');
+  rewards.setAttribute('aria-live', 'polite');
+  answerPanel.append(rewards);
+  const solution = createElement(document, 'div', 'trainer-solution');
+  solution.hidden = true;
+  answerPanel.append(solution);
   root.append(answerPanel);
 
   const inputRenderer = createInputRenderer(inputHost, task);
-  const scratchpad = scratchpadHost.childElementCount > 0 || SCRATCHPAD_TASKS.has(taskNumber) || task.inputSchema?.scratchpad === true
+  const scratchpad = hasScratchpad
     ? createScratchpad(scratchpadHost, { taskId: task.id, seed: task.seed })
     : null;
   let hintsUsed = 0;
@@ -199,6 +224,7 @@ export function renderTrainer(container, context) {
       updateHintButton();
       return;
     }
+    hintsHost.append(createElement(document, 'h3', 'trainer-hints__title', 'Подсказки'));
     const list = document.createElement('ol');
     list.className = 'trainer-hints__list';
     for (let index = 0; index < hintsUsed; index += 1) {
@@ -241,20 +267,24 @@ export function renderTrainer(container, context) {
     feedback.textContent = `${result.feedback} Баллы: ${pointsText(result.points, generator.meta.maxPoints)}.`;
     feedback.hidden = false;
     solution.replaceChildren();
-    const answerLine = createElement(
-      document,
-      'p',
-      'trainer-solution__answer',
-      `Эталонный ответ: ${formatAnswer(task.correctAnswer)}`,
+    solution.append(
+      createElement(document, 'h3', 'trainer-solution__title', 'Разбор решения'),
+      createElement(
+        document,
+        'p',
+        'trainer-solution__answer',
+        `Эталонный ответ: ${formatAnswer(task.correctAnswer)}`,
+      ),
     );
     const list = document.createElement('ol');
-    list.className = 'trainer-solution__steps';
-    for (const step of task.solutionSteps ?? []) {
+    const steps = task.solutionSteps ?? [];
+    list.className = `trainer-solution__steps${hasNumberedSteps(steps) ? ' trainer-solution__steps--plain' : ''}`;
+    for (const step of steps) {
       const item = document.createElement('li');
       item.textContent = step;
       list.append(item);
     }
-    solution.append(answerLine, list);
+    solution.append(list);
     if (task.solutionSvg) {
       const solutionVisual = createElement(document, 'div', 'trainer-solution__visual');
       solutionVisual.innerHTML = task.solutionSvg;
@@ -343,12 +373,22 @@ export function renderTrainer(container, context) {
     }));
   }
 
+  function onKeyDown(event) {
+    if (event.key !== 'Enter' || result) return;
+    const target = event.target;
+    if (!target || target.tagName !== 'INPUT' || !inputHost.contains(target)) return;
+    event.preventDefault();
+    checkAnswer();
+  }
+
   root.addEventListener('click', onClick);
   root.addEventListener('change', onChange);
+  root.addEventListener('keydown', onKeyDown);
   updateHintButton();
   return () => {
     root.removeEventListener('click', onClick);
     root.removeEventListener('change', onChange);
+    root.removeEventListener('keydown', onKeyDown);
     inputRenderer.destroy();
     scratchpad?.destroy();
   };

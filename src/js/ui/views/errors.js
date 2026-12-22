@@ -18,49 +18,86 @@ export function renderErrors(container, context) {
   const root = resolveContainer(container);
   const document = root.ownerDocument;
   root.replaceChildren();
-  const heading = createElement(document, 'div', 'section-heading');
-  heading.append(
+
+  const header = createElement(document, 'div', 'page-header');
+  const headerText = createElement(document, 'div', 'page-header__text');
+  headerText.append(
+    createElement(document, 'span', 'page-header__eyebrow', 'Повторение тем'),
     createElement(document, 'h1', '', 'Работа над ошибками'),
-    createElement(document, 'p', '', 'Здесь собраны темы, которые стоит повторить. После двух верных решений в разные дни задача исчезнет из очереди.'),
+    createElement(
+      document,
+      'p',
+      '',
+      'Здесь собраны темы, которые стоит закрепить. После двух верных решений в разные дни задача исчезнет из очереди.',
+    ),
   );
-  const back = createElement(document, 'a', 'secondary-button', 'Вернуться на главную');
+  const headerActions = createElement(document, 'div', 'page-header__actions');
+  const back = createElement(document, 'a', 'secondary-button', '← На главную');
   back.href = '#/home';
-  heading.append(back);
-  root.append(heading);
+  headerActions.append(back);
+  header.append(headerText, headerActions);
+  root.append(header);
 
   const recommendations = getRecommendationDetails(context.state);
   const panel = createElement(document, 'section', 'panel errors-panel');
-  panel.append(createElement(document, 'h2', '', `В очереди: ${recommendations.length}`));
-  if (recommendations.length === 0) {
-    panel.append(createElement(
+  const panelHeader = createElement(document, 'div', 'panel-header');
+  panelHeader.append(
+    createElement(document, 'h2', '', 'Очередь повторения'),
+    createElement(
       document,
-      'p',
-      'errors-panel__empty',
-      'Очередь ошибок пуста. Отличная работа! Можно выбрать новое задание на главной странице.',
-    ));
+      'span',
+      `count-badge${recommendations.length > 0 ? ' count-badge--warning' : ''}`,
+      `В очереди: ${recommendations.length}`,
+    ),
+  );
+  panel.append(panelHeader);
+
+  if (recommendations.length === 0) {
+    const empty = createElement(document, 'div', 'empty-state empty-state--success');
+    empty.append(
+      createElement(document, 'h3', '', 'Очередь ошибок пуста'),
+      createElement(
+        document,
+        'p',
+        '',
+        'Отличная работа! Все сложные темы разобраны. Можно перейти к новым заданиям на главной странице.',
+      ),
+    );
+    const homeLink = createElement(document, 'a', 'primary-button', 'Перейти к заданиям');
+    homeLink.href = '#/home';
+    empty.append(homeLink);
+    panel.append(empty);
   } else {
     const list = createElement(document, 'ul', 'error-list');
     for (const recommendation of recommendations) {
       const number = taskNumberFromId(recommendation.taskId);
       const meta = getTaskMeta(number);
       const queueEntry = context.state.errorQueue?.find((entry) => entry.taskId === recommendation.taskId);
+      const isError = recommendation.reason === 'error';
       const item = createElement(document, 'li', 'error-list__item');
+
+      const numBadge = createElement(document, 'span', 'error-list__number', String(number).padStart(2, '0'));
       const details = createElement(document, 'div', 'error-list__details');
-      details.append(
-        createElement(document, 'h3', '', `Задание №${number}. ${meta?.title ?? 'Тема'}`),
+      details.append(createElement(document, 'h3', '', `Задание №${number}. ${meta?.title ?? 'Тема'}`));
+      const badges = createElement(document, 'div', 'error-list__meta');
+      badges.append(
         createElement(
           document,
-          'p',
-          '',
-          `${recommendation.reason === 'error' ? 'Ошибка' : 'Требуется повторение'} · ${formatDate(queueEntry?.failedAt)} · исправлений: ${queueEntry?.fixesCount ?? 0}`,
+          'span',
+          `status-pill ${isError ? 'status-pill--error' : 'status-pill--warning'}`,
+          isError ? 'Ошибка' : 'Требуется повторение',
         ),
+        createElement(document, 'span', 'meta-tag', formatDate(queueEntry?.failedAt)),
+        createElement(document, 'span', 'meta-tag', `Исправлений: ${queueEntry?.fixesCount ?? 0} из 2`),
       );
-      const link = createElement(document, 'a', 'primary-button', 'Повторить это задание');
+      details.append(badges);
+
+      const link = createElement(document, 'a', 'primary-button button--compact', 'Повторить задание →');
       link.href = makeTaskLink(number, {
         seed: recommendation.seed ?? undefined,
         review: '1',
       });
-      item.append(details, link);
+      item.append(numBadge, details, link);
       list.append(item);
     }
     panel.append(list);

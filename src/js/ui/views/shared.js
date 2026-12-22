@@ -72,6 +72,10 @@ export function formatAnswer(value) {
     .join('; ');
 }
 
+export function hasNumberedSteps(steps) {
+  return Array.isArray(steps) && steps.some((step) => /^\s*\d+(?:\.\d+)?[.)]\s/.test(String(step ?? '')));
+}
+
 export function showMessage(container, message, type = 'info') {
   const element = createElement(container.ownerDocument, 'div', `message message--${type}`, message);
   element.setAttribute('role', type === 'error' ? 'alert' : 'status');

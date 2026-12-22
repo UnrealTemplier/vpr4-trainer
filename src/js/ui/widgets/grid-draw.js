@@ -322,7 +322,7 @@ export class GridDrawWidget {
       clearButton = this.document.createElement('button');
       clearButton.type = 'button';
       clearButton.textContent = 'Очистить';
-      clearButton.className = 'grid-widget__clear';
+      clearButton.className = 'secondary-button button--compact grid-widget__clear';
       toolbar.append(clearButton);
     }
     const svgHost = this.document.createElement('div');
@@ -475,7 +475,7 @@ export class GridDrawWidget {
     let text = this.mode === 'segment'
       ? 'Нажми на два узла сетки или проведи отрезок перетаскиванием.'
       : this.mode === 'view'
-        ? 'Просмотр решения: ответ пользователя и эталонный вариант.'
+        ? 'Просмотр решения: зелёная линия — твой ответ, фиолетовый пунктир — эталонный вариант.'
         : 'Нажми на два противоположных узла или протяни выделение.';
     const drawing = this.currentPreview() ?? this.value;
     if (this.mode === 'rectangle' && drawing?.kind === 'rectangle') {

@@ -1,40 +1,88 @@
 :root {
-  --color-background: #f7f9fc;
+  color-scheme: light;
+
+  /* Поверхности и границы */
+  --color-background: #e9eff6;
   --color-surface: #ffffff;
-  --color-surface-muted: #eef4fb;
-  --color-text: #213547;
-  --color-text-muted: #5d6b7a;
-  --color-primary: #2764d8;
-  --color-primary-dark: #1e4fa8;
-  --color-primary-soft: #e7efff;
-  --color-success: #237a57;
-  --color-success-soft: #e6f5ed;
-  --color-warning: #9a6700;
-  --color-warning-soft: #fff4d6;
+  --color-surface-muted: #f4f7fb;
+  --color-surface-strong: #e3ebf5;
+  --color-border: #c5d1e0;
+  --color-border-strong: #9fb2c9;
+  --color-border-subtle: #dde6f0;
+
+  /* Текст */
+  --color-text: #0f1c2e;
+  --color-text-muted: #46586e;
+
+  /* Семантические цвета */
+  --color-primary: #356396;
+  --color-primary-dark: #29507a;
+  --color-primary-soft: #ebf1f8;
+  --color-primary-border: #9cb6d4;
+
+  --color-success: #136f45;
+  --color-success-soft: #e6f6ee;
+  --color-success-border: #7fd1a8;
+
+  --color-warning: #945200;
+  --color-warning-soft: #fef5df;
+  --color-warning-border: #e7b854;
+
   --color-error: #b42318;
-  --color-error-soft: #fdECEA;
-  --color-border: #d7e0ea;
-  --color-focus: #8ab4f8;
-  --color-mastery-0: #a7b0ba;
-  --color-mastery-1: #a9d6f5;
-  --color-mastery-2: #5b9bd5;
-  --color-mastery-3: #9775d8;
-  --color-mastery-4: #d99a17;
-  --font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --color-error-soft: #fdecec;
+  --color-error-border: #f09b95;
+
+  /* Фокус */
+  --color-focus: #6e98c4;
+  --focus-ring: 0 0 0 3px rgba(53, 99, 150, 0.3);
+
+  /* Уровни мастерства (0..4) */
+  --color-mastery-0: #64748b;
+  --color-mastery-0-soft: #f1f5f9;
+  --color-mastery-0-border: #cbd5e1;
+  --color-mastery-0-text: #334155;
+
+  --color-mastery-1: #0284c7;
+  --color-mastery-1-soft: #e0f2fe;
+  --color-mastery-1-border: #7dd3fc;
+  --color-mastery-1-text: #075985;
+
+  --color-mastery-2: #356396;
+  --color-mastery-2-soft: #e6eff8;
+  --color-mastery-2-border: #9cb6d4;
+  --color-mastery-2-text: #234770;
+
+  --color-mastery-3: #6d28d9;
+  --color-mastery-3-soft: #ede9fe;
+  --color-mastery-3-border: #c4b5fd;
+  --color-mastery-3-text: #5b21b6;
+
+  --color-mastery-4: #b45309;
+  --color-mastery-4-soft: #fef3c7;
+  --color-mastery-4-border: #f59e0b;
+  --color-mastery-4-text: #92400e;
+
+  /* Типографика */
+  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-size-base: 16px;
-  --font-size-task: 18px;
+  --font-size-task: 19px;
   --font-size-small: 14px;
-  --font-size-title: 28px;
-  --line-height-base: 1.5;
-  --radius-small: 6px;
-  --radius-medium: 12px;
-  --radius-large: 20px;
-  --shadow-soft: 0 4px 18px rgba(33, 53, 71, 0.08);
+  --font-size-xs: 13px;
+  --font-size-title: 22px;
+  --line-height-base: 1.55;
+
+  /* Геометрия и тени */
+  --radius-small: 8px;
+  --radius-medium: 14px;
+  --radius-large: 18px;
+  --shadow-soft: 0 2px 6px rgba(15, 28, 46, 0.05), 0 8px 20px rgba(15, 28, 46, 0.04);
+  --shadow-floating: 0 12px 32px rgba(15, 28, 46, 0.16);
+
+  /* Отступы и ширина рабочей области (Desktop FullHD+) */
   --spacing-xs: 4px;
   --spacing-sm: 8px;
   --spacing-md: 16px;
   --spacing-lg: 24px;
   --spacing-xl: 32px;
-  --content-width: 1120px;
-  --focus-ring: 0 0 0 3px var(--color-focus);
+  --content-width: 1360px;
 }

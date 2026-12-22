@@ -4,6 +4,7 @@ import { createGridDraw } from '../widgets/grid-draw.js';
 import {
   createElement,
   formatAnswer,
+  hasNumberedSteps,
   makeTaskLink,
   resolveContainer,
 } from './shared.js';
@@ -50,25 +51,44 @@ function formatExamDate(value) {
   return date.toLocaleString('ru-RU');
 }
 
-function renderHistory(container, exams) {
+function renderHistory(container, exams, currentId = '') {
   const document = container.ownerDocument;
   const section = createElement(document, 'section', 'panel exam-report-history');
-  section.append(createElement(document, 'h2', '', 'История пробников'));
+  const header = createElement(document, 'div', 'panel-header');
+  header.append(
+    createElement(document, 'h2', '', 'История пробников'),
+    createElement(document, 'span', 'count-badge', String(Array.isArray(exams) ? exams.length : 0)),
+  );
+  section.append(header);
   if (!Array.isArray(exams) || exams.length === 0) {
-    section.append(createElement(document, 'p', '', 'Пока нет завершённых пробных ВПР.'));
+    section.append(createElement(document, 'p', 'exam-report-history__empty', 'Пока нет завершённых пробных ВПР.'));
     container.append(section);
     return;
   }
   const list = createElement(document, 'ul', 'exam-report-history__list');
   for (const exam of exams) {
-    const item = createElement(document, 'li', 'exam-report-history__item');
-    const link = createElement(
+    const isCurrent = exam.id === currentId;
+    const item = createElement(
       document,
-      'a',
-      'exam-report-history__link',
-      `${formatExamDate(exam.date)} · оценка «${exam.grade}» · ${exam.primaryScore} из ${exam.maxScore} баллов`,
+      'li',
+      `exam-report-history__item${isCurrent ? ' exam-report-history__item--current' : ''}`,
     );
+    const link = createElement(document, 'a', 'exam-report-history__link');
     link.href = `#/report/${encodeURIComponent(exam.id)}`;
+    const gradeBadge = createElement(document, 'span', 'grade-badge', `Оценка «${exam.grade}»`);
+    gradeBadge.dataset.grade = String(exam.grade);
+    const meta = createElement(document, 'span', 'exam-report-history__meta');
+    meta.append(
+      createElement(document, 'strong', '', formatExamDate(exam.date)),
+      createElement(document, 'span', '', `${exam.primaryScore} из ${exam.maxScore} баллов · ${formatExamTime(exam.durationSec)}`),
+    );
+    const label = createElement(
+      document,
+      'span',
+      'exam-report-history__action',
+      isCurrent ? 'Открыт сейчас' : 'Открыть отчёт →',
+    );
+    link.append(gradeBadge, meta, label);
     item.append(link);
     list.append(item);
   }
@@ -118,23 +138,26 @@ function renderTaskDetails(document, exam, number, cleanups) {
       visual.innerHTML = task.visualSvg;
       content.append(visual);
     }
-    content.append(
+    const answersBox = createElement(document, 'div', 'exam-report__answers');
+    answersBox.append(
       createElement(document, 'p', 'exam-report__answer', `Твой ответ: ${formatAnswer(answers[taskId])}`),
       createElement(document, 'p', 'exam-report__answer', `Правильный ответ: ${formatAnswer(task.correctAnswer)}`),
     );
     const result = exam.results?.[taskId];
     if (result) {
-      content.append(createElement(
+      answersBox.append(createElement(
         document,
         'p',
         'exam-report__result',
         `Получено баллов: ${result.points} из ${result.maxPoints}.`,
       ));
     }
+    content.append(answersBox);
     const solutionTitle = createElement(document, 'h4', '', 'Разбор решения');
     const steps = document.createElement('ol');
-    steps.className = 'exam-report__solution';
-    for (const step of task.solutionSteps ?? []) {
+    const solutionSteps = task.solutionSteps ?? [];
+    steps.className = `exam-report__solution${hasNumberedSteps(solutionSteps) ? ' exam-report__solution--plain' : ''}`;
+    for (const step of solutionSteps) {
       const item = document.createElement('li');
       item.textContent = step;
       steps.append(item);
@@ -183,22 +206,63 @@ export function renderExamReport(container, context, route) {
     return null;
   }
 
-  const summary = createElement(document, 'section', 'panel exam-report-summary');
-  summary.append(
-    createElement(document, 'p', 'exam-report-summary__eyebrow', `Пробный ВПР · ${formatExamDate(exam.date)}`),
+  /* Шапка страницы */
+  const pageHeader = createElement(document, 'div', 'page-header');
+  const headerText = createElement(document, 'div', 'page-header__text');
+  headerText.append(
+    createElement(document, 'span', 'page-header__eyebrow', `Пробный ВПР · ${formatExamDate(exam.date)}`),
     createElement(document, 'h1', '', 'Отчёт по экзамену'),
   );
-  const grade = createElement(document, 'div', 'exam-report__grade', `Оценка «${exam.grade}»`);
-  const score = createElement(document, 'p', 'exam-report__score', `${exam.primaryScore} из ${exam.maxScore} первичных баллов`);
-  const duration = createElement(document, 'p', 'exam-report__duration', `Затраченное время: ${formatExamTime(exam.durationSec)}`);
-  summary.append(grade, score, duration);
+  const headerActions = createElement(document, 'div', 'page-header__actions');
+  const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
+  homeLink.href = '#/home';
+  const newExamLink = createElement(document, 'a', 'primary-button', 'Пройти ещё один пробник');
+  newExamLink.href = '#/exam';
+  headerActions.append(homeLink, newExamLink);
+  pageHeader.append(headerText, headerActions);
+  root.append(pageHeader);
+
+  /* Сводка результатов */
+  let fullCorrectCount = 0;
+  for (let number = 1; number <= 11; number += 1) {
+    const taskId = taskIdForNumber(number);
+    const descriptor = reportDescriptor(exam, number);
+    const generator = getGenerator(number);
+    const maxPts = descriptor?.maxPoints ?? generator?.meta.maxPoints ?? 0;
+    const pts = reportScore(exam, taskId, number);
+    if (maxPts > 0 && pts >= maxPts) fullCorrectCount += 1;
+  }
+
+  const summary = createElement(document, 'section', 'panel exam-report-summary');
+  const gradeCard = createElement(document, 'div', 'exam-report__grade-card');
+  gradeCard.dataset.grade = String(exam.grade);
+  gradeCard.append(
+    createElement(document, 'span', 'exam-report__grade-label', 'Оценка'),
+    createElement(document, 'strong', 'exam-report__grade', String(exam.grade)),
+  );
+  const kpis = createElement(document, 'div', 'exam-report__kpis');
+  for (const [label, value] of [
+    ['Первичные баллы', `${exam.primaryScore} из ${exam.maxScore}`],
+    ['Решено на максимум', `${fullCorrectCount} из 11`],
+    ['Затраченное время', formatExamTime(exam.durationSec)],
+  ]) {
+    const card = createElement(document, 'div', 'summary-card');
+    card.append(
+      createElement(document, 'span', 'summary-card__label', label),
+      createElement(document, 'strong', 'summary-card__value', value),
+    );
+    kpis.append(card);
+  }
+  summary.append(gradeCard, kpis);
   root.append(summary);
 
+  /* Таблица результатов */
   const tableSection = createElement(document, 'section', 'panel exam-report-table-section');
   tableSection.append(
     createElement(document, 'h2', '', 'Результаты по заданиям'),
-    createElement(document, 'p', '', 'Нажми «Открыть условие и разбор», чтобы увидеть свою ошибку и правильное решение.'),
+    createElement(document, 'p', 'exam-report-table-section__note', 'Нажми «Открыть условие и разбор», чтобы увидеть свой ответ и правильное решение.'),
   );
+  const scrollWrap = createElement(document, 'div', 'table-scroll');
   const table = document.createElement('table');
   table.className = 'report-table exam-report-table';
   const thead = document.createElement('thead');
@@ -216,17 +280,26 @@ export function renderExamReport(container, context, route) {
     const generator = getGenerator(number);
     const row = document.createElement('tr');
     const numberCell = document.createElement('td');
+    numberCell.className = 'report-table__number';
     numberCell.textContent = `№${number}`;
     const titleCell = document.createElement('td');
+    titleCell.className = 'report-table__title';
     titleCell.textContent = descriptor?.title || generator?.meta.title || `Задание №${number}`;
     const scoreCell = document.createElement('td');
     const maximum = descriptor?.maxPoints ?? generator?.meta.maxPoints ?? 0;
-    scoreCell.textContent = `${reportScore(exam, taskId, number)} из ${maximum}`;
+    const points = reportScore(exam, taskId, number);
+    const scoreState = maximum > 0 && points >= maximum
+      ? 'success'
+      : points > 0
+        ? 'warning'
+        : 'error';
+    const scorePill = createElement(document, 'span', `status-pill status-pill--${scoreState}`, `${points} из ${maximum}`);
+    scoreCell.append(scorePill);
     const detailsCell = document.createElement('td');
     const { details } = renderTaskDetails(document, exam, number, cleanups);
     detailsCell.append(details);
     const trainCell = document.createElement('td');
-    const trainLink = createElement(document, 'a', 'secondary-button', 'Потренировать этот номер');
+    const trainLink = createElement(document, 'a', 'secondary-button button--compact', 'Тренировать');
     trainLink.href = descriptor
       ? makeTaskLink(number, { seed: descriptor.seed, difficulty: descriptor.difficulty })
       : makeTaskLink(number);
@@ -235,17 +308,11 @@ export function renderExamReport(container, context, route) {
     tbody.append(row);
   }
   table.append(thead, tbody);
-  tableSection.append(table);
+  scrollWrap.append(table);
+  tableSection.append(scrollWrap);
   root.append(tableSection);
 
-  const actions = createElement(document, 'div', 'exam-report__actions');
-  const homeLink = createElement(document, 'a', 'secondary-button', 'На главную');
-  homeLink.href = '#/home';
-  const newExamLink = createElement(document, 'a', 'primary-button', 'Пройти ещё один пробник');
-  newExamLink.href = '#/exam';
-  actions.append(homeLink, newExamLink);
-  root.append(actions);
-  renderHistory(root, exams);
+  renderHistory(root, exams, exam.id);
   return () => {
     for (const cleanup of cleanups) cleanup();
   };

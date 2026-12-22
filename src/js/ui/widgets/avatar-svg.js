@@ -7,7 +7,7 @@ export const AVATAR_BASES = Object.freeze([
 ]);
 
 const ACCESSORY_PLACEMENTS = {
-  glasses: [55, 66, 130, 130],
+  glasses: [56, 14, 128, 128],
   cap: [55, 18, 130, 110],
   hat: [55, 18, 130, 110],
   crown: [55, 14, 130, 110],
@@ -22,6 +22,12 @@ const ACCESSORY_PLACEMENTS = {
   flower: [150, 125, 70, 70],
   moon: [150, 125, 70, 70],
   vest: [65, 115, 110, 110],
+};
+
+const BASE_ACCESSORY_PLACEMENTS = {
+  owl: { glasses: [56, 14, 128, 128] },
+  fox: { glasses: [52, 14, 136, 136] },
+  robot: { glasses: [52, 30, 136, 136] },
 };
 
 function escapeText(value) {
@@ -88,9 +94,11 @@ function baseMarkup(base) {
   return owlMarkup();
 }
 
-function accessoryMarkup(item) {
+function accessoryMarkup(item, base) {
   if (!item?.svg) return '';
-  const placement = ACCESSORY_PLACEMENTS[item.shape] ?? [70, 70, 100, 100];
+  const placement = BASE_ACCESSORY_PLACEMENTS[base]?.[item.shape]
+    ?? ACCESSORY_PLACEMENTS[item.shape]
+    ?? [70, 70, 100, 100];
   const [x, y, width, height] = placement;
   const inner = item.svg
     .replace(/^<svg\b[^>]*>/i, '')
@@ -106,7 +114,7 @@ export function createAvatarSvg(value = {}) {
   const accessories = equipped
     .map((itemId) => getCompanionItem(itemId))
     .filter(Boolean)
-    .map(accessoryMarkup)
+    .map((item) => accessoryMarkup(item, base))
     .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Компаньон: ${escapeText(baseName)}" class="avatar-svg">`
     + `<title>Компаньон: ${escapeText(baseName)}</title>`

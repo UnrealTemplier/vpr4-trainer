@@ -5,6 +5,7 @@ import {
   saveState,
 } from './state/storage.js';
 import { getLevelProgress } from './state/gamification.js';
+import { getRecommendationDetails } from './state/mastery.js';
 import { pluralize } from './generators/math/validators.js';
 import { renderHome } from './ui/views/home.js';
 import { renderTrainer } from './ui/views/trainer.js';
@@ -16,6 +17,27 @@ import { createElement } from './ui/views/shared.js';
 import { startServerStatusMonitor } from './ui/server-status.js';
 
 let appStarted = false;
+
+const BRAND_MARK_SVG = `
+  <svg class="app-header__logo" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+    <rect x="1" y="1" width="34" height="34" rx="10" fill="#356396" stroke="#29507a" stroke-width="2"/>
+    <path d="M9.5 18.5 15 24l11.5-12" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+`;
+
+const SAVE_ICON_SVG = `
+  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5"/>
+    <path d="M4 13.5V15a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1.5"/>
+  </svg>
+`;
+
+const LOAD_ICON_SVG = `
+  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M10 12.5V3.5m0 0L6.5 7M10 3.5 13.5 7"/>
+    <path d="M4 13.5V15a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1.5"/>
+  </svg>
+`;
 
 export function parseHash(hash = '') {
   const raw = String(hash ?? '').replace(/^#/, '');
@@ -41,10 +63,16 @@ function starsText(value) {
   return `${value} ${pluralize(value, ['звёздочка', 'звёздочки', 'звёздочек'])}`;
 }
 
+function navTargetForRoute(routeName) {
+  if (routeName === 'train') return 'home';
+  if (routeName === 'report') return 'exam';
+  return routeName;
+}
+
 function renderNotFound(root, route) {
   const document = root.ownerDocument;
   root.replaceChildren();
-  const panel = createElement(document, 'section', 'panel');
+  const panel = createElement(document, 'section', 'panel not-found-panel');
   panel.append(
     createElement(document, 'h1', '', 'Страница не найдена'),
     createElement(document, 'p', '', `Маршрут «${route.name}» неизвестен.`),
@@ -66,22 +94,41 @@ export function startApp() {
   root.innerHTML = `
     <div class="app-shell">
       <header class="app-header">
-        <div class="app-header__brand">
-          <h1 class="app-header__title">Тренажёр ВПР</h1>
-          <p class="app-header__subtitle">4 класс · 2026/2027</p>
+        <div class="app-header__bar">
+          <div class="app-header__inner app-header__bar-inner">
+            <a class="app-header__brand" href="#/home">
+              ${BRAND_MARK_SVG}
+              <span class="app-header__brand-text">
+                <span class="app-header__title">Тренажёр ВПР</span>
+                <span class="app-header__subtitle">4 класс · 2026/2027</span>
+              </span>
+            </a>
+            <nav class="app-header__nav" aria-label="Основная навигация">
+              <a href="#/home" data-nav="home">Главная</a>
+              <a href="#/errors" data-nav="errors">Ошибки <span class="nav-badge" id="nav-errors-badge" hidden></span></a>
+              <a href="#/exam" data-nav="exam">Пробный ВПР</a>
+              <a href="#/avatar" data-nav="avatar">Компаньон</a>
+            </nav>
+            <div class="app-header__actions" id="header-actions"></div>
+          </div>
         </div>
-        <nav class="app-header__nav" aria-label="Основная навигация">
-          <a href="#/home">Главная</a>
-          <a href="#/errors">Ошибки</a>
-          <a href="#/exam">Пробный ВПР</a>
-          <a href="#/avatar">Компаньон</a>
-        </nav>
-        <div class="app-header__stats" id="header-stats"></div>
-        <div class="app-header__actions" id="header-actions"></div>
-        <p class="app-header__status" id="storage-status" role="status"></p>
+        <div class="app-header__status-strip">
+          <div class="app-header__inner app-header__strip-inner">
+            <div class="app-header__stats" id="header-stats"></div>
+            <span class="app-header__profile" id="header-profile"></span>
+          </div>
+        </div>
       </header>
+      <div class="storage-status-host">
+        <p class="app-header__status" id="storage-status" role="status"></p>
+      </div>
       <main class="main-content" id="main-content" tabindex="-1"></main>
-      <footer class="app-footer">Все данные хранятся только на этом устройстве.</footer>
+      <footer class="app-footer">
+        <div class="app-footer__inner">
+          <span>Тренажёр ВПР для 4 класса · офлайн-режим</span>
+          <span>Все данные хранятся только на этом устройстве.</span>
+        </div>
+      </footer>
     </div>
   `;
   startServerStatusMonitor({
@@ -92,8 +139,10 @@ export function startApp() {
 
   const main = root.querySelector('#main-content');
   const headerStats = root.querySelector('#header-stats');
+  const headerProfile = root.querySelector('#header-profile');
   const headerActions = root.querySelector('#header-actions');
   const storageStatus = root.querySelector('#storage-status');
+  const navErrorsBadge = root.querySelector('#nav-errors-badge');
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.accept = '.json,application/json';
@@ -108,23 +157,45 @@ export function startApp() {
   function renderHeader() {
     const progress = getLevelProgress(state.gamification?.xp ?? 0);
     const streak = state.gamification?.streak ?? {};
+    const recommendationsCount = getRecommendationDetails(state).length;
     headerStats.replaceChildren();
-    const level = createElement(document, 'span', 'header-stat', `Уровень ${progress.level}`);
-    const xp = createElement(document, 'span', 'header-stat', `${progress.xpIntoLevel} / ${progress.xpForNextLevel} XP`);
-    const streakElement = createElement(document, 'span', 'header-stat', `Серия: ${dayText(streak.current ?? 0)}`);
-    const stars = createElement(document, 'span', 'header-stat', starsText(state.gamification?.stars ?? 0));
+
+    const levelChip = createElement(document, 'span', 'header-stat header-stat--level', `Уровень ${progress.level}`);
+    const xpGroup = createElement(document, 'span', 'header-stat-group');
+    const xpText = createElement(document, 'span', 'header-stat header-stat--xp', `${progress.xpIntoLevel} / ${progress.xpForNextLevel} XP`);
     const xpBar = createElement(document, 'span', 'header-xp');
     xpBar.setAttribute('role', 'progressbar');
     xpBar.setAttribute('aria-valuemin', '0');
     xpBar.setAttribute('aria-valuemax', String(progress.xpForNextLevel));
     xpBar.setAttribute('aria-valuenow', String(progress.xpIntoLevel));
+    xpBar.setAttribute('aria-label', 'Опыт до следующего уровня');
     const fill = createElement(document, 'span', 'header-xp__fill');
     fill.style.width = `${Math.round(progress.progress * 100)}%`;
     xpBar.append(fill);
-    headerStats.append(level, xp, xpBar, streakElement, stars);
+    xpGroup.append(xpText, xpBar);
+
+    const streakChip = createElement(document, 'span', 'header-stat header-stat--streak', `Серия: ${dayText(streak.current ?? 0)}`);
+    const starsChip = createElement(document, 'span', 'header-stat header-stat--stars', starsText(state.gamification?.stars ?? 0));
+    headerStats.append(levelChip, xpGroup, streakChip, starsChip);
+
+    headerProfile.textContent = `Ученик: ${state.profile?.name ?? 'Ученик'}`;
+
+    if (navErrorsBadge) {
+      if (recommendationsCount > 0) {
+        navErrorsBadge.textContent = String(recommendationsCount);
+        navErrorsBadge.hidden = false;
+      } else {
+        navErrorsBadge.textContent = '';
+        navErrorsBadge.hidden = true;
+      }
+    }
+
+    const activeNav = navTargetForRoute(parseHash(window.location.hash).name);
     root.querySelectorAll('.app-header__nav a').forEach((link) => {
-      const isCurrent = link.getAttribute('href') === `#/${parseHash(window.location.hash).name}`;
+      const isCurrent = link.dataset.nav === activeNav;
       link.classList.toggle('app-header__nav-link--active', isCurrent);
+      if (isCurrent) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     });
   }
 
@@ -189,8 +260,8 @@ export function startApp() {
 
   const backupButton = document.createElement('button');
   backupButton.type = 'button';
-  backupButton.className = 'secondary-button';
-  backupButton.textContent = 'Сохранить прогресс';
+  backupButton.className = 'secondary-button button--compact';
+  backupButton.innerHTML = `${SAVE_ICON_SVG}<span>Сохранить прогресс</span>`;
   backupButton.addEventListener('click', () => {
     try {
       persistState();
@@ -202,8 +273,8 @@ export function startApp() {
   });
   const importButton = document.createElement('button');
   importButton.type = 'button';
-  importButton.className = 'secondary-button';
-  importButton.textContent = 'Загрузить прогресс';
+  importButton.className = 'secondary-button button--compact';
+  importButton.innerHTML = `${LOAD_ICON_SVG}<span>Загрузить прогресс</span>`;
   importButton.addEventListener('click', () => fileInput.click());
   headerActions.append(backupButton, importButton);
   fileInput.addEventListener('change', async () => {

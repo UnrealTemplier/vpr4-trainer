@@ -118,6 +118,7 @@ export function renderExam(container, context) {
   let timerId = null;
   let timerElement = null;
   let warningElement = null;
+  let progressElement = null;
   let navigationElement = null;
   let statusElement = null;
   let confirmationElement = null;
@@ -141,8 +142,24 @@ export function renderExam(container, context) {
     return result !== false;
   }
 
+  function sessionCounts() {
+    const tasks = session?.tasks ?? [];
+    let answered = 0;
+    let flagged = 0;
+    for (const task of tasks) {
+      if (isExamTaskAnswered(task, session?.answers)) answered += 1;
+      if (isExamTaskFlagged(task, session?.flagged)) flagged += 1;
+    }
+    return { total: tasks.length, answered, flagged };
+  }
+
   function updateNavigation() {
-    if (!navigationElement || !session) return;
+    if (!session) return;
+    const counts = sessionCounts();
+    if (progressElement) {
+      progressElement.textContent = `Отвечено: ${counts.answered} из ${counts.total} · Отмечено флагом: ${counts.flagged}`;
+    }
+    if (!navigationElement) return;
     for (const button of navigationElement.querySelectorAll('button[data-exam-task]')) {
       const number = Number(button.dataset.examTask);
       const task = session.tasks.find((item) => item.number === number);
@@ -157,8 +174,8 @@ export function renderExam(container, context) {
       const label = button.querySelector('.exam-nav__status');
       if (label) {
         label.textContent = flagged
-          ? (answered ? 'отвечено · флаг' : 'отмечено флагом')
-          : (answered ? 'отвечено' : 'не начато');
+          ? (answered ? 'Отв. · флаг' : 'Флаг')
+          : (answered ? 'Отвечено' : 'Не начато');
       }
     }
   }
@@ -180,19 +197,49 @@ export function renderExam(container, context) {
     root.replaceChildren();
     const panel = createElement(document, 'section', 'panel exam-intro');
     panel.append(
-      createElement(document, 'h1', '', 'Боевой ВПР'),
-      createElement(document, 'p', '', 'Вариант состоит из 11 заданий. На решение отводится 45 минут.'),
-      createElement(document, 'p', '', 'Подсказки и проверка ответов отключены. Промежуточные ответы сохраняются при переходе между заданиями.'),
+      createElement(document, 'span', 'page-header__eyebrow', 'Проверка знаний'),
+      createElement(document, 'h1', '', 'Пробный ВПР по математике'),
+      createElement(
+        document,
+        'p',
+        'exam-intro__lead',
+        'Полноценный тренировочный вариант в условиях, близких к настоящей проверочной работе.',
+      ),
     );
+
+    const facts = createElement(document, 'div', 'exam-intro__facts');
+    for (const [value, label] of [
+      ['11 заданий', 'все темы ВПР 4 класса'],
+      ['45 минут', 'единый таймер на работу'],
+      ['Автосохранение', 'ответы не пропадут при переходе'],
+    ]) {
+      const card = createElement(document, 'div', 'exam-intro__fact');
+      card.append(
+        createElement(document, 'strong', '', value),
+        createElement(document, 'span', '', label),
+      );
+      facts.append(card);
+    }
+    panel.append(facts);
+
+    const note = createElement(
+      document,
+      'p',
+      'exam-intro__note',
+      'Во время работы подсказки и моментальная проверка отключены. Любое задание можно отметить флагом и вернуться к нему позже. Подробный разбор откроется сразу после сдачи работы.',
+    );
+    panel.append(note);
+
+    const actions = createElement(document, 'div', 'exam-intro__actions');
     const startButton = document.createElement('button');
     startButton.type = 'button';
     startButton.className = 'primary-button';
     startButton.dataset.examAction = 'start';
     startButton.textContent = 'Начать пробный ВПР';
-    panel.append(startButton);
-    const homeLink = createElement(document, 'a', 'secondary-button', 'На главную');
+    const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
     homeLink.href = '#/home';
-    panel.append(homeLink);
+    actions.append(startButton, homeLink);
+    panel.append(actions);
     root.append(panel);
   }
 
@@ -225,10 +272,17 @@ export function renderExam(container, context) {
     saveCurrentAnswer();
     persist();
     if (confirmationElement) return;
+    const counts = sessionCounts();
+    const unanswered = Math.max(0, counts.total - counts.answered);
+    const text = unanswered > 0
+      ? `Отвечено на ${counts.answered} из ${counts.total} заданий (без ответа: ${unanswered}). Сдать работу сейчас? Проверка и разбор откроются сразу после сдачи.`
+      : `Отвечено на все ${counts.total} заданий. Сдать работу на проверку?`;
+
     confirmationElement = createElement(document, 'div', 'exam-confirmation message message--warning');
     confirmationElement.setAttribute('role', 'alertdialog');
     confirmationElement.append(
-      createElement(document, 'p', '', 'Сдать работу досрочно? Проверка и разбор будут доступны после сдачи.'),
+      createElement(document, 'strong', 'exam-confirmation__title', 'Подтверждение сдачи работы'),
+      createElement(document, 'p', '', text),
     );
     const actions = createElement(document, 'div', 'exam-confirmation__actions');
     const confirmButton = document.createElement('button');
@@ -351,6 +405,14 @@ export function renderExam(container, context) {
     if (remaining === 0) finishExam();
   }
 
+  function goToTask(number) {
+    if (!session || !session.tasks.some((task) => task.number === number)) return;
+    saveCurrentAnswer();
+    session.currentTaskNumber = number;
+    persist();
+    renderSession();
+  }
+
   function renderSession() {
     if (disposed || finishing || !session) return;
     try {
@@ -368,45 +430,88 @@ export function renderExam(container, context) {
       session.currentTaskNumber = taskWrappers[0].number;
     }
     currentTask = taskWrappers.find((task) => task.number === session.currentTaskNumber);
+    const currentIndex = session.tasks.findIndex((task) => task.number === session.currentTaskNumber);
+    const prevTask = currentIndex > 0 ? session.tasks[currentIndex - 1] : null;
+    const nextTask = currentIndex >= 0 && currentIndex < session.tasks.length - 1
+      ? session.tasks[currentIndex + 1]
+      : null;
 
+    /* Шапка с таймером */
     const header = createElement(document, 'section', 'panel exam-header');
     const heading = createElement(document, 'div', 'exam-header__heading');
-    heading.append(
-      createElement(document, 'h1', '', 'Боевой ВПР'),
-      createElement(document, 'p', '', 'Отвечай на все задания и сдай работу, когда будешь готов.'),
+    const info = createElement(document, 'div', 'exam-header__info');
+    info.append(
+      createElement(document, 'h1', '', 'Пробный ВПР · Математика'),
     );
+    progressElement = createElement(document, 'p', 'exam-header__progress', '');
+    info.append(progressElement);
+
+    const timerBox = createElement(document, 'div', 'exam-timer-box');
+    timerBox.append(createElement(document, 'span', 'exam-timer-box__label', 'Осталось времени'));
     timerElement = createElement(document, 'div', 'exam-timer', '45:00');
     timerElement.setAttribute('role', 'timer');
     timerElement.setAttribute('aria-live', 'off');
-    warningElement = createElement(document, 'p', 'exam-timer__warning', 'Осталось меньше 5 минут. Постарайся закончить работу.');
+    timerBox.append(timerElement);
+    heading.append(info, timerBox);
+
+    warningElement = createElement(
+      document,
+      'p',
+      'exam-timer__warning',
+      'Осталось меньше 5 минут. Проверь незаполненные задания и постарайся закончить работу.',
+    );
     warningElement.hidden = true;
-    heading.append(timerElement, warningElement);
-    header.append(heading);
+    header.append(heading, warningElement);
     root.append(header);
 
+    /* Навигация по 11 заданиям */
+    const navPanel = createElement(document, 'section', 'panel exam-navigation-panel');
+    const legend = createElement(document, 'div', 'exam-legend');
+    for (const [cls, text] of [
+      ['exam-legend__swatch--empty', 'Не начато'],
+      ['exam-legend__swatch--answered', 'Отвечено'],
+      ['exam-legend__swatch--flagged', 'Отмечено флагом'],
+      ['exam-legend__swatch--current', 'Текущее'],
+    ]) {
+      const item = createElement(document, 'span', 'exam-legend__item');
+      item.append(
+        createElement(document, 'span', `exam-legend__swatch ${cls}`),
+        createElement(document, 'span', '', text),
+      );
+      legend.append(item);
+    }
     navigationElement = createElement(document, 'nav', 'exam-navigation');
-    navigationElement.setAttribute('aria-label', 'Задания боевого ВПР');
+    navigationElement.setAttribute('aria-label', 'Задания пробного ВПР');
     for (const task of session.tasks) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'exam-nav__button';
       button.dataset.examTask = String(task.number);
       const number = createElement(document, 'span', 'exam-nav__number', `№${task.number}`);
-      const status = createElement(document, 'span', 'exam-nav__status', 'не начато');
+      const status = createElement(document, 'span', 'exam-nav__status', 'Не начато');
       button.append(number, status);
       navigationElement.append(button);
     }
-    root.append(navigationElement);
+    navPanel.append(legend, navigationElement);
+    root.append(navPanel);
 
+    /* Карточка задания */
     const taskCard = createElement(document, 'article', 'task-card exam-task');
+    const taskHeader = createElement(document, 'div', 'task-card__header');
     const taskHeading = createElement(document, 'div', 'task-card__heading');
     taskHeading.append(
-      createElement(document, 'p', 'task-card__eyebrow', `Задание №${currentTask.number} · ${currentTask.title}`),
-      createElement(document, 'h2', '', `Задание №${currentTask.number}`),
+      createElement(document, 'span', 'task-card__eyebrow', `Задание №${currentTask.number}`),
+      createElement(document, 'h2', '', currentTask.title),
     );
+    const taskBadges = createElement(document, 'div', 'task-card__badges');
+    if (Number.isInteger(currentTask.maxPoints)) {
+      taskBadges.append(createElement(document, 'span', 'status-pill status-pill--info', `Макс. балл: ${currentTask.maxPoints}`));
+    }
+    taskHeader.append(taskHeading, taskBadges);
+
     const condition = createElement(document, 'div', 'task-card__condition');
     condition.innerHTML = currentTask.promptHtml ?? '';
-    taskCard.append(taskHeading, condition);
+    taskCard.append(taskHeader, condition);
     if (currentTask.visualSvg && currentTask.number !== 5) {
       const visual = createElement(document, 'div', 'task-card__visual');
       visual.innerHTML = currentTask.visualSvg;
@@ -414,28 +519,50 @@ export function renderExam(container, context) {
     }
     root.append(taskCard);
 
+    /* Карточка ответа */
     const answerPanel = createElement(document, 'section', 'panel exam-answer');
-    answerPanel.append(createElement(document, 'h2', '', 'Твой ответ'));
-    const inputHost = createElement(document, 'div', 'exam-input');
-    answerPanel.append(inputHost);
-    const note = createElement(document, 'p', 'exam-answer__note', 'Подсказки и моментальная проверка отключены. Ответ можно изменить до сдачи работы.');
-    answerPanel.append(note);
+    const answerHeader = createElement(document, 'div', 'trainer-answer__header');
+    answerHeader.append(createElement(document, 'h2', '', 'Твой ответ'));
     statusElement = createElement(document, 'p', 'exam-save-status', 'Ответы сохраняются автоматически.');
     statusElement.setAttribute('role', 'status');
-    answerPanel.append(statusElement);
+    answerHeader.append(statusElement);
+    const inputHost = createElement(document, 'div', 'exam-input');
+    const note = createElement(
+      document,
+      'p',
+      'exam-answer__note',
+      'Подсказки и моментальная проверка отключены. Ответ можно изменить в любой момент до сдачи работы.',
+    );
+
     const actions = createElement(document, 'div', 'exam-actions');
+    const prevButton = document.createElement('button');
+    prevButton.type = 'button';
+    prevButton.className = 'secondary-button';
+    prevButton.dataset.examAction = 'prev';
+    prevButton.textContent = '← Предыдущее';
+    prevButton.disabled = !prevTask;
+
+    const nextButton = document.createElement('button');
+    nextButton.type = 'button';
+    nextButton.className = 'secondary-button';
+    nextButton.dataset.examAction = 'next';
+    nextButton.textContent = 'Следующее →';
+    nextButton.disabled = !nextTask;
+
     const flagButton = document.createElement('button');
     flagButton.type = 'button';
     flagButton.className = 'secondary-button';
     flagButton.dataset.examAction = 'flag';
     flagButton.textContent = isExamTaskFlagged(currentTask, session.flagged) ? 'Снять флаг' : 'Отметить флагом';
+
     const submitButton = document.createElement('button');
     submitButton.type = 'button';
-    submitButton.className = 'primary-button';
+    submitButton.className = 'primary-button exam-actions__submit';
     submitButton.dataset.examAction = 'submit';
     submitButton.textContent = 'Сдать работу';
-    actions.append(flagButton, submitButton);
-    answerPanel.append(actions);
+    actions.append(prevButton, nextButton, flagButton, submitButton);
+
+    answerPanel.append(answerHeader, inputHost, note, actions);
     root.append(answerPanel);
 
     inputRenderer = createInputRenderer(inputHost, currentTask, {
@@ -471,6 +598,16 @@ export function renderExam(container, context) {
       requestFinish();
       return;
     }
+    if (button.dataset.examAction === 'prev' && session) {
+      const idx = session.tasks.findIndex((task) => task.number === session.currentTaskNumber);
+      if (idx > 0) goToTask(session.tasks[idx - 1].number);
+      return;
+    }
+    if (button.dataset.examAction === 'next' && session) {
+      const idx = session.tasks.findIndex((task) => task.number === session.currentTaskNumber);
+      if (idx >= 0 && idx < session.tasks.length - 1) goToTask(session.tasks[idx + 1].number);
+      return;
+    }
     if (button.dataset.examAction === 'flag' && currentTask && session) {
       saveCurrentAnswer();
       const taskId = currentTask.taskId;
@@ -487,12 +624,7 @@ export function renderExam(container, context) {
       return;
     }
     if (button.dataset.examTask && session) {
-      const number = Number(button.dataset.examTask);
-      if (!session.tasks.some((task) => task.number === number)) return;
-      saveCurrentAnswer();
-      session.currentTaskNumber = number;
-      persist();
-      renderSession();
+      goToTask(Number(button.dataset.examTask));
     }
   }
 

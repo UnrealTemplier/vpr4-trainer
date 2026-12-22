@@ -66,8 +66,8 @@ func runWithState(args []string, state *runState) int {
 	address := flags.String("addr", defaultAddress, "Адрес и порт для локального подключения")
 	root := flags.String("dir", "", "Каталог со статической версией; по умолчанию используются встроенные ресурсы")
 	buildScript := flags.String("build", "", "Скрипт статической сборки; выполняется перед запуском сервера")
-	open := flags.Bool("open", false, "Открыть адрес в браузере после запуска")
-	waitEnter := flags.Bool("wait-enter", false, "Завершить сервер после нажатия Enter")
+	open := flags.Bool("open", true, "Открыть адрес в браузере после запуска; отключить через -open=false")
+	waitEnter := flags.Bool("wait-enter", true, "Завершить сервер после нажатия Enter; отключить через -wait-enter=false")
 	flags.Usage = func() {
 		fmt.Fprintf(flags.Output(), "Использование: %s [параметры]\n", filepath.Base(os.Args[0]))
 		flags.PrintDefaults()

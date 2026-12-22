@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -26,14 +25,47 @@ const (
 )
 
 func main() {
-	os.Exit(run(os.Args[1:]))
+	if shouldOpenTerminal() {
+		executable, err := os.Executable()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Не удалось определить путь к исполняемому файлу: %v\n", err)
+			os.Exit(1)
+		}
+		if err := openTerminal(executable, os.Args[1:]); err != nil {
+			fmt.Fprintf(os.Stderr, "Не удалось открыть отдельный терминал: %v\n", err)
+			fmt.Fprintln(os.Stderr, "Запустите сервер из существующего терминала.")
+			os.Exit(1)
+		}
+		return
+	}
+
+	state := &runState{monitor: newEnterMonitor(), waitClose: isTerminalChild()}
+	status := runWithState(os.Args[1:], state)
+	if status != 0 && state.waitClose {
+		fmt.Fprintln(os.Stderr, "Нажмите Enter, чтобы закрыть окно.")
+		state.monitor.wait()
+	}
+	os.Exit(status)
 }
 
 func run(args []string) int {
+	state := &runState{monitor: newEnterMonitor(), waitClose: isTerminalChild()}
+	return runWithState(args, state)
+}
+
+func runWithState(args []string, state *runState) int {
+	if state == nil {
+		state = &runState{monitor: newEnterMonitor()}
+	}
+	if state.monitor == nil {
+		state.monitor = newEnterMonitor()
+	}
+
 	flags := flag.NewFlagSet("server", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	address := flags.String("addr", defaultAddress, "Адрес и порт для локального подключения")
 	root := flags.String("dir", "", "Каталог со статической версией; по умолчанию используются встроенные ресурсы")
+	buildScript := flags.String("build", "", "Скрипт статической сборки; выполняется перед запуском сервера")
 	open := flags.Bool("open", false, "Открыть адрес в браузере после запуска")
 	waitEnter := flags.Bool("wait-enter", false, "Завершить сервер после нажатия Enter")
 	flags.Usage = func() {
@@ -46,9 +78,19 @@ func run(args []string) int {
 		}
 		return 2
 	}
+	if *waitEnter {
+		state.waitClose = true
+	}
 	if flags.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "Лишние аргументы. Используйте только параметры -addr, -dir, -open и -wait-enter.")
+		fmt.Fprintln(os.Stderr, "Лишние аргументы. Используйте только параметры -addr, -dir, -build, -open и -wait-enter.")
 		return 2
+	}
+
+	if *buildScript != "" {
+		if err := runBuildScript(*buildScript); err != nil {
+			fmt.Fprintf(os.Stderr, "Не удалось собрать статическую версию приложения: %v\n", err)
+			return 1
+		}
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -101,21 +143,31 @@ func run(args []string) int {
 	if *open {
 		openBrowser(url)
 	}
+
+	var enter <-chan struct{}
 	if *waitEnter {
+		state.monitor.start()
+		enter = state.monitor.enter
 		fmt.Println("Нажмите Enter, чтобы завершить сервер.")
-		go waitForEnter(cancel)
 	} else {
 		fmt.Println("Для завершения нажмите Ctrl+C.")
 	}
 
-	select {
-	case <-signalCtx.Done():
+	stop := func() int {
 		fmt.Println("Завершаю сервер и закрываю соединение с портом.")
+		cancel()
 		if err := shutdownServer(server, listener, serveDone); err != nil {
 			fmt.Fprintf(os.Stderr, "Не удалось корректно завершить сервер: %v\n", err)
 			return 1
 		}
 		return 0
+	}
+
+	select {
+	case <-signalCtx.Done():
+		return stop()
+	case <-enter:
+		return stop()
 	case err := <-serveDone:
 		_ = listener.Close()
 		if errors.Is(err, http.ErrServerClosed) {
@@ -124,13 +176,6 @@ func run(args []string) int {
 		_ = server.Close()
 		fmt.Fprintf(os.Stderr, "Локальный сервер остановился с ошибкой: %v\n", err)
 		return 1
-	}
-}
-
-func waitForEnter(cancel context.CancelFunc) {
-	reader := bufio.NewReader(os.Stdin)
-	if _, err := reader.ReadString('\n'); err == nil {
-		cancel()
 	}
 }
 
@@ -203,6 +248,18 @@ func localURL(address string) string {
 		host = "127.0.0.1"
 	}
 	return "http://" + net.JoinHostPort(host, port) + "/"
+}
+
+func runBuildScript(path string) error {
+	var command *exec.Cmd
+	if runtime.GOOS == "windows" {
+		command = exec.Command("cmd", "/c", "call", path)
+	} else {
+		command = exec.Command("bash", path)
+	}
+	command.Stdout = os.Stdout
+	command.Stderr = os.Stderr
+	return command.Run()
 }
 
 func openBrowser(url string) {

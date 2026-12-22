@@ -9,7 +9,7 @@ const PRODUCTS = [
   { name: 'линейка', forms: ['линейка', 'линейки', 'линеек'], icon: 'ruler', min: 20, max: 80 },
   { name: 'папка', forms: ['папка', 'папки', 'папок'], icon: 'folder', min: 55, max: 150 },
   { name: 'калькулятор', forms: ['калькулятор', 'калькулятора', 'калькуляторов'], icon: 'calculator', min: 150, max: 650 },
-  { name: 'пластилин', forms: ['пластилин', 'пластилина', 'пластилинов'], icon: 'clay', min: 25, max: 90 },
+  { name: 'ластик', forms: ['ластик', 'ластика', 'ластиков'], icon: 'eraser', min: 25, max: 90 },
 ];
 
 const BILLS = [500, 1000, 2000];
@@ -73,8 +73,8 @@ function iconSvg(icon, x, y) {
   if (icon === 'calculator') {
     return `<rect x="${x}" y="${y}" width="44" height="54" rx="4" fill="#e0e7ff" ${common}/><rect x="${x + 7}" y="${y + 7}" width="30" height="11" fill="#f8fafc" stroke="#33465b" stroke-width="2"/><circle cx="${x + 12}" cy="${y + 29}" r="3" fill="#33465b"/><circle cx="${x + 23}" cy="${y + 29}" r="3" fill="#33465b"/><circle cx="${x + 34}" cy="${y + 29}" r="3" fill="#33465b"/><circle cx="${x + 12}" cy="${y + 42}" r="3" fill="#33465b"/><circle cx="${x + 23}" cy="${y + 42}" r="3" fill="#33465b"/><circle cx="${x + 34}" cy="${y + 42}" r="3" fill="#33465b"/>`;
   }
-  if (icon === 'clay') {
-    return `<ellipse cx="${x + 23}" cy="${y + 42}" rx="21" ry="10" fill="#c4b5fd" ${common}/><path d="M ${x + 8} ${y + 39} Q ${x + 12} ${y + 10} ${x + 25} ${y + 8} Q ${x + 39} ${y + 12} ${x + 38} ${y + 39} Z" fill="#a78bfa" ${common}/><circle cx="${x + 18}" cy="${y + 23}" r="3" fill="#ede9fe"/><circle cx="${x + 29}" cy="${y + 31}" r="3" fill="#ede9fe"/>`;
+  if (icon === 'eraser') {
+    return `<polygon points="${x + 2},${y + 34} ${x + 30},${y + 10} ${x + 44},${y + 24} ${x + 16},${y + 48}" fill="#bfdbfe" ${common}/><polygon points="${x + 2},${y + 34} ${x + 14},${y + 24} ${x + 28},${y + 38} ${x + 16},${y + 48}" fill="#fca5a5" ${common}/>`;
   }
   return `<rect x="${x}" y="${y}" width="44" height="52" rx="4" fill="#e2e8f0" ${common}/>`;
 }

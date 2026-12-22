@@ -59,8 +59,8 @@ function cuts(value) {
 }
 
 function makeHeadsLegsTask(rng, level) {
-  const threeWheeled = rng.int(level === 1 ? 2 : 3, level === 1 ? 6 : 10);
-  const twoWheeled = rng.int(2, level === 1 ? 6 : 10);
+  const threeWheeled = rng.int(2, level === 1 ? 8 : 12);
+  const twoWheeled = rng.int(2, level === 1 ? 8 : 12);
   const bicycles = twoWheeled + threeWheeled;
   const wheels = twoWheeled * 2 + threeWheeled * 3;
   const allTwoWheeled = bicycles * 2;
@@ -79,7 +79,7 @@ function makeHeadsLegsTask(rng, level) {
       'Каждый трёхколёсный велосипед добавляет одно лишнее колесо.',
     ],
     solutionSteps: [
-      `1) Если все ${bicycles} велосипедов двухколёсные, то ${allTwoWheeled} колёс.`,
+      `1) Если все ${bicycles} ${pluralize(bicycles, ['велосипед', 'велосипеда', 'велосипедов'])} двухколёсные, то ${allTwoWheeled} ${pluralize(allTwoWheeled, ['колесо', 'колеса', 'колёс'])}.`,
       `2) ${wheels} − ${allTwoWheeled} = ${extraWheels}. Столько лишних колёс дают трёхколёсные велосипеды.`,
       `3) Каждый такой велосипед даёт одно лишнее колесо, значит количество таких велосипедов равно ${extraWheels}.`,
       `4) Проверка: ${twoWheeled} × 2 + ${threeWheeled} × 3 = ${wheels}.`,
@@ -90,7 +90,7 @@ function makeHeadsLegsTask(rng, level) {
 }
 
 function makeEqualizingTask(rng, level) {
-  const first = rng.int(level === 1 ? 6 : 8, level === 1 ? 12 : 18);
+  const first = rng.int(level === 1 ? 6 : 8, level === 1 ? 16 : 22);
   const maxTransfer = Math.floor((first - 1) / 2);
   const transfer = rng.int(1, maxTransfer);
   const second = first - 2 * transfer;
@@ -121,9 +121,9 @@ function makeEqualizingTask(rng, level) {
 }
 
 function makeSawTask(rng, level) {
-  const cutCount = rng.int(3, level === 1 ? 7 : 10);
+  const cutCount = rng.int(3, level === 1 ? 9 : 12);
   const partCount = cutCount + 1;
-  const partLength = rng.pick([20, 25, 40, 50, 60]);
+  const partLength = rng.pick([15, 20, 25, 30, 40, 50, 60]);
   const totalLength = partCount * partLength;
   verify(partCount * partLength === totalLength && partCount - 1 === cutCount,
     'Не удалось проверить число распилов.');
@@ -131,10 +131,10 @@ function makeSawTask(rng, level) {
     subType: 'intervals',
     answer: cutCount,
     answerLabel: 'Количество распилов',
-    promptHtml: `<p>Брёвно длиной ${totalLength} см распилили на равные части по ${partLength} см.</p><p>Сколько сделали распилов? <b>Ответ — число распилов.</b></p>`,
+    promptHtml: `<p>Бревно длиной ${totalLength} см распилили на равные части по ${partLength} см.</p><p>Сколько сделали распилов? <b>Ответ — число распилов.</b></p>`,
     intermediateResults: [partCount, cutCount],
     hints: [
-      'Сначала найди число частей: длину брёвна раздели на длину одной части.',
+      'Сначала найди число частей: длину бревна раздели на длину одной части.',
       'Число распилов на один меньше числа частей.',
       'Не забудь вычесть один.',
     ],
@@ -150,16 +150,14 @@ function makeSawTask(rng, level) {
 
 function makeTreesTask(rng, level) {
   const candidates = [];
-  const maximumIntervals = level === 1 ? 6 : 9;
+  const maximumIntervals = level === 1 ? 8 : 10;
   for (const distanceBetween of [2, 3, 4, 5, 6, 8, 10]) {
     for (let intervals = 3; intervals <= maximumIntervals; intervals += 1) {
       candidates.push({ intervals, distanceBetween, answer: intervals * distanceBetween });
     }
   }
-  const answers = [...new Set(candidates.map((item) => item.answer))];
-  const answer = rng.pick(answers);
-  const selected = rng.pick(candidates.filter((item) => item.answer === answer));
-  const { intervals, distanceBetween } = selected;
+  const selected = rng.pick(candidates);
+  const { intervals, distanceBetween, answer } = selected;
   const treeCount = intervals + 1;
   verify(treeCount - 1 === intervals && intervals * distanceBetween === answer,
     'Не удалось проверить расстояние между деревьями.');
@@ -189,65 +187,56 @@ function makeIntervalsTask(rng, level) {
 }
 
 function makeAgeTask(rng, level) {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    const years = rng.int(2, level === 1 ? 6 : 10);
-    const daughter = rng.int(6, level === 1 ? 12 : 15);
-    const ratio = rng.int(2, level === 1 ? 2 : 3);
-    const mom = ratio * (daughter + years) - years;
-    const difference = mom - daughter;
-    if (mom >= 25 && mom <= 60 && mom > daughter && difference % (ratio - 1) === 0) {
-      const futureDaughter = difference / (ratio - 1);
-      const futureMom = ratio * futureDaughter;
-      if (futureDaughter === daughter + years && futureMom === mom + years) {
-        verify(futureMom - futureDaughter === difference && futureDaughter - daughter === years,
-          'Не удалось проверить возраст.');
-        return {
-          subType: 'age',
-          answer: years,
-          answerLabel: 'Количество лет',
-          promptHtml: `<p>Сейчас маме ${age(mom)}, а дочке ${age(daughter)}.</p><p>Через сколько лет мама будет ровно в ${ratio} раза старше дочки? <b>Ответ — число лет.</b></p>`,
-          intermediateResults: [difference, futureDaughter, futureMom, years],
-          hints: [
-            'Разница в возрасте мамы и дочки не меняется.',
-            `Сначала найди эту разницу и раздели её на ${ratio - 1} ${pluralize(ratio - 1, ['часть', 'части', 'частей'])}.`,
-            'Затем найди возраст дочки в тот момент и вычти её нынешний возраст.',
-          ],
-          solutionSteps: [
-            `1) Разница в возрасте: ${mom} − ${daughter} = ${age(difference)}.`,
-            `2) Когда мама будет в ${ratio} раза старше, разница будет равна ${ratio - 1} ${pluralize(ratio - 1, ['части', 'частям', 'частям'])} возраста дочки. ${difference} : ${ratio - 1} = ${futureDaughter}.`,
-            `3) Дочке будет ${age(futureDaughter)}, маме — ${age(futureMom)}.`,
-            `4) ${futureDaughter} − ${daughter} = ${age(years)}.`,
-            `5) Проверка: ${futureMom} = ${ratio} × ${futureDaughter}. Ответ: ${age(years)}.`,
-          ],
-          parameters: { mom, daughter, ratio, years, difference, futureDaughter, futureMom },
-        };
+  const maxYears = level === 1 ? 8 : 10;
+  const candidates = [];
+  for (const ratio of [2, 3]) {
+    const minDaughter = ratio === 2 ? 10 : 6;
+    const maxDaughter = ratio === 2 ? 18 : 14;
+    for (let daughter = minDaughter; daughter <= maxDaughter; daughter += 1) {
+      for (let years = 2; years <= maxYears; years += 1) {
+        const mom = ratio * (daughter + years) - years;
+        const difference = mom - daughter;
+        if (difference >= 20 && mom >= 26 && mom <= 60 && difference % (ratio - 1) === 0) {
+          const futureDaughter = difference / (ratio - 1);
+          const futureMom = ratio * futureDaughter;
+          if (futureDaughter === daughter + years && futureMom === mom + years) {
+            candidates.push({ mom, daughter, ratio, years, difference, futureDaughter, futureMom });
+          }
+        }
       }
     }
   }
-  const years = 5;
-  const daughter = 10;
-  const ratio = 2;
-  const mom = 25;
-  const difference = 15;
-  const futureDaughter = 15;
-  const futureMom = 30;
+  const selected = candidates.length > 0
+    ? rng.pick(candidates)
+    : {
+      mom: 32,
+      daughter: 8,
+      ratio: 3,
+      years: 4,
+      difference: 24,
+      futureDaughter: 12,
+      futureMom: 36,
+    };
+  const { mom, daughter, ratio, years, difference, futureDaughter, futureMom } = selected;
+  verify(mom - daughter >= 20 && futureMom - futureDaughter === difference && futureDaughter - daughter === years,
+    'Не удалось проверить возраст.');
   return {
     subType: 'age',
     answer: years,
     answerLabel: 'Количество лет',
-    promptHtml: '<p>Сейчас маме 25 лет, а дочке 10 лет.</p><p>Через сколько лет мама будет ровно в 2 раза старше дочки? <b>Ответ — число лет.</b></p>',
+    promptHtml: `<p>Сейчас маме ${age(mom)}, а дочке ${age(daughter)}.</p><p>Через сколько лет мама будет ровно в ${ratio} раза старше дочки? <b>Ответ — число лет.</b></p>`,
     intermediateResults: [difference, futureDaughter, futureMom, years],
     hints: [
       'Разница в возрасте мамы и дочки не меняется.',
-      'Сначала найди эту разницу и раздели её на одну часть.',
+      `Сначала найди эту разницу и раздели её на ${ratio - 1} ${pluralize(ratio - 1, ['часть', 'части', 'частей'])}.`,
       'Затем найди возраст дочки в тот момент и вычти её нынешний возраст.',
     ],
     solutionSteps: [
-      '1) Разница в возрасте: 25 − 10 = 15 лет.',
-      '2) Когда мама будет в 2 раза старше, разница будет равна одной части возраста дочки. 15 : 1 = 15.',
-      '3) Дочке будет 15 лет, маме — 30 лет.',
-      '4) 15 − 10 = 5 лет.',
-      '5) Проверка: 30 = 2 × 15. Ответ: 5 лет.',
+      `1) Разница в возрасте: ${mom} − ${daughter} = ${age(difference)}.`,
+      `2) Когда мама будет в ${ratio} раза старше, разница будет равна ${ratio - 1} ${pluralize(ratio - 1, ['части', 'частям', 'частям'])} возраста дочки. ${difference} : ${ratio - 1} = ${futureDaughter}.`,
+      `3) Дочке будет ${age(futureDaughter)}, маме — ${age(futureMom)}.`,
+      `4) ${futureDaughter} − ${daughter} = ${age(years)}.`,
+      `5) Проверка: ${futureMom} = ${ratio} × ${futureDaughter}. Ответ: ${age(years)}.`,
     ],
     parameters: { mom, daughter, ratio, years, difference, futureDaughter, futureMom },
   };

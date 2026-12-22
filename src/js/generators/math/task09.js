@@ -82,8 +82,32 @@ function formatList(values) {
   return `${values.slice(0, -1).join(', ')} и ${values[values.length - 1]}`;
 }
 
+const WEEKDAY_ACCUSATIVE = {
+  понедельник: 'в понедельник',
+  вторник: 'во вторник',
+  среда: 'в среду',
+  четверг: 'в четверг',
+  пятница: 'в пятницу',
+};
+const NAME_GENITIVE = {
+  Аня: 'Ани',
+  Борис: 'Бориса',
+  Вера: 'Веры',
+  Гоша: 'Гоши',
+  Даша: 'Даши',
+  Егор: 'Егора',
+};
+
 function dayWithPreposition(day) {
-  return day === 'вторник' ? 'во вторник' : `в ${day}`;
+  return WEEKDAY_ACCUSATIVE[day] ?? `в ${day}`;
+}
+
+function nameGenitive(name) {
+  return NAME_GENITIVE[name] ?? name;
+}
+
+function variantWord(count) {
+  return pluralize(count, ['вариант', 'варианта', 'вариантов']);
 }
 
 function capitalize(value) {
@@ -276,7 +300,7 @@ function describeConstraint(data, constraint) {
   }
   if (constraint.type === 'before') {
     if (data.kind === 'floors') {
-      return `Этаж «${constraint.first}» находится ниже этажа «${constraint.second}».`;
+      return `${constraint.first} живёт ниже ${nameGenitive(constraint.second)}.`;
     }
     if (data.kind === 'schedule') {
       return `Занятие «${constraint.first}» раньше занятия «${constraint.second}».`;
@@ -284,7 +308,7 @@ function describeConstraint(data, constraint) {
     return `Экскурсия «${constraint.first}» раньше экскурсии «${constraint.second}».`;
   }
   if (data.kind === 'floors') {
-    return `Этаж «${constraint.second}» находится сразу выше этажа «${constraint.first}».`;
+    return `${constraint.second} живёт сразу выше ${nameGenitive(constraint.first)}.`;
   }
   if (data.kind === 'schedule') {
     return `Занятие «${constraint.second}» строго на следующий день после занятия «${constraint.first}».`;
@@ -345,8 +369,9 @@ function makeScheduleTask(rng) {
     'Проверяй каждый вариант сразу по всем условиям.',
     'Сначала используй условия про свободный день в четверг и порядок кружков.',
   ];
+  const totalVariants = permutations(items).length;
   const solutionSteps = [
-    `1) Перебираем все ${permutations(items).length} вариантов размещения.`,
+    `1) Перебираем все ${totalVariants} ${variantWord(totalVariants)} размещения.`,
     `2) После проверки условий остаётся один вариант: ${assignmentText(data)}.`,
     `3) 9.1 — ${first}; 9.2 — ${second}.`,
   ];
@@ -381,8 +406,9 @@ function makeFloorsTask(rng, level) {
     'Сопоставь каждый вариант с условиями «выше», «ниже» и «сразу выше».',
     'Не забывай, что на каждом этаже живёт только один житель.',
   ];
+  const totalVariants = permutations(items).length;
   const solutionSteps = [
-    `1) Перебираем все ${permutations(items).length} вариантов распределения.`,
+    `1) Перебираем все ${totalVariants} ${variantWord(totalVariants)} распределения.`,
     `2) Условия оставляют только один вариант: ${assignmentText(data)}.`,
     `3) 9.1 — этаж ${first}; 9.2 — ${second}.`,
   ];
@@ -416,8 +442,9 @@ function makeExcursionsTask(rng) {
     'Проверяй каждое правило расписания для каждого варианта.',
     'После одного оставшегося варианта прочитай ответы на оба вопроса.',
   ];
+  const totalVariants = permutations(items).length;
   const solutionSteps = [
-    `1) Перебираем все ${permutations(items).length} вариантов расписания.`,
+    `1) Перебираем все ${totalVariants} ${variantWord(totalVariants)} расписания.`,
     `2) Правила оставляют только один вариант: ${assignmentText(data)}.`,
     `3) 9.1 — ${first}; 9.2 — ${second}.`,
   ];

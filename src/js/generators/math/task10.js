@@ -86,20 +86,20 @@ function horizontalMirror(centerX) {
   return `translate(${centerX * 2}, 0) scale(-1, 1)`;
 }
 
-function verticalMirror(baseline) {
-  return `translate(0, ${baseline * 2}) scale(1, -1)`;
+function verticalMirror(centerY) {
+  return `translate(0, ${centerY * 2}) scale(1, -1)`;
 }
 
 function hasTwoAsymmetricLetters(word) {
   return [...word].filter((letter) => ASYMMETRIC_LETTERS.has(letter)).length >= 2;
 }
 
-function mirrorOptionText(type, word, centerX, baseline) {
+function mirrorOptionText(type, word, centerX, centerY) {
   if (type === 'mirror') {
     return { text: word, transform: horizontalMirror(centerX) };
   }
   if (type === 'vertical') {
-    return { text: word, transform: verticalMirror(baseline) };
+    return { text: word, transform: verticalMirror(centerY) };
   }
   if (type === 'reversed') {
     return { text: [...word].reverse().join(''), transform: horizontalMirror(centerX) };
@@ -116,12 +116,12 @@ function makeMirrorSvg(word, optionTypes, colors) {
   ];
   const options = optionTypes.map((type, index) => {
     const center = centers[index];
-    const baseline = center.y + 15;
-    const option = mirrorOptionText(type, word, center.x, baseline);
+    const textY = center.y + 11;
+    const option = mirrorOptionText(type, word, center.x, center.y);
     const transform = option.transform ? ` transform="${option.transform}"` : '';
-    return `<g><rect x="${center.x - 150}" y="${center.y - 60}" width="300" height="120" rx="12" fill="${colors[index].fill}" stroke="#94a3b8" stroke-width="2"/><text x="${center.x - 130}" y="${center.y - 35}" font-size="16" fill="#475569">Вариант ${index + 1}</text><text x="${center.x}" y="${baseline}" text-anchor="middle" font-size="30" font-weight="bold" fill="#1e293b"${transform}>${option.text}</text></g>`;
+    return `<g><rect x="${center.x - 150}" y="${center.y - 60}" width="300" height="120" rx="12" fill="${colors[index].fill}" stroke="#94a3b8" stroke-width="2"/><text x="${center.x - 130}" y="${center.y - 35}" font-size="16" fill="#475569">Вариант ${index + 1}</text><text x="${center.x}" y="${textY}" text-anchor="middle" font-size="30" font-weight="bold" fill="#1e293b"${transform}>${option.text}</text></g>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Зеркальное отражение надписи"><rect width="800" height="600" fill="#ffffff"/><rect x="100" y="40" width="600" height="150" rx="12" fill="#e0f2fe" stroke="#64748b" stroke-width="3"/><text x="400" y="135" text-anchor="middle" font-size="54" font-weight="bold" fill="#1e293b" transform="${horizontalMirror(400)}">${word}</text><text x="400" y="215" text-anchor="middle" font-size="18" fill="#475569">Вид со стороны стекла</text><text x="400" y="250" text-anchor="middle" font-size="20" font-weight="bold" fill="#1e293b">Выбери правильное отражение</text>${options}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Зеркальное отражение надписи"><rect width="800" height="600" fill="#ffffff"/><rect x="100" y="40" width="600" height="150" rx="12" fill="#e0f2fe" stroke="#64748b" stroke-width="3"/><text x="400" y="135" text-anchor="middle" font-size="54" font-weight="bold" fill="#1e293b">${word}</text><text x="400" y="215" text-anchor="middle" font-size="18" fill="#475569">Надпись на стекле</text><text x="400" y="250" text-anchor="middle" font-size="20" font-weight="bold" fill="#1e293b">Выбери зеркальное отражение</text>${options}</svg>`;
 }
 
 function makeMirrorTask(rng) {
@@ -130,21 +130,20 @@ function makeMirrorTask(rng) {
   const optionTypes = rng.shuffle(['mirror', 'original', 'vertical', 'reversed']);
   const colors = rng.shuffle(MIRROR_COLORS).slice(0, 4);
   const correctAnswer = optionTypes.indexOf('mirror') + 1;
-  const colorNames = colors.map((color) => color.name).join(', ');
   return {
     subType: 'mirror',
     questionType: 'mirror',
-    promptHtml: `На стекле написано слово «${word}». Какой вариант показывает его зеркальное отражение? Впиши номер варианта от 1 до 4. Фон вариантов: ${colorNames}.`,
+    promptHtml: `На стекле написано слово «${word}». Какой вариант показывает его зеркальное отражение? Впиши номер варианта от 1 до 4.`,
     visualSvg: makeMirrorSvg(word, optionTypes, colors),
     correctAnswer,
     intermediateResults: [word.length],
     hints: [
-      'Обрати внимание на направление букв на стекле.',
-      'Сравни каждый вариант с зеркальным отражением надписи.',
-      'В правильном варианте буквы перевёрнуты, а их порядок соответствует отражению.',
+      'Представь, что смотришь на надпись с обратной стороны стекла.',
+      'Буквы должны отразиться слева направо, а не вверх ногами.',
+      'Сравни порядок букв и направление каждой асимметричной буквы.',
     ],
     solutionSteps: [
-      '1) Зеркальное отражение меняет направление букв слева направо.',
+      '1) При зеркальном отражении слово читается справа налево, а каждая буква отражается по горизонтали.',
       `2) Правильный вариант — ${correctAnswer}.`,
       `3) Ответ: ${correctAnswer}.`,
     ],
@@ -274,7 +273,8 @@ function routeCenter(cell) {
   };
 }
 
-function makeRouteSvg(data) {
+function makeRouteSvg(data, options = {}) {
+  const showRoute = Boolean(options.showRoute);
   const grid = [];
   for (let index = 0; index <= GRID_COLUMNS; index += 1) {
     const x = 100 + index * 90;
@@ -288,11 +288,18 @@ function makeRouteSvg(data) {
     const center = routeCenter(cell);
     return `${center.x},${center.y}`;
   }).join(' ');
+  const routeLayer = showRoute
+    ? `<polyline points="${routePoints}" fill="none" stroke="#dc2626" stroke-width="5" stroke-dasharray="10 8" stroke-linejoin="round"/>`
+    : '';
   const buildings = data.placements.map((placement) => {
     const center = routeCenter(placement.cell);
+    if (placement.name === 'школа') {
+      return `<rect x="${center.x - 36}" y="${center.y - 28}" width="72" height="56" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.5"/><text x="${center.x}" y="${center.y}" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e293b">${placement.name}</text><text x="${center.x}" y="${center.y + 18}" text-anchor="middle" font-size="11" fill="#1d4ed8">старт</text>`;
+    }
     return `<rect x="${center.x - 36}" y="${center.y - 28}" width="72" height="56" rx="6" fill="#fef3c7" stroke="#92400e" stroke-width="2"/><text x="${center.x}" y="${center.y + 5}" text-anchor="middle" font-size="12" fill="#1e293b">${placement.name}</text>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 560" role="img" aria-label="План квартала с маршрутом"><rect width="720" height="560" fill="#ffffff"/><text x="360" y="40" text-anchor="middle" font-size="24" font-weight="bold" fill="#1e293b">План квартала</text><rect x="80" y="90" width="490" height="400" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>${grid.join('')}<polyline points="${routePoints}" fill="none" stroke="#dc2626" stroke-width="5" stroke-dasharray="10 8" stroke-linejoin="round"/>${buildings}<polygon points="640,50 625,90 640,80 655,90" fill="#334155"/><line x1="640" y1="80" x2="640" y2="120" stroke="#334155" stroke-width="3"/><text x="640" y="145" text-anchor="middle" font-size="16" fill="#334155">Север</text></svg>`;
+  const label = showRoute ? 'План квартала с маршрутом' : 'План квартала';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 560" role="img" aria-label="${label}"><rect width="720" height="560" fill="#ffffff"/><text x="360" y="40" text-anchor="middle" font-size="24" font-weight="bold" fill="#1e293b">План квартала</text><rect x="80" y="90" width="490" height="400" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>${grid.join('')}${routeLayer}${buildings}<polygon points="640,50 625,90 640,80 655,90" fill="#334155"/><line x1="640" y1="80" x2="640" y2="120" stroke="#334155" stroke-width="3"/><text x="640" y="145" text-anchor="middle" font-size="16" fill="#334155">Север</text></svg>`;
 }
 
 function makeRouteTask(rng) {
@@ -302,6 +309,7 @@ function makeRouteTask(rng) {
     questionType: 'route',
     promptHtml: `Маршрут начинается у школы. ${data.instructions.join(' ')} Какой объект ты найдёшь в конце маршрута? Впиши его название.`,
     visualSvg: makeRouteSvg(data),
+    solutionSvg: makeRouteSvg(data, { showRoute: true }),
     correctAnswer: data.targetName,
     intermediateResults: [data.path.length - 1],
     hints: [
@@ -328,16 +336,24 @@ function makeCubeData(rng, difficulty) {
   const columns = difficulty === 1 ? 2 : 3;
   const rows = difficulty === 1 ? 2 : rng.int(2, 3);
   const maxHeight = difficulty === 1 ? 2 : rng.int(2, 3);
-  const heights = Array.from({ length: rows }, () => (
-    Array.from({ length: columns }, () => rng.int(1, maxHeight))
-  ));
-  if (!heights.flat().some((height) => height > 1)) {
-    heights[0][0] = 2;
+  const heights = Array.from({ length: rows }, () => Array(columns).fill(1));
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      if (row === 0 && column === 0) {
+        heights[row][column] = maxHeight;
+        continue;
+      }
+      const upperBound = Math.min(
+        row > 0 ? heights[row - 1][column] : maxHeight,
+        column > 0 ? heights[row][column - 1] : maxHeight,
+      );
+      heights[row][column] = rng.int(1, upperBound);
+    }
   }
   let total = heights.flat().reduce((sum, height) => sum + height, 0);
   const full = columns * rows * maxHeight;
   if (mode === 'missing' && total === full) {
-    heights[0][0] = Math.max(1, maxHeight - 1);
+    heights[rows - 1][columns - 1] = Math.max(1, maxHeight - 1);
     total = heights.flat().reduce((sum, height) => sum + height, 0);
   }
   const missing = full - total;
@@ -395,7 +411,7 @@ function makeCubeSvg(heights, color) {
 function makeCubeTask(rng, difficulty) {
   const data = makeCubeData(rng, difficulty);
   const layerWord = pluralize(data.maxHeight, ['слой', 'слоя', 'слоёв']);
-  const base = `Кубики окрашены в ${data.color.name} цвет. Основание фигуры — ${data.columns} × ${data.rows} кубиков, максимальная высота — ${data.maxHeight} ${layerWord}.`;
+  const base = `Кубики окрашены в ${data.color.name} цвет. Основание фигуры — прямоугольник ${data.columns} × ${data.rows} ${pluralize(data.rows, ['клетка', 'клетки', 'клеток'])}, максимальная высота — ${data.maxHeight} ${layerWord}.`;
   const promptHtml = data.mode === 'count'
     ? `${base} Сколько всего кубиков в фигуре?`
     : `${base} Сколько кубиков нужно добавить, чтобы достроить фигуру до параллелепипеда ${data.columns} × ${data.rows} × ${data.maxHeight}?`;

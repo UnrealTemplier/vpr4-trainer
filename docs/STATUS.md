@@ -1,6 +1,6 @@
 # STATUS — текущее состояние проекта
 
-Дата обновления: 22.12.2026  
+Дата обновления: 23.12.2026  
 Проект: «Тренажёр ВПР», 4 класс, 2026/2027
 
 ## 1. Краткое состояние
@@ -191,3 +191,10 @@
 - `node --test src/tests/server-status.test.mjs`: 6 тестов пройдено.
 - `go test ./src/server` и `go vet ./src/server`: успешно.
 - Локальные теги `v1` и `v2` существуют. Доступность GitHub Pages и удалённых релизов в этой проверке не проверялась.
+
+### Исправление замечаний аудита Этапа 1 и развёртывания — 23.12.2026
+
+- Исправлены все пункты 1.1–3.4 из `docs/stage-1-audit-fixes.md` (математика №1–№4, №7, №9–№11; спойлеры маршрута, зеркального отражения и подсказок; монотонность 3D-кубиков; учёт `errorQueueClearedCount`, `+20 XP` и бейдж `error_work`; формула XP за №8/№10/№11; сквозной `noHintStreak`; заморозка стрика на несколько дней; `grid-draw` и `thead`/`tbody` в отчёте экзамена; метрика энтропии в `src/qa-cli.mjs`; checkout тега в `server-release.yml`; `VPR4_TERMINAL_CHILD=1` на macOS; Windows-скрипты и опечатка в `docs/deployment.md`).
+- Добавлены модульные тесты `src/tests/stage1-audit.test.mjs` (7 тест-кейсов) и `TestMacTerminalCommandSetsChildEnv` в `src/server/terminal_unix_test.go`.
+- Статическая сборка `build/` пересобрана (`bash src/scripts/build.sh`), `src/server/web/` синхронизирован с `build/`.
+- Проверки: `node --check` всех JS/MJS в `src/` — OK; `bash -n` — OK; `node src/qa-cli.mjs` — 11 000 задач, **100% PASS**, ошибок `0`; `node --test src/tests/phonetics-ru.test.mjs src/tests/server-status.test.mjs src/tests/stage1-audit.test.mjs` — 14/14 PASS (включая 12/12 фонетических тестов); `go test -v ./src/server` — 5/5 PASS; `go vet ./src/server` — OK; YAML `.github/workflows/server-release.yml` — OK.

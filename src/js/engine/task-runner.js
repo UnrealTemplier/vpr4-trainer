@@ -14,6 +14,7 @@ import {
 import { createSkillsState } from '../state/mastery.js';
 
 const TIME_PATTERN = /^(\d{1,2})\s*[:：]\s*(\d{1,2})$/;
+const HARD_TASK_NUMBERS = new Set([8, 10, 11]);
 
 function isGeneratedTask(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value)
@@ -255,8 +256,11 @@ function makeBadgeContext(state, taskId, correct) {
   );
   return {
     tasksSolved: correct ? 1 : 0,
-    correctWithoutHintsStreak: state.skills?.[taskId]?.noHintStreak ?? 0,
-    errorQueueCleared: Number(state.errorQueueClearedCount) || 0,
+    correctWithoutHintsStreak: Math.max(
+      Number(state.gamification?.noHintStreak) || 0,
+      Number(state.skills?.[taskId]?.noHintStreak) || 0,
+    ),
+    errorQueueCleared: Number(state.gamification?.errorQueueClearedCount ?? state.errorQueueClearedCount) || 0,
     streak: state.gamification?.streak?.current ?? 0,
     masteryLevels,
     task11Correct: state.skills?.math_11?.correct ?? 0,
@@ -269,6 +273,7 @@ function applyStateResult(state, generator, task, evaluation, options) {
   const correct = evaluation.isFullCorrect;
   const hintsUsed = options.hintsUsed;
   const fullAnswerShown = options.fullAnswerShown;
+  const clearedBefore = Number(state.gamification.errorQueueClearedCount) || 0;
   const record = {
     correct,
     score: evaluation.points,
@@ -293,12 +298,21 @@ function applyStateResult(state, generator, task, evaluation, options) {
       });
     }
   }
+  const errorCleared = (Number(state.gamification.errorQueueClearedCount) || 0) > clearedBefore;
+  state.gamification.noHintStreak = correct && hintsUsed === 0
+    ? (Number(state.gamification.noHintStreak) || 0) + 1
+    : 0;
   const previousBadges = new Set(state.gamification.badges ?? []);
   let xpAwarded = 0;
   if (options.grantXp !== false && correct) {
-    xpAwarded = hintsUsed === 0 ? XP_REWARDS.correctWithoutHints : XP_REWARDS.correctWithHints;
-    if (options.hardBonus && options.difficulty === 3 && generator.meta.taskNumber >= 8 && hintsUsed === 0) {
-      xpAwarded += XP_REWARDS.hardTaskWithoutHints;
+    if (hintsUsed === 0) {
+      const isHardTask = options.hardBonus !== false && HARD_TASK_NUMBERS.has(generator.meta.taskNumber);
+      xpAwarded = isHardTask ? XP_REWARDS.hardTaskWithoutHints : XP_REWARDS.correctWithoutHints;
+    } else {
+      xpAwarded = XP_REWARDS.correctWithHints;
+    }
+    if (errorCleared) {
+      xpAwarded += XP_REWARDS.errorWork;
     }
   } else if (options.grantXp !== false && options.review === true && !correct) {
     xpAwarded = XP_REWARDS.incorrectWithReview;

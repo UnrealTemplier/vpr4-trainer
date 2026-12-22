@@ -1,5 +1,6 @@
 import { formatExamTime } from '../../engine/exam-session.js';
 import { getGenerator } from '../../generators/math/index.js';
+import { createGridDraw } from '../widgets/grid-draw.js';
 import {
   createElement,
   formatAnswer,
@@ -75,7 +76,7 @@ function renderHistory(container, exams) {
   container.append(section);
 }
 
-function renderTaskDetails(document, exam, number) {
+function renderTaskDetails(document, exam, number, cleanups) {
   const taskId = taskIdForNumber(number);
   const descriptor = reportDescriptor(exam, number);
   const task = reportTask(exam, number);
@@ -87,15 +88,36 @@ function renderTaskDetails(document, exam, number) {
   details.append(summary);
   const content = createElement(document, 'div', 'exam-report__details-content');
   if (task) {
+    const answers = exam.answers ?? exam.userAnswers ?? {};
     const condition = createElement(document, 'div', 'exam-report__condition');
     condition.innerHTML = task.promptHtml ?? '';
     content.append(condition);
-    if (task.visualSvg) {
+    if (number === 5 && task.figure?.cells) {
+      const visual = createElement(document, 'div', 'exam-report__visual');
+      const userAnswer = answers[taskId];
+      const userConstruction = userAnswer?.construction
+        ?? (userAnswer && typeof userAnswer === 'object' && userAnswer.kind ? userAnswer : null);
+      const referenceConstruction = task.correctAnswer?.construction
+        ?? task.construction?.reference
+        ?? null;
+      const widget = createGridDraw(visual, {
+        columns: task.grid?.columns ?? 10,
+        rows: task.grid?.rows ?? 8,
+        mode: 'view',
+        readOnly: true,
+        figureCells: task.figure.cells,
+        cellSize: 34,
+        padding: 20,
+        value: userConstruction,
+        referenceValue: referenceConstruction,
+      });
+      cleanups.push(() => widget.destroy());
+      content.append(visual);
+    } else if (task.visualSvg) {
       const visual = createElement(document, 'div', 'exam-report__visual');
       visual.innerHTML = task.visualSvg;
       content.append(visual);
     }
-    const answers = exam.answers ?? exam.userAnswers ?? {};
     content.append(
       createElement(document, 'p', 'exam-report__answer', `Твой ответ: ${formatAnswer(answers[taskId])}`),
       createElement(document, 'p', 'exam-report__answer', `Правильный ответ: ${formatAnswer(task.correctAnswer)}`),
@@ -118,6 +140,11 @@ function renderTaskDetails(document, exam, number) {
       steps.append(item);
     }
     content.append(solutionTitle, steps);
+    if (task.solutionSvg) {
+      const solutionVisual = createElement(document, 'div', 'exam-report__visual');
+      solutionVisual.innerHTML = task.solutionSvg;
+      content.append(solutionVisual);
+    }
   } else {
     content.append(createElement(
       document,
@@ -138,6 +165,7 @@ export function renderExamReport(container, context, route) {
   const root = resolveContainer(container);
   const document = root.ownerDocument;
   root.replaceChildren();
+  const cleanups = [];
   const exams = Array.isArray(context.state?.examHistory) ? context.state.examHistory : [];
   const examId = reportExamId(route);
   const exam = exams.find((item) => item.id === examId);
@@ -173,13 +201,15 @@ export function renderExamReport(container, context, route) {
   );
   const table = document.createElement('table');
   table.className = 'report-table exam-report-table';
+  const thead = document.createElement('thead');
   const header = document.createElement('tr');
   for (const label of ['Номер', 'Тема', 'Баллы', 'Разбор', 'Тренировка']) {
     const cell = document.createElement('th');
     cell.textContent = label;
     header.append(cell);
   }
-  table.append(header);
+  thead.append(header);
+  const tbody = document.createElement('tbody');
   for (let number = 1; number <= 11; number += 1) {
     const taskId = taskIdForNumber(number);
     const descriptor = reportDescriptor(exam, number);
@@ -193,7 +223,7 @@ export function renderExamReport(container, context, route) {
     const maximum = descriptor?.maxPoints ?? generator?.meta.maxPoints ?? 0;
     scoreCell.textContent = `${reportScore(exam, taskId, number)} из ${maximum}`;
     const detailsCell = document.createElement('td');
-    const { details } = renderTaskDetails(document, exam, number);
+    const { details } = renderTaskDetails(document, exam, number, cleanups);
     detailsCell.append(details);
     const trainCell = document.createElement('td');
     const trainLink = createElement(document, 'a', 'secondary-button', 'Потренировать этот номер');
@@ -202,8 +232,9 @@ export function renderExamReport(container, context, route) {
       : makeTaskLink(number);
     trainCell.append(trainLink);
     row.append(numberCell, titleCell, scoreCell, detailsCell, trainCell);
-    table.append(row);
+    tbody.append(row);
   }
+  table.append(thead, tbody);
   tableSection.append(table);
   root.append(tableSection);
 
@@ -215,7 +246,9 @@ export function renderExamReport(container, context, route) {
   actions.append(homeLink, newExamLink);
   root.append(actions);
   renderHistory(root, exams);
-  return null;
+  return () => {
+    for (const cleanup of cleanups) cleanup();
+  };
 }
 
 export const createExamReportView = renderExamReport;

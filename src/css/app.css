@@ -427,6 +427,15 @@
   font-weight: 600;
 }
 
+.trainer-solution__visual {
+  overflow-x: auto;
+}
+
+.trainer-solution__visual svg {
+  max-width: 100%;
+  height: auto;
+}
+
 .trainer-actions {
   display: flex;
   flex-wrap: wrap;

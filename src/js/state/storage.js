@@ -228,10 +228,16 @@ export function normalizeState(raw, now = new Date()) {
     .map((entry) => normalizeErrorQueueEntry(entry));
   const sourceHistory = Array.isArray(raw.examHistory) ? raw.examHistory : [];
   const examHistory = sourceHistory.map(normalizeExamHistoryEntry).filter(Boolean);
+  const gamification = normalizeGamificationState(raw.gamification, now);
+  const rawGame = raw.gamification && typeof raw.gamification === 'object' ? raw.gamification : {};
+  if (rawGame.errorQueueClearedCount === undefined
+    && Number.isInteger(raw.errorQueueClearedCount) && raw.errorQueueClearedCount >= 0) {
+    gamification.errorQueueClearedCount = raw.errorQueueClearedCount;
+  }
   const normalized = {
     schemaVersion: SCHEMA_VERSION,
     profile: normalizeProfile(raw.profile, now),
-    gamification: normalizeGamificationState(raw.gamification, now),
+    gamification,
     skills: normalizeSkillsState(raw.skills ?? defaults.skills),
     errorQueue,
     examHistory,

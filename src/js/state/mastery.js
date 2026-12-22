@@ -238,6 +238,9 @@ export function recordErrorFix(state, taskId, result = {}) {
       state.errorQueue = state.errorQueue.filter((item) => item.taskId !== taskId);
       const skill = getSkill(state, taskId);
       skill.needsReview = !state.errorQueue.some((item) => item.taskId === taskId);
+      if (state.gamification && typeof state.gamification === 'object') {
+        state.gamification.errorQueueClearedCount = nonNegativeInteger(state.gamification.errorQueueClearedCount) + 1;
+      }
       return true;
     }
   }

@@ -57,7 +57,7 @@ if /i not "%TARGET%"=="linux/amd64" if /i not "%TARGET%"=="linux/arm64" if /i no
   exit /b 2
 )
 set "OUTPUT=%OUTPUT_DIR%\vpr4-trainer-server-%GOOS%-%GOARCH%"
-if "%GOOS%"=="windows" set "OUTPUT=%OUTPUT%.exe"
+if /i "%GOOS%"=="windows" set "OUTPUT=%OUTPUT%.exe"
 echo Собираю сервер для %GOOS%/%GOARCH%: %OUTPUT%
 cd /d "%PROJECT_DIR%" || exit /b 1
 set "CGO_ENABLED=0"

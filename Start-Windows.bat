@@ -5,12 +5,14 @@ cd /d "%~dp0" || exit /b 1
 
 set "ADDRESS=127.0.0.1:8765"
 if defined VPR4_ADDR set "ADDRESS=%VPR4_ADDR%"
+set "ARCH=%PROCESSOR_ARCHITECTURE%"
+if defined PROCESSOR_ARCHITEW6432 set "ARCH=%PROCESSOR_ARCHITEW6432%"
 set "TARGET="
 set "SERVER="
-if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" set "TARGET=windows/amd64"
-if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" set "SERVER=%~dp0bin\vpr4-trainer-server-windows-amd64.exe"
-if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "TARGET=windows/arm64"
-if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "SERVER=%~dp0bin\vpr4-trainer-server-windows-arm64.exe"
+if /i "%ARCH%"=="AMD64" set "TARGET=windows/amd64"
+if /i "%ARCH%"=="AMD64" set "SERVER=%~dp0bin\vpr4-trainer-server-windows-amd64.exe"
+if /i "%ARCH%"=="ARM64" set "TARGET=windows/arm64"
+if /i "%ARCH%"=="ARM64" set "SERVER=%~dp0bin\vpr4-trainer-server-windows-arm64.exe"
 if not defined TARGET (
   echo Для этого процессора нет поддерживаемой сборки сервера.>&2
   exit /b 1

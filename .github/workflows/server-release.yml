@@ -26,12 +26,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Настроить Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
       - name: Определить тег релиза
         id: tag
         env:
@@ -51,7 +45,16 @@ jobs:
             printf 'Тег %s не найден в репозитории.\n' "$release_tag" >&2
             exit 1
           fi
+          if [[ "$GITHUB_EVENT_NAME" != "push" ]]; then
+            git checkout --detach "refs/tags/$release_tag"
+          fi
           printf 'tag=%s\n' "$release_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Настроить Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
 
       - name: Проверить сервер на Go
         run: |

@@ -52,7 +52,7 @@ function makeMultiplyFirst(rng, difficulty) {
     hints: [
       `Умножение выполняется раньше ${operation === 'add' ? 'сложения' : 'вычитания'}.`,
       `Сначала выполни: ${b} × ${c} = ${product}.`,
-      `Затем: ${a} ${sign} ${product} = ${answer}.`,
+      `Теперь выполни второе действие: ${a} ${sign} ${product}.`,
     ],
     solutionSteps: [
       `1) Сначала умножь: ${b} × ${c} = ${product}.`,
@@ -86,7 +86,7 @@ function makeDivideFirst(rng, difficulty) {
     hints: [
       `Деление выполняется раньше ${operation === 'add' ? 'сложения' : 'вычитания'}.`,
       `Сначала выполни: ${dividend} : ${divisor} = ${quotient}.`,
-      `Затем: ${a} ${sign} ${quotient} = ${answer}.`,
+      `Теперь выполни второе действие: ${a} ${sign} ${quotient}.`,
     ],
     solutionSteps: [
       `1) Сначала раздели: ${dividend} : ${divisor} = ${quotient}.`,
@@ -109,7 +109,7 @@ function makeParenthesesSum(rng, difficulty) {
     hints: [
       'Сначала выполни действие в скобках.',
       `Сложи: ${a} + ${b} = ${sum}.`,
-      `Затем раздели: ${sum} : ${divisor} = ${quotient}.`,
+      `Теперь раздели полученную сумму на ${divisor}: ${sum} : ${divisor}.`,
     ],
     solutionSteps: [
       `1) В скобках: ${a} + ${b} = ${sum}.`,
@@ -132,7 +132,7 @@ function makeParenthesesDifference(rng, difficulty) {
     hints: [
       'Сначала выполни вычитание в скобках.',
       `Вычти: ${a} − ${b} = ${difference}.`,
-      `Затем умножь: ${difference} × ${multiplier} = ${answer}.`,
+      `Теперь умножь полученную разность на ${multiplier}: ${difference} × ${multiplier}.`,
     ],
     solutionSteps: [
       `1) В скобках: ${a} − ${b} = ${difference}.`,
@@ -162,7 +162,7 @@ function makeThreeActions(rng, difficulty) {
     hints: [
       'Сначала выполни умножение и деление.',
       `${a} × ${b} = ${product}; ${dividend} : ${divisor} = ${quotient}.`,
-      `Затем вычти: ${product} − ${quotient} = ${answer}.`,
+      `Теперь найди разность результатов: ${product} − ${quotient}.`,
     ],
     solutionSteps: [
       `1) Умножь: ${a} × ${b} = ${product}.`,

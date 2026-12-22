@@ -116,7 +116,7 @@ function makeSumDivideSubtract(rng, difficulty) {
     hints: [
       'Сначала выполни сложение в скобках, затем деление.',
       `${a} + ${b} = ${sum}; ${sum} : ${divisor} = ${quotient}.`,
-      `${quotient} − ${d} = ${answer}.`,
+      `Теперь выполни последнее действие: вычти ${d} из ${quotient}.`,
     ],
     solutionSteps: [
       `1) В скобках: ${a} + ${b} = ${sum}.`,
@@ -143,7 +143,7 @@ function makeMultiplyAddMultiply(rng, difficulty) {
     hints: [
       'Сначала выполни оба умножения.',
       `${a} × ${b} = ${firstProduct}; ${c} × ${d} = ${secondProduct}.`,
-      `${firstProduct} + ${secondProduct} = ${answer}.`,
+      `Теперь сложи полученные произведения: ${firstProduct} + ${secondProduct}.`,
     ],
     solutionSteps: [
       `1) ${a} × ${b} = ${firstProduct}.`,

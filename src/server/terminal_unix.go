@@ -25,11 +25,15 @@ func openTerminal(executable string, args []string) error {
 }
 
 func openMacTerminal(executable string, args []string) error {
-	commandLine := shellCommand(executable, args)
+	commandLine := macTerminalCommand(executable, args)
 	script := `tell application "Terminal" to do script ` + appleScriptString(commandLine)
 	command := exec.Command("osascript", "-e", script)
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	return startTerminalCommand(command)
+}
+
+func macTerminalCommand(executable string, args []string) string {
+	return terminalChildEnv + "=1 " + shellCommand(executable, args)
 }
 
 func openLinuxTerminal(executable string, args []string) error {

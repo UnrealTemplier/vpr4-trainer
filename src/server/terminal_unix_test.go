@@ -16,6 +16,14 @@ func TestShellCommandQuotesArguments(t *testing.T) {
 	}
 }
 
+func TestMacTerminalCommandSetsChildEnv(t *testing.T) {
+	got := macTerminalCommand("/tmp/server", []string{"-dir", "build dir", "a'b"})
+	want := `VPR4_TERMINAL_CHILD=1 '/tmp/server' '-dir' 'build dir' 'a'"'"'b'`
+	if got != want {
+		t.Fatalf("Команда macOS Terminal сформирована неверно: %q вместо %q", got, want)
+	}
+}
+
 func TestAppleScriptStringEscapesSpecialCharacters(t *testing.T) {
 	got := appleScriptString("a\\b\"c")
 	want := "\"a\\\\b\\\"c\""

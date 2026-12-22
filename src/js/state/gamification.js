@@ -122,6 +122,8 @@ export function createGamificationState(now = new Date()) {
       dailyXpDate: day,
     },
     badges: [],
+    errorQueueClearedCount: 0,
+    noHintStreak: 0,
   };
 }
 
@@ -148,6 +150,8 @@ export function normalizeGamificationState(raw = {}, now = new Date()) {
     badges: Array.isArray(source.badges)
       ? [...new Set(source.badges.filter((badge) => typeof badge === 'string'))]
       : [],
+    errorQueueClearedCount: nonNegativeInteger(source.errorQueueClearedCount),
+    noHintStreak: nonNegativeInteger(source.noHintStreak),
   };
 }
 
@@ -162,8 +166,8 @@ function registerQualifiedDay(game, day) {
     const gap = daysBetween(streak.lastActiveDate, day);
     if (gap === 1) {
       streak.current += 1;
-    } else if (gap === 2 && streak.freezesLeft > 0) {
-      streak.freezesLeft -= 1;
+    } else if (gap > 1 && gap - 1 <= streak.freezesLeft) {
+      streak.freezesLeft -= gap - 1;
       streak.current += 1;
     } else {
       streak.current = 1;

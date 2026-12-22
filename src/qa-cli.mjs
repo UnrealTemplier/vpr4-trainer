@@ -549,22 +549,30 @@ function runGeneratorQa(generator, options) {
   }
   const entropySeeds = makeSeedSequence(taskNumber, options.entropyIterations, 'entropy');
   const promptCounts = new Map();
+  let generatedCount = 0;
+  const isVisualTask = taskNumber === 5 || taskNumber === 10;
   for (let index = 0; index < options.entropyIterations; index += 1) {
     const seed = entropySeeds[index];
     const difficulty = index % 3 + 1;
     try {
       const task = generator.generate(seed, difficulty);
       if (isObject(task) && typeof task.promptHtml === 'string') {
-        promptCounts.set(task.promptHtml, (promptCounts.get(task.promptHtml) ?? 0) + 1);
+        const key = isVisualTask ? `${task.promptHtml}\0${task.visualSvg ?? ''}` : task.promptHtml;
+        promptCounts.set(key, (promptCounts.get(key) ?? 0) + 1);
+        generatedCount += 1;
       }
     } catch (error) {
       fail('1. Отсутствие исключений', seed, difficulty, `При проверке разнообразия: ${errorMessage(error)}`);
     }
   }
+  const uniqueCount = promptCounts.size;
+  const duplicateCount = generatedCount - uniqueCount;
   const largestGroup = Math.max(0, ...promptCounts.values());
-  if (largestGroup > 1 && largestGroup / options.entropyIterations > 0.05) {
+  if (duplicateCount / options.entropyIterations > 0.05
+    || (largestGroup > 1 && largestGroup / options.entropyIterations > 0.05)) {
+    const scope = isVisualTask ? 'условий с иллюстрацией' : 'условий';
     fail('7. Энтропия', entropySeeds[0], 1,
-      `Одинаковых условий ${largestGroup} из ${options.entropyIterations}; допустимо не более 5%.`);
+      `Повторов ${scope}: ${duplicateCount} из ${options.entropyIterations} (уникальных ${uniqueCount}, макс. группа ${largestGroup}); допустимо не более 5%.`);
   }
   return {
     summary: {

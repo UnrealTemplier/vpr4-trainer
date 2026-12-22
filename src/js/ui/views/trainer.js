@@ -255,6 +255,11 @@ export function renderTrainer(container, context) {
       list.append(item);
     }
     solution.append(answerLine, list);
+    if (task.solutionSvg) {
+      const solutionVisual = createElement(document, 'div', 'trainer-solution__visual');
+      solutionVisual.innerHTML = task.solutionSvg;
+      solution.append(solutionVisual);
+    }
     solution.hidden = false;
     inputRenderer.showSolution(task, answer);
     checkButton.disabled = true;

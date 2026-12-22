@@ -9,7 +9,7 @@ import {
 } from '../../engine/exam-session.js';
 import { runTask } from '../../engine/task-runner.js';
 import { getGenerator } from '../../generators/math/index.js';
-import { awardXp, XP_REWARDS } from '../../state/gamification.js';
+import { awardXp, createGamificationState, XP_REWARDS } from '../../state/gamification.js';
 import { recordExamResult } from '../../state/mastery.js';
 import { createInputRenderer, isEmptyAnswer } from '../widgets/input-renderer.js';
 import { createElement, resolveContainer } from './shared.js';
@@ -256,6 +256,12 @@ export function renderExam(container, context) {
       const now = new Date();
       const evaluation = evaluateExamSession(session, taskWrappers, session.answers);
       const score = scoreExamSession(session, evaluation.perTask);
+      if (!context.state.gamification) {
+        context.state.gamification = createGamificationState(now);
+      }
+      const clearedBefore = Number(context.state.gamification.errorQueueClearedCount) || 0;
+      let noHintStreak = Number(context.state.gamification.noHintStreak) || 0;
+      let bestNoHintStreak = noHintStreak;
       for (const wrapper of taskWrappers) {
         const result = evaluation.results[wrapper.taskId];
         recordExamResult(context.state, wrapper.taskId, {
@@ -269,7 +275,16 @@ export function renderExam(container, context) {
           subType: wrapper.subType ?? wrapper.task?.subType ?? '',
           sessionId: session.id,
         });
+        if (result.isFullCorrect) {
+          noHintStreak += 1;
+          bestNoHintStreak = Math.max(bestNoHintStreak, noHintStreak);
+        } else {
+          noHintStreak = 0;
+        }
       }
+      context.state.gamification.noHintStreak = noHintStreak;
+      const clearedAfter = Number(context.state.gamification.errorQueueClearedCount) || 0;
+      const errorWorkBonus = Math.max(0, clearedAfter - clearedBefore) * XP_REWARDS.errorWork;
       const entry = {
         id: session.id,
         date: now.toISOString(),
@@ -290,12 +305,14 @@ export function renderExam(container, context) {
       const gradeBonus = score.grade === 5
         ? XP_REWARDS.grade5
         : (score.grade === 4 ? XP_REWARDS.grade4 : 0);
-      awardXp(context.state, XP_REWARDS.examCompleted + gradeBonus, {
+      awardXp(context.state, XP_REWARDS.examCompleted + gradeBonus + errorWorkBonus, {
         now,
         context: {
           examCompleted: true,
           examGrade: score.grade,
           tasksSolved,
+          correctWithoutHintsStreak: bestNoHintStreak,
+          errorQueueCleared: clearedAfter,
           masteryLevels,
           task11Correct: context.state.skills?.math_11?.correct ?? 0,
         },

@@ -3,7 +3,7 @@ import { formatTime, normalizeIntegerInput, pluralize } from './validators.js';
 
 const DAY_START = 7 * 60;
 const DAY_END = 22 * 60;
-const WEEKDAYS = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
+const WEEKDAYS_IN = ['в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу', 'в воскресенье'];
 const EVENTS = [
   { statement: 'Поезд шёл', question: 'Сколько минут он был в пути?' },
   { statement: 'Урок шёл', question: 'Сколько минут он длился?' },
@@ -224,25 +224,26 @@ function makeDuration(rng, difficulty) {
 
 function makeCalendar(rng) {
   const monthLength = rng.pick([28, 29, 30, 31]);
-  const startWeekdayIndex = rng.int(0, WEEKDAYS.length - 1);
+  const startWeekdayIndex = rng.int(0, WEEKDAYS_IN.length - 1);
   const offset = rng.int(1, Math.min(7, monthLength - 1));
   const startDay = rng.int(1, monthLength - offset);
   const endDay = startDay + offset;
-  const startWeekday = WEEKDAYS[startWeekdayIndex];
-  const endWeekday = WEEKDAYS[(startWeekdayIndex + offset) % WEEKDAYS.length];
+  const startWeekday = WEEKDAYS_IN[startWeekdayIndex];
+  const endWeekday = WEEKDAYS_IN[(startWeekdayIndex + offset) % WEEKDAYS_IN.length];
+  const verb = pluralize(offset, ['прошёл', 'прошло', 'прошло']);
   return {
     subType: 'calendar',
-    promptHtml: `В месяце, который имеет ${monthLength} ${dayWord(monthLength)}, мероприятие началось в ${startWeekday} ${startDay}-го числа и закончилось в ${endWeekday} ${endDay}-го числа. Сколько дней прошло между этими датами?`,
+    promptHtml: `В месяце, который имеет ${monthLength} ${dayWord(monthLength)}, мероприятие началось ${startWeekday} ${startDay}-го числа и закончилось ${endWeekday} ${endDay}-го числа. Сколько дней прошло между этими датами?`,
     inputSchema: numberInputSchema('Количество дней'),
     correctAnswer: offset,
     hints: [
-      'Вычти дату начала из даты конца.',
-      `Разница дат: ${endDay} − ${startDay} = ${offset}.`,
-      `Ответ: ${offset} ${dayWord(offset)}.`,
+      'Обе даты находятся в одном месяце, поэтому можно посчитать разницу чисел.',
+      `Вычти дату начала из даты конца: ${endDay} − ${startDay}.`,
+      'Проверь счёт по календарю от дня начала до дня окончания.',
     ],
     solutionSteps: [
       `1) ${endDay} − ${startDay} = ${offset}.`,
-      `2) Между датами прошло ${offset} ${dayWord(offset)}.`,
+      `2) Между датами ${verb} ${offset} ${dayWord(offset)}.`,
       `3) Ответ: ${offset} ${dayWord(offset)}.`,
     ],
   };

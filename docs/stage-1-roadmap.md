@@ -68,7 +68,7 @@
 - [x] Создать `src/js/engine/rng.js` — детерминированный PRNG (Mulberry32) с удобными методами: `next()`, `int(min, max)`, `pick(arr)`, `shuffle(arr)`, `chance(p)`.
 - [x] Создать `src/js/generators/math/validators.js` — утилиту `pluralize(n, [one, few, many])`, форматтер времени/чисел, проверки целых положительных чисел и границ 4 класса.
 - [x] Создать слой состояния (строго по JSON-схеме из раздела 1.3 и правилам раздела 2 `docs/stage-1-task.md`):
-  - `src/js/state/storage.js` (`localStorage` под ключом `vpr4_state_v1`, поддержка File System Access API с мягким фолбэком, экспорт/импорт `.json`, профили).
+  - `src/js/state/storage.js` (`localStorage` под ключом `vpr4_state_v1`, явный экспорт/импорт `.json`, профили).
   - `src/js/state/mastery.js` (5 уровней мастерства 0–4, откат при ошибке на экзамене, очередь `errorQueue` со снятием после 2 верных решений в разные сессии).
   - `src/js/state/gamification.js` (начисление XP, формула уровней `100*L + 50*(L-1)`, звёздочки, ежедневный стрик от 30 XP с 2 автозаморозками в месяц, 10 бейджей, каталог 15–20 SVG-предметов для компаньона).
 
@@ -161,7 +161,7 @@
   - `scratchpad.js` — выдвижной «Черновик» для записи промежуточных действий в задачах №3, №7, №8, №11.
   - `avatar-svg.js` — рендерер SVG-компаньона (сова/лисёнок/робот + надетые аксессуары).
 - [x] Создать экраны в `src/js/ui/views/`:
-  - `home.js` — шапка (уровень, XP-бар, стрик с заморозками, звёздочки, кнопки бэкапа JSON / привязки файла), блок «Рекомендуем повторить сегодня» (из `errorQueue` и `needsReview`), вертикальное дерево навыков из 11 узлов с цветовой индикацией 5 уровней мастерства, кнопка «Пробный ВПР (45 мин)».
+  - `home.js` — шапка (уровень, XP-бар, стрик с заморозками, звёздочки, кнопки явного экспорта и импорта JSON), блок «Рекомендуем повторить сегодня» (из `errorQueue` и `needsReview`), вертикальное дерево навыков из 11 узлов с цветовой индикацией 5 уровней мастерства, кнопка «Пробный ВПР (45 мин)».
   - `trainer.js` — тренировка выбранного номера и режим «Работа над ошибками»: карточка условия + SVG, виджет ввода, пошаговые подсказки (1/3..3/3), черновик, кнопка «Проверить», моментальный разбор, анимация начисления XP/звёздочек/бейджа, кнопка «Следующая задача».
   - `avatar.js` — экран компаньона и магазин SVG-предметов за звёздочки + витрина полученных и закрытых бейджей.
 
@@ -204,7 +204,7 @@
 - Созданы структура проекта, `.gitignore`, `src/config/math-vpr2027.json`, три CSS-файла и слой состояния.
 - `src/js/engine/rng.js`: `Rng`, `createRng`, `mulberry32`, `hashSeed`; методы `next()`, `int()`, `pick()`, `shuffle()`, `chance()`.
 - `src/js/generators/math/validators.js`: `pluralize`, `formatNumber`, `formatTime`, `formatDuration`, `normalizeIntegerInput`, `isPositiveInteger`, `isNonNegativeInteger`, `isWithinGrade4Bounds`, `assertGrade4Bounds`, `isValidGrade4Number`.
-- `src/js/state/storage.js`: `STORAGE_KEY`, `createDefaultState`, `loadState`, `saveState`, `exportState`, `importState`, `pickStateFile`, `readStateFromHandle`, `writeStateToHandle`, `createProfile`, `createProfileState`.
+- `src/js/state/storage.js`: `STORAGE_KEY`, `createDefaultState`, `loadState`, `saveState`, `exportState`, `importState`, `importStateFile`, `downloadState`, `createProfile`, `createProfileState`. Позднее удалены функции подключения файла и фоновой записи; сохранение в файл выполняется только явным экспортом.
 - `src/js/state/mastery.js`: `createSkillState`, `createSkillsState`, `recordTrainingResult`, `recordExamResult`, `recordErrorFix`, `getRecommendations`; состояния изменяются в переданном объекте.
 - `src/js/state/gamification.js`: `awardXp`, `getLevelFromXp`, `xpForNextLevel`, `checkBadges`, `BADGE_DEFINITIONS`, `COMPANION_ITEMS`, `purchaseAvatarItem`; вне браузера хранилище использует память.
 - Проверки `node --check` и inline-тесты завершились со статусом PASS. Интерфейсные экраны и генераторы не созданы до следующих шагов.

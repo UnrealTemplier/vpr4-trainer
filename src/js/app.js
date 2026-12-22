@@ -190,7 +190,7 @@ export function startApp() {
   const backupButton = document.createElement('button');
   backupButton.type = 'button';
   backupButton.className = 'secondary-button';
-  backupButton.textContent = 'Сохранить прогресс в файл (.json)';
+  backupButton.textContent = 'Сохранить прогресс';
   backupButton.addEventListener('click', () => {
     try {
       persistState();
@@ -203,7 +203,7 @@ export function startApp() {
   const importButton = document.createElement('button');
   importButton.type = 'button';
   importButton.className = 'secondary-button';
-  importButton.textContent = 'Загрузить JSON';
+  importButton.textContent = 'Загрузить прогресс';
   importButton.addEventListener('click', () => fileInput.click());
   headerActions.append(backupButton, importButton);
   fileInput.addEventListener('change', async () => {

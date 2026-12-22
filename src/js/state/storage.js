@@ -282,7 +282,7 @@ export function removeState(storage = getDefaultStorage()) {
   storage.removeItem(STORAGE_KEY);
 }
 
-export function downloadState(state, filename = 'vpr4_state.json') {
+export function downloadState(state, filename = 'ВПР_Прогресс.json') {
   const json = exportState(state);
   if (typeof document === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') {
     throw new Error('Скачивание доступно только в браузере.');

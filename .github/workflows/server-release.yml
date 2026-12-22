@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Существующий тег релиза, например v1 или v1.0.0'
+        description: 'Существующий тег релиза, например v1 или v2'
         required: true
         type: string
 
@@ -22,14 +22,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Получить исходный код и теги
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Настроить Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
 
       - name: Определить тег релиза
         id: tag
@@ -42,8 +43,8 @@ jobs:
           else
             release_tag="$INPUT_TAG"
           fi
-          if [[ ! "$release_tag" =~ ^v[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            printf 'Укажите существующий тег, например v1 или v1.2.3.\n' >&2
+          if [[ ! "$release_tag" =~ ^v[0-9]+$ ]]; then
+            printf 'Укажите целочисленный тег релиза, например v1 или v2.\n' >&2
             exit 1
           fi
           if ! git rev-parse --verify --quiet "refs/tags/$release_tag" >/dev/null; then

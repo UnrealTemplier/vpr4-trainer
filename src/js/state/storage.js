@@ -306,40 +306,6 @@ export async function importStateFile(file) {
   return parseState(await file.text());
 }
 
-export async function pickStateFile() {
-  if (typeof globalThis.showOpenFilePicker !== 'function') {
-    throw new Error('Браузер не поддерживает подключение файла. Можно импортировать JSON вручную.');
-  }
-  const handles = await globalThis.showOpenFilePicker({
-    multiple: false,
-    types: [{ description: 'Файл сохранения', accept: { 'application/json': ['.json'] } }],
-  });
-  if (!handles.length) {
-    throw new Error('Файл не выбран.');
-  }
-  return handles[0];
-}
-
-export async function readStateFromHandle(handle) {
-  if (!handle || typeof handle.getFile !== 'function') {
-    throw new TypeError('Не передан файловый дескриптор.');
-  }
-  return importStateFile(await handle.getFile());
-}
-
-export async function writeStateToHandle(handle, state) {
-  if (!handle || typeof handle.createWritable !== 'function') {
-    throw new TypeError('Не передан файловый дескриптор для записи.');
-  }
-  const writable = await handle.createWritable();
-  await writable.write(exportState(state));
-  await writable.close();
-  return normalizeState(state);
-}
-
-export const saveStateToFile = writeStateToHandle;
-export const importStateFromHandle = readStateFromHandle;
-
 export function renameProfile(state, name) {
   const profileName = String(name ?? '').trim();
   if (!profileName) {

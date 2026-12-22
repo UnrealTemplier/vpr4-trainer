@@ -2,10 +2,7 @@ import {
   downloadState,
   importStateFile,
   loadState,
-  pickStateFile,
-  readStateFromHandle,
   saveState,
-  writeStateToHandle,
 } from './state/storage.js';
 import { getLevelProgress } from './state/gamification.js';
 import { pluralize } from './generators/math/validators.js';
@@ -64,7 +61,6 @@ export function startApp() {
   const root = document.getElementById('app');
   if (!root) throw new Error('В странице не найден элемент #app.');
   let state = loadState();
-  let connectedHandle = null;
   let currentCleanup = null;
 
   root.innerHTML = `
@@ -136,11 +132,6 @@ export function startApp() {
     try {
       state = saveState(state);
       renderHeader();
-      if (connectedHandle) {
-        writeStateToHandle(connectedHandle, state).catch((error) => {
-          showStatus(`Не удалось записать файл: ${error.message}`, 'error');
-        });
-      }
       return true;
     } catch (error) {
       showStatus(`Не удалось сохранить состояние: ${error.message}`, 'error');
@@ -199,12 +190,12 @@ export function startApp() {
   const backupButton = document.createElement('button');
   backupButton.type = 'button';
   backupButton.className = 'secondary-button';
-  backupButton.textContent = 'Скачать JSON';
+  backupButton.textContent = 'Сохранить прогресс в файл (.json)';
   backupButton.addEventListener('click', () => {
     try {
       persistState();
       downloadState(state);
-      showStatus('Резервная копия скачана.');
+      showStatus('JSON-файл сформирован. Скачивание начато; проверьте загрузки в браузере.');
     } catch (error) {
       showStatus(`Не удалось скачать копию: ${error.message}`, 'error');
     }
@@ -214,27 +205,7 @@ export function startApp() {
   importButton.className = 'secondary-button';
   importButton.textContent = 'Загрузить JSON';
   importButton.addEventListener('click', () => fileInput.click());
-  const connectButton = document.createElement('button');
-  connectButton.type = 'button';
-  connectButton.className = 'secondary-button';
-  connectButton.textContent = 'Подключить файл';
-  connectButton.addEventListener('click', async () => {
-    try {
-      const handle = await pickStateFile();
-      const imported = await readStateFromHandle(handle);
-      state = imported;
-      connectedHandle = handle;
-      persistState();
-      showStatus('Файл подключён. Изменения будут сохраняться в нём.');
-      renderRoute();
-    } catch (error) {
-      const message = error?.name === 'AbortError'
-        ? 'Выбор файла отменён.'
-        : `Не удалось подключить файл: ${error.message}. Можно загрузить JSON вручную.`;
-      showStatus(message, 'error');
-    }
-  });
-  headerActions.append(backupButton, importButton, connectButton);
+  headerActions.append(backupButton, importButton);
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0];
     if (!file) return;

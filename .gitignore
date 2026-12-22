@@ -7,3 +7,6 @@ Thumbs.db
 node_modules/
 build/*
 !build/.gitkeep
+bin/
+src/server/web/*
+!src/server/web/.gitkeep

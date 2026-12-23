@@ -52,9 +52,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2 (Русский язык ВПР-2027 + Кабинет родителя)
-- **Выполнено шагов:** 3 / 15
-- **Следующий шаг к выполнению:** Шаг 4
-- **Последний коммит этапа 2:** `stage-2/step-3`
+- **Выполнено шагов:** 4 / 15
+- **Следующий шаг к выполнению:** Шаг 5
+- **Последний коммит этапа 2:** `stage-2/step-4`
 
 ---
 
@@ -127,13 +127,13 @@ node src/qa-cli.mjs math
 
 ---
 
-### [ ] Шаг 4: Расширение `drills-bank.json` (часть Б: `lexicalPairs` ≥ 60, `morphemeWords` ≥ 60, `morphologyItems` ≥ 40)
+### [x] Шаг 4: Расширение `drills-bank.json` (часть Б: `lexicalPairs` ≥ 60, `morphemeWords` ≥ 60, `morphologyItems` ≥ 40)
 **Читать:** `docs/stage-2-task.md` §4.3; `src/data/russian/drills-bank.json`.
-- [ ] Сохранить все стартовые записи в `src/data/russian/drills-bank.json`.
-- [ ] Расширить `lexicalPairs` с 16 до **≥ 60 уникальных слов** (не менее **30** `synonym` и **30** `antonym`, по 3–6 допустимых `acceptedAnswers`).
-- [ ] Расширить `morphemeWords` с 16 до **≥ 60 уникальных слов** (с приставкой, суффиксом, нулевым окончанием `""` и допустимыми `alternatives`; точная склейка морфем, ровно 1 корень).
-- [ ] Расширить `morphologyItems` с 15 до **≥ 40 уникальных предложений** (не менее **14** `rus_12`, **13** `rus_13`, **13** `rus_14`; `tense` строго `прошедшее` / `настоящее` / `будущее`).
-- [ ] В `src/qa-cli.mjs` поднять `minDrills` до финальных `80 / 60 / 60 / 60 / 40` (включая проверку баланса по `trait`, `mode` и `taskType`).
+- [x] Сохранить все стартовые записи в `src/data/russian/drills-bank.json`.
+- [x] Расширить `lexicalPairs` с 16 до **≥ 60 уникальных слов** (не менее **30** `synonym` и **30** `antonym`, по 3–6 допустимых `acceptedAnswers`).
+- [x] Расширить `morphemeWords` с 16 до **≥ 60 уникальных слов** (с приставкой, суффиксом, нулевым окончанием `""` и допустимыми `alternatives`; точная склейка морфем, ровно 1 корень).
+- [x] Расширить `morphologyItems` с 15 до **≥ 40 уникальных предложений** (не менее **14** `rus_12`, **13** `rus_13`, **13** `rus_14`; `tense` строго `прошедшее` / `настоящее` / `будущее`).
+- [x] В `src/qa-cli.mjs` поднять `minDrills` до финальных `80 / 60 / 60 / 60 / 40` (включая проверку баланса по `trait`, `mode` и `taskType`).
 
 **Проверка Шага 4:**
 ```bash
@@ -358,3 +358,4 @@ go test ./src/server && go vet ./src/server
 - **Шаг 1 — 23.12.2026:** созданы конфигурация `src/config/russian-vpr2027.json`, каталоги `src/audio/russian/`, `src/js/generators/russian/` и `src/js/ui/views/parent/`; добавлены `src/js/state/migrations.js`, `src/js/state/parent-store.js` и тест `src/tests/stage2-state.test.mjs`. В `gamification.js` появились `MATH_TASK_IDS`, `RUSSIAN_TASK_IDS` и `ALL_TASK_IDS`, в `mastery.js` и `storage.js` поддержаны все 26 тем. Миграция сохраняет прогресс Этапа 1, а `parent-store.js` реализует PIN, очередь проверки, закреплённые темы, финализацию экзаменов и уведомления. Проверки: синтаксис — успешно; модульные тесты — 23/23 PASS; `node src/qa-cli.mjs` — 11 000 задач, **100% PASS**, код выхода 0. Коммит: `stage-2/step-1`.
 - **Шаг 2 — 23.12.2026:** созданы `src/js/engine/dictation-grader.js` с экспортом `gradeDictation()` и `src/js/engine/russian-bank.js` с предзагрузкой банков, синхронными геттерами, фильтрацией `verified` и детерминированной `sampleUnique()`. Расширен `src/qa-cli.mjs`: добавлены режимы `math`, `russian`, номера `1..11` и запуск обоих предметов, стартовые `RUSSIAN_QA_THRESHOLDS`, проверки всех банковских инвариантов и условная проверка адаптеров при `checkAdapters: true`. Создан `src/tests/stage2-engines.test.mjs`. Данные эталонных банков не изменялись. Проверки: синтаксис — успешно; модульные тесты — 18/18 PASS, фонетические проверки — 12/12 PASS; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; `node src/qa-cli.mjs russian` — 89 записей, **100% PASS**; `node src/qa-cli.mjs 5` — PASS; полный запуск обоих предметов — PASS; все Node-тесты — 31/31 PASS. Коммит: `stage-2/step-2`.
 - **Шаг 3 — 23.12.2026:** расширен `src/data/russian/drills-bank.json`: `stressWords` — 80 уникальных верифицированных слов (добавлено 60), `phoneticSentences` — 60 уникальных предложений (добавлено 44; по 15 на каждый `trait`). Сохранены все стартовые записи; новые предложения прошли `validateTask05Item()` с запретом спорных дистракторов. В `src/qa-cli.mjs` подняты пороги `stressWords: 80` и `phoneticSentences: 60`; в `src/tests/stage2-engines.test.mjs` обновлены ожидания объёмов. Проверки: `node src/qa-cli.mjs russian` — 193 записи, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, PASS; модульные тесты — 18/18 PASS; `node --check src/qa-cli.mjs` и `git diff --check` — успешно. Коммит: `stage-2/step-3`.
+- **Шаг 4 — 23.12.2026:** расширен `src/data/russian/drills-bank.json`: в `lexicalPairs` добавлено 44 записи, теперь всего 60 слов, по 30 `synonym` и 30 `antonym`, у каждой записи 3–6 допустимых ответов; в `morphemeWords` добавлено 44 слова, теперь всего 60 уникальных записей с точной склейкой морфем и ровно одним корнем, включая нулевые окончания и альтернативные разборы; в `morphologyItems` добавлено 25 предложений, теперь всего 40 записей с балансом 14 `rus_12`, 13 `rus_13` и 13 `rus_14`. Все стартовые записи сохранены; у исходной записи «ранний» добавлен третий допустимый ответ для нового порога. В `src/qa-cli.mjs` подняты `minDrills` до `80 / 60 / 60 / 60 / 40`, включив проверки баланса по `mode` и `taskType`; в `src/tests/stage2-engines.test.mjs` обновлены ожидания объёмов. Проверки: `node src/qa-cli.mjs russian` — 306 записей, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; модульные тесты — 31/31 PASS; `node --check src/qa-cli.mjs` и `git diff --check` — успешно. Коммит: `stage-2/step-4`.

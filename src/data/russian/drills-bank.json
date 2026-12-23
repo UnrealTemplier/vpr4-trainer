@@ -331,7 +331,7 @@
       "word": "ранний",
       "context": "В этом году пришла ранняя и тёплая весна.",
       "mode": "antonym",
-      "acceptedAnswers": ["поздний", "запоздалый"],
+      "acceptedAnswers": ["поздний", "запоздалый", "несвоевременный"],
       "verified": true
     },
     {
@@ -353,6 +353,314 @@
       "context": "Трудолюбивый муравей с утра тащил травинку.",
       "mode": "antonym",
       "acceptedAnswers": ["ленивый", "праздный", "нерадивый"],
+      "verified": true
+    },
+    {
+      "word": "весёлый",
+      "context": "Весёлый ребёнок быстро нашёл друзей.",
+      "mode": "synonym",
+      "acceptedAnswers": ["радостный", "счастливый", "бодрый"],
+      "verified": true
+    },
+    {
+      "word": "быстрый",
+      "context": "Быстрый заяц скрылся за кустом.",
+      "mode": "synonym",
+      "acceptedAnswers": ["скорый", "стремительный", "проворный"],
+      "verified": true
+    },
+    {
+      "word": "маленький",
+      "context": "На полянке рос маленький гриб.",
+      "mode": "synonym",
+      "acceptedAnswers": ["крошечный", "миниатюрный", "крохотный"],
+      "verified": true
+    },
+    {
+      "word": "добрый",
+      "context": "Добрый человек помог малышу.",
+      "mode": "synonym",
+      "acceptedAnswers": ["ласковый", "сердечный", "отзывчивый"],
+      "verified": true
+    },
+    {
+      "word": "ласковый",
+      "context": "Ласковый луч солнца упал на траву.",
+      "mode": "synonym",
+      "acceptedAnswers": ["нежный", "тёплый", "сердечный"],
+      "verified": true
+    },
+    {
+      "word": "горячий",
+      "context": "Горячий чай остыл на столе.",
+      "mode": "synonym",
+      "acceptedAnswers": ["жаркий", "знойный", "пекущий"],
+      "verified": true
+    },
+    {
+      "word": "медленный",
+      "context": "Медленный поезд прибыл на станцию.",
+      "mode": "synonym",
+      "acceptedAnswers": ["неторопливый", "медлительный", "вялый"],
+      "verified": true
+    },
+    {
+      "word": "интересный",
+      "context": "Интересный фильм показали в кинотеатре.",
+      "mode": "synonym",
+      "acceptedAnswers": ["занимательный", "увлекательный", "любопытный"],
+      "verified": true
+    },
+    {
+      "word": "важный",
+      "context": "Важный совет помог ребятам.",
+      "mode": "synonym",
+      "acceptedAnswers": ["значимый", "существенный", "основной"],
+      "verified": true
+    },
+    {
+      "word": "трудный",
+      "context": "Трудный пример решили всей группой.",
+      "mode": "synonym",
+      "acceptedAnswers": ["сложный", "затруднительный", "непростой"],
+      "verified": true
+    },
+    {
+      "word": "прилежный",
+      "context": "Прилежный ученик всегда делает уроки.",
+      "mode": "synonym",
+      "acceptedAnswers": ["старательный", "усердный", "добросовестный"],
+      "verified": true
+    },
+    {
+      "word": "старательный",
+      "context": "Старательный ученик аккуратно ведёт тетрадь.",
+      "mode": "synonym",
+      "acceptedAnswers": ["прилежный", "усердный", "добросовестный"],
+      "verified": true
+    },
+    {
+      "word": "надёжный",
+      "context": "Надёжный друг всегда придёт на помощь.",
+      "mode": "synonym",
+      "acceptedAnswers": ["верный", "преданный", "проверенный"],
+      "verified": true
+    },
+    {
+      "word": "честный",
+      "context": "Честный человек не стал скрывать правду.",
+      "mode": "synonym",
+      "acceptedAnswers": ["правдивый", "искренний", "добросовестный"],
+      "verified": true
+    },
+    {
+      "word": "вежливый",
+      "context": "Вежливый мальчик поздоровался с гостями.",
+      "mode": "synonym",
+      "acceptedAnswers": ["учтивый", "любезный", "благовоспитанный"],
+      "verified": true
+    },
+    {
+      "word": "храбрый",
+      "context": "Храбрый мальчик не испугался собаки.",
+      "mode": "synonym",
+      "acceptedAnswers": ["отважный", "бесстрашный", "мужественный"],
+      "verified": true
+    },
+    {
+      "word": "спокойный",
+      "context": "Спокойный вечер опустился над рекой.",
+      "mode": "synonym",
+      "acceptedAnswers": ["тихий", "умиротворённый", "невозмутимый"],
+      "verified": true
+    },
+    {
+      "word": "яркий",
+      "context": "Яркий цветок рос у дорожки.",
+      "mode": "synonym",
+      "acceptedAnswers": ["светлый", "блестящий", "насыщенный"],
+      "verified": true
+    },
+    {
+      "word": "светлый",
+      "context": "Светлая комната была полна солнца.",
+      "mode": "synonym",
+      "acceptedAnswers": ["яркий", "ясный", "просветлённый"],
+      "verified": true
+    },
+    {
+      "word": "прочный",
+      "context": "Прочная верёвка держала лодку.",
+      "mode": "synonym",
+      "acceptedAnswers": ["крепкий", "надёжный", "твёрдый"],
+      "verified": true
+    },
+    {
+      "word": "хрупкий",
+      "context": "Хрупкая ветка сломалась от ветра.",
+      "mode": "synonym",
+      "acceptedAnswers": ["ломкий", "непрочный", "рассыпчатый"],
+      "verified": true
+    },
+    {
+      "word": "скрытый",
+      "context": "Скрытый вход в пещеру нашли туристы.",
+      "mode": "synonym",
+      "acceptedAnswers": ["тайный", "секретный", "невидимый"],
+      "verified": true
+    },
+    {
+      "word": "длинный",
+      "context": "Длинная дорога вела через лес.",
+      "mode": "antonym",
+      "acceptedAnswers": ["короткий", "краткий", "сжатый"],
+      "verified": true
+    },
+    {
+      "word": "широкий",
+      "context": "Широкая река блестела на солнце.",
+      "mode": "antonym",
+      "acceptedAnswers": ["узкий", "тесный", "суженный"],
+      "verified": true
+    },
+    {
+      "word": "глубокий",
+      "context": "Глубокий колодец стоял у опушки.",
+      "mode": "antonym",
+      "acceptedAnswers": ["мелкий", "неглубокий", "поверхностный"],
+      "verified": true
+    },
+    {
+      "word": "тёмный",
+      "context": "Тёмная ночь опустилась над городом.",
+      "mode": "antonym",
+      "acceptedAnswers": ["светлый", "ясный", "просветлённый"],
+      "verified": true
+    },
+    {
+      "word": "мокрый",
+      "context": "Мокрая одежда висела на верёвке.",
+      "mode": "antonym",
+      "acceptedAnswers": ["сухой", "засушливый", "обезвоженный"],
+      "verified": true
+    },
+    {
+      "word": "полный",
+      "context": "Полный чемодан стоял у двери.",
+      "mode": "antonym",
+      "acceptedAnswers": ["пустой", "незаполненный", "освобождённый"],
+      "verified": true
+    },
+    {
+      "word": "открытый",
+      "context": "Открытая дверь вела в класс.",
+      "mode": "antonym",
+      "acceptedAnswers": ["закрытый", "скрытый", "замкнутый"],
+      "verified": true
+    },
+    {
+      "word": "глупый",
+      "context": "Глупый поступок расстроил друзей.",
+      "mode": "antonym",
+      "acceptedAnswers": ["умный", "сообразительный", "разумный"],
+      "verified": true
+    },
+    {
+      "word": "умный",
+      "context": "Умный ответ помог ребятам.",
+      "mode": "antonym",
+      "acceptedAnswers": ["глупый", "неумный", "невежественный"],
+      "verified": true
+    },
+    {
+      "word": "грубый",
+      "context": "Грубый ответ обидел собеседника.",
+      "mode": "antonym",
+      "acceptedAnswers": ["вежливый", "учтивый", "любезный"],
+      "verified": true
+    },
+    {
+      "word": "невежливый",
+      "context": "Невежливый человек не поздоровался.",
+      "mode": "antonym",
+      "acceptedAnswers": ["вежливый", "учтивый", "любезный"],
+      "verified": true
+    },
+    {
+      "word": "скромный",
+      "context": "Скромный ученик не стал хвастаться.",
+      "mode": "antonym",
+      "acceptedAnswers": ["хвастливый", "гордый", "самонадеянный"],
+      "verified": true
+    },
+    {
+      "word": "ленивый",
+      "context": "Ленивый кот целый день спал.",
+      "mode": "antonym",
+      "acceptedAnswers": ["трудолюбивый", "прилежный", "старательный"],
+      "verified": true
+    },
+    {
+      "word": "праздный",
+      "context": "Праздный человек не нашёл себе дела.",
+      "mode": "antonym",
+      "acceptedAnswers": ["трудолюбивый", "прилежный", "старательный"],
+      "verified": true
+    },
+    {
+      "word": "нерадивый",
+      "context": "Нерадивый ученик забыл тетрадь.",
+      "mode": "antonym",
+      "acceptedAnswers": ["прилежный", "старательный", "усердный"],
+      "verified": true
+    },
+    {
+      "word": "счастливый",
+      "context": "Счастливый ребёнок улыбнулся маме.",
+      "mode": "antonym",
+      "acceptedAnswers": ["несчастный", "горестный", "печальный"],
+      "verified": true
+    },
+    {
+      "word": "несчастный",
+      "context": "Несчастный птенец упал с дерева.",
+      "mode": "antonym",
+      "acceptedAnswers": ["счастливый", "радостный", "весёлый"],
+      "verified": true
+    },
+    {
+      "word": "холодный",
+      "context": "Холодный ветер дул с моря.",
+      "mode": "antonym",
+      "acceptedAnswers": ["тёплый", "горячий", "ласковый"],
+      "verified": true
+    },
+    {
+      "word": "тёплый",
+      "context": "Тёплый дождь полил сад.",
+      "mode": "antonym",
+      "acceptedAnswers": ["холодный", "ледяной", "студёный"],
+      "verified": true
+    },
+    {
+      "word": "громкий",
+      "context": "Громкий лай собаки разбудил ребят.",
+      "mode": "antonym",
+      "acceptedAnswers": ["тихий", "безмолвный", "бессловесный"],
+      "verified": true
+    },
+    {
+      "word": "шумный",
+      "context": "Шумный ребёнок будил всех.",
+      "mode": "antonym",
+      "acceptedAnswers": ["тихий", "безмолвный", "бессловесный"],
+      "verified": true
+    },
+    {
+      "word": "хмурый",
+      "context": "Хмурое небо готовилось к дождю.",
+      "mode": "antonym",
+      "acceptedAnswers": ["солнечный", "ясный", "светлый"],
       "verified": true
     }
   ],
@@ -542,6 +850,472 @@
       ],
       "alternatives": [],
       "verified": true
+    },
+    {
+      "word": "природа",
+      "morphemes": [
+        { "type": "prefix", "text": "при" },
+        { "type": "root", "text": "род" },
+        { "type": "ending", "text": "а" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "природный",
+      "morphemes": [
+        { "type": "prefix", "text": "при" },
+        { "type": "root", "text": "род" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "подруга",
+      "morphemes": [
+        { "type": "prefix", "text": "под" },
+        { "type": "root", "text": "руг" },
+        { "type": "ending", "text": "а" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "перелёт",
+      "morphemes": [
+        { "type": "prefix", "text": "пере" },
+        { "type": "root", "text": "лёт" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "переходный",
+      "morphemes": [
+        { "type": "prefix", "text": "пере" },
+        { "type": "root", "text": "ход" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "поезд",
+      "morphemes": [
+        { "type": "prefix", "text": "по" },
+        { "type": "root", "text": "езд" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "поездной",
+      "morphemes": [
+        { "type": "prefix", "text": "по" },
+        { "type": "root", "text": "езд" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ой" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "забор",
+      "morphemes": [
+        { "type": "prefix", "text": "за" },
+        { "type": "root", "text": "бор" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "заборный",
+      "morphemes": [
+        { "type": "prefix", "text": "за" },
+        { "type": "root", "text": "бор" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "заброс",
+      "morphemes": [
+        { "type": "prefix", "text": "за" },
+        { "type": "root", "text": "брос" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "замок",
+      "morphemes": [
+        { "type": "prefix", "text": "за" },
+        { "type": "root", "text": "мок" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "заморозка",
+      "morphemes": [
+        { "type": "prefix", "text": "за" },
+        { "type": "root", "text": "мороз" },
+        { "type": "suffix", "text": "к" },
+        { "type": "ending", "text": "а" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "раздел",
+      "morphemes": [
+        { "type": "prefix", "text": "раз" },
+        { "type": "root", "text": "дел" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "разделка",
+      "morphemes": [
+        { "type": "prefix", "text": "раз" },
+        { "type": "root", "text": "дел" },
+        { "type": "suffix", "text": "к" },
+        { "type": "ending", "text": "а" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "разговор",
+      "morphemes": [
+        { "type": "prefix", "text": "раз" },
+        { "type": "root", "text": "говор" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "разговорный",
+      "morphemes": [
+        { "type": "prefix", "text": "раз" },
+        { "type": "root", "text": "говор" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "рассказ",
+      "morphemes": [
+        { "type": "prefix", "text": "рас" },
+        { "type": "root", "text": "сказ" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "рассказной",
+      "morphemes": [
+        { "type": "prefix", "text": "рас" },
+        { "type": "root", "text": "сказ" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ой" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "раскраски",
+      "morphemes": [
+        { "type": "prefix", "text": "рас" },
+        { "type": "root", "text": "крас" },
+        { "type": "suffix", "text": "к" },
+        { "type": "ending", "text": "и" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "выбор",
+      "morphemes": [
+        { "type": "prefix", "text": "вы" },
+        { "type": "root", "text": "бор" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "выборный",
+      "morphemes": [
+        { "type": "prefix", "text": "вы" },
+        { "type": "root", "text": "бор" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "вывод",
+      "morphemes": [
+        { "type": "prefix", "text": "вы" },
+        { "type": "root", "text": "вод" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "выводной",
+      "morphemes": [
+        { "type": "prefix", "text": "вы" },
+        { "type": "root", "text": "вод" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ой" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "надзор",
+      "morphemes": [
+        { "type": "prefix", "text": "над" },
+        { "type": "root", "text": "зор" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "надзорный",
+      "morphemes": [
+        { "type": "prefix", "text": "над" },
+        { "type": "root", "text": "зор" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "непогода",
+      "morphemes": [
+        { "type": "prefix", "text": "не" },
+        { "type": "root", "text": "погод" },
+        { "type": "ending", "text": "а" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "неприятный",
+      "morphemes": [
+        { "type": "prefix", "text": "не" },
+        { "type": "root", "text": "прият" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "неприятная",
+      "morphemes": [
+        { "type": "prefix", "text": "не" },
+        { "type": "root", "text": "прият" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ая" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "отдых",
+      "morphemes": [
+        { "type": "prefix", "text": "от" },
+        { "type": "root", "text": "дых" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "довод",
+      "morphemes": [
+        { "type": "prefix", "text": "до" },
+        { "type": "root", "text": "вод" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "доводный",
+      "morphemes": [
+        { "type": "prefix", "text": "до" },
+        { "type": "root", "text": "вод" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "упор",
+      "morphemes": [
+        { "type": "prefix", "text": "у" },
+        { "type": "root", "text": "пор" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "упорный",
+      "morphemes": [
+        { "type": "prefix", "text": "у" },
+        { "type": "root", "text": "пор" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "известный",
+      "morphemes": [
+        { "type": "prefix", "text": "из" },
+        { "type": "root", "text": "вест" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "надводный",
+      "morphemes": [
+        { "type": "prefix", "text": "над" },
+        { "type": "root", "text": "вод" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "прогул",
+      "morphemes": [
+        { "type": "prefix", "text": "про" },
+        { "type": "root", "text": "гул" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "прогулка",
+      "morphemes": [
+        { "type": "prefix", "text": "про" },
+        { "type": "root", "text": "гул" },
+        { "type": "suffix", "text": "к" },
+        { "type": "ending", "text": "а" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "сад",
+      "morphemes": [
+        { "type": "root", "text": "сад" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "садовый",
+      "morphemes": [
+        { "type": "root", "text": "сад" },
+        { "type": "suffix", "text": "ов" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "садик",
+      "morphemes": [
+        { "type": "root", "text": "сад" },
+        { "type": "suffix", "text": "ик" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "водный",
+      "morphemes": [
+        { "type": "root", "text": "вод" },
+        { "type": "suffix", "text": "н" },
+        { "type": "ending", "text": "ый" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "водник",
+      "morphemes": [
+        { "type": "root", "text": "вод" },
+        { "type": "suffix", "text": "ник" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [
+        [
+          { "type": "root", "text": "вод" },
+          { "type": "suffix", "text": "н" },
+          { "type": "suffix", "text": "ик" },
+          { "type": "ending", "text": "" }
+        ]
+      ],
+      "verified": true
+    },
+    {
+      "word": "незабудка",
+      "morphemes": [
+        { "type": "prefix", "text": "не" },
+        { "type": "root", "text": "забуд" },
+        { "type": "suffix", "text": "к" },
+        { "type": "ending", "text": "а" }
+      ],
+      "alternatives": [],
+      "verified": true
+    },
+    {
+      "word": "повар",
+      "morphemes": [
+        { "type": "prefix", "text": "по" },
+        { "type": "root", "text": "вар" },
+        { "type": "ending", "text": "" }
+      ],
+      "alternatives": [],
+      "verified": true
     }
   ],
   "morphologyItems": [
@@ -713,6 +1487,293 @@
       "prompt": "Выпиши глагол из предложения и определи его время и число.",
       "verbs": [
         { "word": "зацветает", "tense": "настоящее", "number": "единственное" }
+      ],
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "В лесу растёт высокий гриб.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «гриб» род, склонение, число и падеж.",
+      "allNouns": ["лесу", "гриб"],
+      "targetNoun": {
+        "word": "гриб",
+        "gender": "мужской",
+        "declension": "2-е",
+        "number": "единственное",
+        "case": "именительный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "Мама купила вкусное яблоко.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «яблоко» род, склонение, число и падеж.",
+      "allNouns": ["мама", "яблоко"],
+      "targetNoun": {
+        "word": "яблоко",
+        "gender": "средний",
+        "declension": "2-е",
+        "number": "единственное",
+        "case": "винительный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "Дети рисуют мелом на доске.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «доске» род, склонение, число и падеж.",
+      "allNouns": ["дети", "мелом", "доске"],
+      "targetNoun": {
+        "word": "доске",
+        "gender": "женский",
+        "declension": "1-е",
+        "number": "единственное",
+        "case": "предложный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "На ветке сидит птица.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «птица» род, склонение, число и падеж.",
+      "allNouns": ["ветке", "птица"],
+      "targetNoun": {
+        "word": "птица",
+        "gender": "женский",
+        "declension": "1-е",
+        "number": "единственное",
+        "case": "именительный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "Мы видим солнце.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «солнце» род, склонение, число и падеж.",
+      "allNouns": ["солнце"],
+      "targetNoun": {
+        "word": "солнце",
+        "gender": "средний",
+        "declension": "2-е",
+        "number": "единственное",
+        "case": "винительный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "Белка спрятала орешки в дупле.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «дупле» род, склонение, число и падеж.",
+      "allNouns": ["Белка", "орешки", "дупле"],
+      "targetNoun": {
+        "word": "дупле",
+        "gender": "средний",
+        "declension": "2-е",
+        "number": "единственное",
+        "case": "предложный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "Кот спит на тёплом коврике.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «коврике» род, склонение, число и падеж.",
+      "allNouns": ["Кот", "коврике"],
+      "targetNoun": {
+        "word": "коврике",
+        "gender": "мужской",
+        "declension": "2-е",
+        "number": "единственное",
+        "case": "предложный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "Мальчик подошёл к учителю.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «учителю» род, склонение, число и падеж.",
+      "allNouns": ["Мальчик", "учителю"],
+      "targetNoun": {
+        "word": "учителю",
+        "gender": "мужской",
+        "declension": "2-е",
+        "number": "единственное",
+        "case": "дательный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_12",
+      "sentence": "Ученик положил тетрадь в портфель.",
+      "prompt": "Выпиши все имена существительные в той форме, в которой они стоят, и укажи для слова «портфель» род, склонение, число и падеж.",
+      "allNouns": ["Ученик", "тетрадь", "портфель"],
+      "targetNoun": {
+        "word": "портфель",
+        "gender": "мужской",
+        "declension": "2-е",
+        "number": "единственное",
+        "case": "винительный"
+      },
+      "verified": true
+    },
+    {
+      "taskType": "rus_13",
+      "sentence": "Мы видим зелёную траву.",
+      "prompt": "Выпиши имя прилагательное вместе с существительным, к которому оно относится, и укажи его род, число и падеж.",
+      "phrase": "зелёную траву",
+      "adjective": "зелёную",
+      "gender": "женский",
+      "number": "единственное",
+      "case": "винительный",
+      "verified": true
+    },
+    {
+      "taskType": "rus_13",
+      "sentence": "В тёмном лесу тихо.",
+      "prompt": "Выпиши имя прилагательное вместе с существительным, к которому оно относится, и укажи его род, число и падеж.",
+      "phrase": "тёмном лесу",
+      "adjective": "тёмном",
+      "gender": "мужской",
+      "number": "единственное",
+      "case": "предложный",
+      "verified": true
+    },
+    {
+      "taskType": "rus_13",
+      "sentence": "Ребята строят высокий дом.",
+      "prompt": "Выпиши имя прилагательное вместе с существительным, к которому оно относится, и укажи его род, число и падеж.",
+      "phrase": "высокий дом",
+      "adjective": "высокий",
+      "gender": "мужской",
+      "number": "единственное",
+      "case": "именительный",
+      "verified": true
+    },
+    {
+      "taskType": "rus_13",
+      "sentence": "На столе лежит круглая тарелка.",
+      "prompt": "Выпиши имя прилагательное вместе с существительным, к которому оно относится, и укажи его род, число и падеж.",
+      "phrase": "круглая тарелка",
+      "adjective": "круглая",
+      "gender": "женский",
+      "number": "единственное",
+      "case": "именительный",
+      "verified": true
+    },
+    {
+      "taskType": "rus_13",
+      "sentence": "Мы гуляем по узкой тропинке.",
+      "prompt": "Выпиши имя прилагательное вместе с существительным, к которому оно относится, и укажи его род, число и падеж.",
+      "phrase": "узкой тропинке",
+      "adjective": "узкой",
+      "gender": "женский",
+      "number": "единственное",
+      "case": "дательный",
+      "verified": true
+    },
+    {
+      "taskType": "rus_13",
+      "sentence": "Птицы летят над синим небом.",
+      "prompt": "Выпиши имя прилагательное вместе с существительным, к которому оно относится, и укажи его род, число и падеж.",
+      "phrase": "синим небом",
+      "adjective": "синим",
+      "gender": "средний",
+      "number": "единственное",
+      "case": "творительный",
+      "verified": true
+    },
+    {
+      "taskType": "rus_13",
+      "sentence": "Дети читают интересные книги.",
+      "prompt": "Выпиши имя прилагательное вместе с существительным, к которому оно относится, и укажи его род, число и падеж.",
+      "phrase": "интересные книги",
+      "adjective": "интересные",
+      "gender": "не определяется",
+      "number": "множественное",
+      "case": "именительный",
+      "verified": true
+    },
+    {
+      "taskType": "rus_13",
+      "sentence": "Кот съел вкусное молоко.",
+      "prompt": "Выпиши имя прилагательное вместе с существительным, к которому оно относится, и укажи его род, число и падеж.",
+      "phrase": "вкусное молоко",
+      "adjective": "вкусное",
+      "gender": "средний",
+      "number": "единственное",
+      "case": "винительный",
+      "verified": true
+    },
+    {
+      "taskType": "rus_14",
+      "sentence": "Мы слушаем музыку.",
+      "prompt": "Выпиши все глаголы из предложения и определи их время и число.",
+      "verbs": [
+        { "word": "слушаем", "tense": "настоящее", "number": "множественное" }
+      ],
+      "verified": true
+    },
+    {
+      "taskType": "rus_14",
+      "sentence": "Утром он открыл окно.",
+      "prompt": "Выпиши все глаголы из предложения и определи их время и число.",
+      "verbs": [
+        { "word": "открыл", "tense": "прошедшее", "number": "единственное" }
+      ],
+      "verified": true
+    },
+    {
+      "taskType": "rus_14",
+      "sentence": "Завтра мы поедем в поход.",
+      "prompt": "Выпиши все глаголы из предложения и определи их время и число.",
+      "verbs": [
+        { "word": "поедем", "tense": "будущее", "number": "множественное" }
+      ],
+      "verified": true
+    },
+    {
+      "taskType": "rus_14",
+      "sentence": "Птицы поют весело.",
+      "prompt": "Выпиши все глаголы из предложения и определи их время и число.",
+      "verbs": [
+        { "word": "поют", "tense": "настоящее", "number": "множественное" }
+      ],
+      "verified": true
+    },
+    {
+      "taskType": "rus_14",
+      "sentence": "Мальчик нарисовал дом.",
+      "prompt": "Выпиши все глаголы из предложения и определи их время и число.",
+      "verbs": [
+        { "word": "нарисовал", "tense": "прошедшее", "number": "единственное" }
+      ],
+      "verified": true
+    },
+    {
+      "taskType": "rus_14",
+      "sentence": "Девочка напишет письмо.",
+      "prompt": "Выпиши все глаголы из предложения и определи их время и число.",
+      "verbs": [
+        { "word": "напишет", "tense": "будущее", "number": "единственное" }
+      ],
+      "verified": true
+    },
+    {
+      "taskType": "rus_14",
+      "sentence": "Он открыл дверь и вошёл в комнату.",
+      "prompt": "Выпиши все глаголы из предложения и определи их время и число.",
+      "verbs": [
+        { "word": "открыл", "tense": "прошедшее", "number": "единственное" },
+        { "word": "вошёл", "tense": "прошедшее", "number": "единственное" }
+      ],
+      "verified": true
+    },
+    {
+      "taskType": "rus_14",
+      "sentence": "Мы гуляем в парке.",
+      "prompt": "Выпиши все глаголы из предложения и определи их время и число.",
+      "verbs": [
+        { "word": "гуляем", "tense": "настоящее", "number": "множественное" }
       ],
       "verified": true
     }

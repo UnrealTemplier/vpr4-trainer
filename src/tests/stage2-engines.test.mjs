@@ -127,9 +127,9 @@ test('банки загружаются один раз, геттеры филь
   const drills = getDrillsBank({ verifiedOnly: false });
   assert.equal(drills.stressWords.length, 80);
   assert.equal(drills.phoneticSentences.length, 60);
-  assert.equal(drills.lexicalPairs.length, 16);
-  assert.equal(drills.morphemeWords.length, 16);
-  assert.equal(drills.morphologyItems.length, 15);
+  assert.equal(drills.lexicalPairs.length, 60);
+  assert.equal(drills.morphemeWords.length, 60);
+  assert.equal(drills.morphologyItems.length, 40);
   resetRussianBanksCache();
   assert.equal(isRussianBanksLoaded(), false);
   await preloadRussianBanks();

@@ -20,7 +20,7 @@ const NUMBER_PATTERN = new RegExp(NUMBER_SOURCE, 'g');
 
 export const RUSSIAN_QA_THRESHOLDS = Object.freeze({
   minPart1: 10,
-  minPart2: 6,
+  minPart2: 10,
   minDrills: Object.freeze({
     stressWords: 80,
     phoneticSentences: 60,
@@ -1283,11 +1283,12 @@ function checkRussianCoverage(part1, part2, thresholds, failures) {
     russianFailure(failures, 'rus_04', '9. Покрытие и отсутствие дублей', `Часть 2: верифицированных вариантов ${verified2.length}, требуется ${thresholds.minPart2}.`);
   }
   checkUniqueRussian(variants1, (variant) => variant?.id, 'variants-part1.id', 'russian_banks', failures);
-  checkUniqueRussian(variants1, (variant) => variant?.title, 'variants-part1.title', 'russian_banks', failures);
-  checkUniqueRussian(variants1, (variant) => variant?.dictation?.fullText, 'variants-part1.text', 'russian_banks', failures);
   checkUniqueRussian(variants2, (variant) => variant?.id, 'variants-part2.id', 'russian_banks', failures);
-  checkUniqueRussian(variants2, (variant) => variant?.title, 'variants-part2.title', 'russian_banks', failures);
-  checkUniqueRussian(variants2, readingTextKey, 'variants-part2.text', 'russian_banks', failures);
+  checkUniqueRussian([...variants1, ...variants2], (variant) => variant?.title,
+    'variants-part1+part2.title', 'russian_banks', failures);
+  checkUniqueRussian([...variants1, ...variants2], (variant) => (
+    variant?.dictation?.fullText ?? readingTextKey(variant)
+  ), 'variants-part1+part2.text', 'russian_banks', failures);
 }
 
 function qaDictationErrors(type, count, options = {}) {

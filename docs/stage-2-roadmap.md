@@ -52,9 +52,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2 (Русский язык ВПР-2027 + Кабинет родителя)
-- **Выполнено шагов:** 7 / 15
-- **Следующий шаг к выполнению:** Шаг 8
-- **Последний коммит этапа 2:** `stage-2/step-7`
+- **Выполнено шагов:** 8 / 15
+- **Следующий шаг к выполнению:** Шаг 9
+- **Последний коммит этапа 2:** `stage-2/step-8`
 
 ---
 
@@ -196,13 +196,13 @@ node src/qa-cli.mjs math
 
 ---
 
-### [ ] Шаг 8: Адаптеры заданий `src/js/generators/russian/` и полный прогон `qa-cli.mjs`
+### [x] Шаг 8: Адаптеры заданий `src/js/generators/russian/` и полный прогон `qa-cli.mjs`
 **Читать:** `docs/stage-2-task.md` §§2.2, 2.3, 6.1; `src/js/generators/math/index.js` (для соблюдения единого стиля реестра).
-- [ ] Создать `src/js/generators/russian/part1-tasks.js` — адаптеры `rus_01`, `rus_02`, `rus_03` (`meta`, `generate(seed, difficulty, options)`, `evaluate(userAnswer, task)` строго по §2.3).
-- [ ] Создать `src/js/generators/russian/drill-tasks.js` — адаптеры `rus_04`, `rus_05`, `rus_10`, `rus_11` (поддержка режима тренировки из `drills-bank.json` и экзаменационного режима из варианта `options.variant` / `options.mode === 'exam'`, гибридный `evaluate()` для `rus_10` с `needsManualReview`/`canEscalate`).
-- [ ] Создать `src/js/generators/russian/text-tasks.js` — адаптеры `rus_06`–`rus_09`, `rus_12`–`rus_15` (`rus_06`–`rus_09`, `rus_15` с поддержкой `rubricScores` при проверке; `rus_12`–`rus_14` с переключением `drills-bank.json` в тренировке и `variants-part2.json` в экзамене).
-- [ ] Создать `src/js/generators/russian/index.js` — единый реестр `rus_01`–`rus_15` (`getRussianGenerator`, `getRegisteredRussianGenerators`, `hasRussianGenerator`, `RUSSIAN_GENERATORS`).
-- [ ] В `src/qa-cli.mjs` переключить `checkAdapters: true` — прогнать `evaluate()` для всех 15 заданий (верные, частичные, неверные ответы, гибридный `rus_10` с `ё`/`е` и эскалацией).
+- [x] Создать `src/js/generators/russian/part1-tasks.js` — адаптеры `rus_01`, `rus_02`, `rus_03` (`meta`, `generate(seed, difficulty, options)`, `evaluate(userAnswer, task)` строго по §2.3).
+- [x] Создать `src/js/generators/russian/drill-tasks.js` — адаптеры `rus_04`, `rus_05`, `rus_10`, `rus_11` (поддержка режима тренировки из `drills-bank.json` и экзаменационного режима из варианта `options.variant` / `options.mode === 'exam'`, гибридный `evaluate()` для `rus_10` с `needsManualReview`/`canEscalate`).
+- [x] Создать `src/js/generators/russian/text-tasks.js` — адаптеры `rus_06`–`rus_09`, `rus_12`–`rus_15` (`rus_06`–`rus_09`, `rus_15` с поддержкой `rubricScores` при проверке; `rus_12`–`rus_14` с переключением `drills-bank.json` в тренировке и `variants-part2.json` в экзамене).
+- [x] Создать `src/js/generators/russian/index.js` — единый реестр `rus_01`–`rus_15` (`getRussianGenerator`, `getRegisteredRussianGenerators`, `hasRussianGenerator`, `RUSSIAN_GENERATORS`).
+- [x] В `src/qa-cli.mjs` переключить `checkAdapters: true` — прогнать `evaluate()` для всех 15 заданий (верные, частичные, неверные ответы, гибридный `rus_10` с `ё`/`е` и эскалацией).
 
 **Проверка Шага 8:**
 ```bash
@@ -362,3 +362,4 @@ go test ./src/server && go vet ./src/server
 - **Шаг 5 — 23.12.2026:** расширен `src/data/russian/variants-part1.json`: сохранены `p1_v01`–`p1_v03`, добавлены семь уникальных верифицированных вариантов `p1_v04`–`p1_v10` с диктантами на 65–68 слов и согласованными `task02`/`task03`. В `src/qa-cli.mjs` поднято `RUSSIAN_QA_THRESHOLDS.minPart1` до 10; в `src/tests/stage2-engines.test.mjs` обновлено ожидание объёма Части 1. Проверки: `node src/qa-cli.mjs russian` — 313 записей, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; все Node-тесты — 31/31 PASS; `node --check src/qa-cli.mjs` и `git diff --check` — успешно. Коммит: `stage-2/step-5`.
 - **Шаг 6 — 24.12.2026:** расширен `src/data/russian/variants-part2.json`: сохранены `p2_v01`–`p2_v03` без изменений, добавлены уникальные верифицированные варианты `p2_v04`–`p2_v06` с текстами 148, 146 и 145 слов в трёх абзацах и полными заданиями `rus_04`–`rus_15`. Для всех новых вариантов проверены нумерация предложений, ссылки `sentenceNum`, склейка морфем, суммы критериев и фонетика `rus_05`. В `src/qa-cli.mjs` поднято `minPart2` до 6; в `src/tests/stage2-engines.test.mjs` обновлено ожидание количества вариантов. Проверки: `node src/qa-cli.mjs russian` — 316 записей, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; все Node-тесты — 31/31 PASS; исходные варианты подтверждены неизменными. Коммит: `stage-2/step-6`.
 - **Шаг 7 — 24.12.2026:** в `src/data/russian/variants-part2.json` сохранены варианты `p2_v01`–`p2_v06` без изменения содержания и добавлены четыре уникальных верифицированных варианта `p2_v07`–`p2_v10`: «Радуга над рекой», «Как растения пьют воду», «Одна минута терпения» и «Слова, которые помогают». Тексты содержат 143, 144, 148 и 145 слов в трёх абзацах, у каждого варианта есть полные задания `rus_04`–`rus_15`. В `src/qa-cli.mjs` поднято `minPart2` до 10 и добавлена общая проверка отсутствия дублей заголовков и текстов между Частью 1 и Частью 2; в `src/tests/stage2-engines.test.mjs` обновлено ожидание количества вариантов. Проверки: `node src/qa-cli.mjs russian` — 320 записей, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; все Node-тесты — 31/31 PASS; синтаксис и `git diff --check` — успешно. Коммит: `stage-2/step-7`.
+- **Шаг 8 — 24.12.2026:** созданы адаптеры `rus_01`–`rus_15` в `src/js/generators/russian/part1-tasks.js`, `drill-tasks.js` и `text-tasks.js`, общий модуль `common.js` и единый реестр `index.js` с экспортами `getRussianGenerator`, `getRegisteredRussianGenerators`, `hasRussianGenerator` и `RUSSIAN_GENERATORS`. Реализованы синхронная генерация после предзагрузки банков, тренировочный и экзаменационный источники, точные форматы ответов, частичное оценивание, ручные критерии и гибридная эскалация `rus_10`. В `src/qa-cli.mjs` включён `checkAdapters: true` и расширены проверки правильных, частичных, неверных и ручных ответов. Эталонные JSON-банки и `phonetics-ru.js` не изменялись. Проверки: синтаксис — успешно; все Node-тесты — 31/31 PASS; полный `node src/qa-cli.mjs` — 11 000 математических задач и 320 записей русского банка, **100% PASS**, код выхода 0; дополнительная сверка всех вариантов и тренировочных выборок — 225 задач без ошибок. Коммит: `stage-2/step-8`.

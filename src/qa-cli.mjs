@@ -28,7 +28,7 @@ export const RUSSIAN_QA_THRESHOLDS = Object.freeze({
     morphemeWords: 60,
     morphologyItems: 40,
   }),
-  checkAdapters: false,
+  checkAdapters: true,
 });
 
 const RUSSIAN_VOWELS = new Set(['а', 'е', 'ё', 'и', 'о', 'у', 'ы', 'э', 'ю', 'я']);
@@ -1372,6 +1372,59 @@ function checkDictationGrader(config, failures) {
   }, failures);
 }
 
+function copyRussianAnswer(answer) {
+  return JSON.parse(JSON.stringify(answer));
+}
+
+function makeRussianPartialAnswer(taskId, task) {
+  const answer = copyRussianAnswer(task.correctAnswer);
+  if (taskId === 'rus_02') {
+    if (!Array.isArray(answer.wordIndices) || answer.wordIndices.length === 0) return null;
+    if (answer.wordIndices.length > 1) {
+      answer.wordIndices = answer.wordIndices.slice(0, -1);
+    } else {
+      const used = new Set(answer.wordIndices);
+      const candidate = Array.from({ length: task.words?.length ?? 0 }, (_, index) => index)
+        .find((index) => !used.has(index));
+      if (candidate === undefined) return null;
+      answer.wordIndices = [...answer.wordIndices, candidate];
+    }
+    return { answer, points: 1 };
+  }
+  if (taskId === 'rus_03') {
+    if (!Array.isArray(answer.pos) || answer.pos.length === 0) return null;
+    answer.pos[0] = answer.pos[0] === 'сущ.' ? 'глаг.' : 'сущ.';
+    return { answer, points: 2 };
+  }
+  if (taskId === 'rus_04') {
+    const wordLength = task.words?.[0]?.word?.length ?? 0;
+    if (!Array.isArray(answer) || answer.length === 0 || wordLength < 2) return null;
+    answer[0] = (answer[0] + 1) % wordLength;
+    return { answer, points: 1 };
+  }
+  if (taskId === 'rus_11') {
+    if (!Array.isArray(answer)) return null;
+    const index = answer.findIndex((morpheme) => morpheme?.type !== 'root');
+    if (index < 0) return null;
+    answer[index].text = `${answer[index].text}ошибка`;
+    return { answer, points: 1 };
+  }
+  if (taskId === 'rus_12') {
+    answer.gender = answer.gender === 'мужской' ? 'женский' : 'мужской';
+    return { answer, points: 2 };
+  }
+  if (taskId === 'rus_13') {
+    answer.gender = answer.gender === 'мужской' ? 'женский' : 'мужской';
+    return { answer, points: 2 };
+  }
+  if (taskId === 'rus_14') {
+    if (!Array.isArray(answer.verbs) || answer.verbs.length === 0) return null;
+    answer.verbs[0].tense = answer.verbs[0].tense === 'прошедшее' ? 'настоящее' : 'прошедшее';
+    return { answer, points: 1 };
+  }
+  return null;
+}
+
 async function checkRussianAdapters(variants1, variants2, failures) {
   let registry;
   try {
@@ -1408,6 +1461,7 @@ async function checkRussianAdapters(variants1, variants2, failures) {
     russianFailure(failures, 'russian_banks', '8. Логика оценивания', 'В реестре адаптеров есть повторяющиеся идентификаторы.');
   }
   const automaticIds = new Set(['rus_02', 'rus_03', 'rus_04', 'rus_05', 'rus_11', 'rus_12', 'rus_13', 'rus_14']);
+  const manualIds = new Set(['rus_01', 'rus_06', 'rus_07', 'rus_08', 'rus_09', 'rus_15']);
   for (const generator of generators) {
     const taskId = generator?.meta?.id ?? 'russian_adapter';
     const number = generator?.meta?.taskNumber;
@@ -1450,6 +1504,14 @@ async function checkRussianAdapters(variants1, variants2, failures) {
       if (!isObject(wrong) || wrong.points !== 0) {
         russianFailure(failures, taskId, '8. Логика оценивания', 'evaluate(неверного ответа) должен вернуть 0 баллов.');
       }
+      const partialCase = makeRussianPartialAnswer(taskId, task);
+      if (partialCase) {
+        const partial = evaluate(partialCase.answer);
+        if (!isObject(partial) || partial.points !== partialCase.points) {
+          russianFailure(failures, taskId, '8. Логика оценивания',
+            `evaluate(частичного ответа) должен вернуть ${partialCase.points} баллов.`);
+        }
+      }
     } else if (taskId === 'rus_10') {
       const accepted = Array.isArray(task.acceptedAnswers) ? task.acceptedAnswers[0] : task.correctAnswer;
       if (typeof accepted !== 'string') {
@@ -1468,6 +1530,31 @@ async function checkRussianAdapters(variants1, variants2, failures) {
       const empty = evaluate('');
       if (!isObject(empty) || empty.points !== 0 || empty.needsManualReview !== false || empty.canEscalate !== false) {
         russianFailure(failures, taskId, '8. Логика оценивания', 'Пустой ответ rus_10 должен завершаться без эскалации.');
+      }
+    }
+    if (manualIds.has(taskId)) {
+      const pendingAnswer = taskId === 'rus_01'
+        ? { mode: 'notebook', completed: true }
+        : { mode: 'text', text: 'Черновик ответа' };
+      const pending = evaluate(pendingAnswer);
+      if (!isObject(pending) || pending.points !== 0 || pending.needsManualReview !== true) {
+        russianFailure(failures, taskId, '8. Логика оценивания', 'Ручной ответ должен ожидать проверки родителем.');
+      }
+      if (taskId !== 'rus_01' && Array.isArray(task.rubricCriteria) && task.rubricCriteria.length > 0) {
+        const fullScores = Object.fromEntries(task.rubricCriteria.map((criterion) => [criterion.id, criterion.maxPoints]));
+        const full = evaluate({ mode: 'text', text: 'Ответ', rubricScores: fullScores });
+        if (!isObject(full) || full.points !== maxPoints || full.isFullCorrect !== true || full.needsManualReview !== false) {
+          russianFailure(failures, taskId, '8. Логика оценивания', 'Полные rubricScores должны дать максимум баллов без повторной эскалации.');
+        }
+        const partialScores = Object.fromEntries(task.rubricCriteria.map((criterion, index) => [
+          criterion.id,
+          index === 0 ? (criterion.partialPoints ?? Math.max(0, criterion.maxPoints - 1)) : 0,
+        ]));
+        const expectedPartial = Math.min(maxPoints, Object.values(partialScores).reduce((sum, value) => sum + value, 0));
+        const partial = evaluate({ mode: 'text', text: 'Ответ', rubricScores: partialScores });
+        if (!isObject(partial) || partial.points !== expectedPartial || partial.needsManualReview !== false) {
+          russianFailure(failures, taskId, '8. Логика оценивания', `Частичные rubricScores должны дать ${expectedPartial} баллов.`);
+        }
       }
     }
   }

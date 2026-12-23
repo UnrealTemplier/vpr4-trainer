@@ -1,0 +1,351 @@
+import { normalizeWord, TRAIT_LABELS } from '../../engine/phonetics-ru.js';
+import {
+  clone,
+  createTask,
+  getDrillOrExamSource,
+  makeEvaluation,
+  normalizeText,
+} from './common.js';
+
+const MORPHEME_TYPES = new Set(['prefix', 'root', 'suffix', 'ending']);
+
+function toInteger(value) {
+  if (typeof value === 'number' && Number.isInteger(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && /^-?\d+$/.test(value.trim())) {
+    return Number(value.trim());
+  }
+  return null;
+}
+
+function variantFields(variant) {
+  if (!variant) {
+    return {};
+  }
+  const fields = {
+    variantId: variant.id,
+    title: variant.title,
+  };
+  if (variant.readingText !== undefined) {
+    fields.readingText = clone(variant.readingText);
+  }
+  return fields;
+}
+
+function evaluateStress(userAnswer, task) {
+  const expected = task?.correctAnswer;
+  if (!Array.isArray(userAnswer) || userAnswer.length !== 4
+    || !Array.isArray(expected) || expected.length !== 4) {
+    return makeEvaluation(0, 2, 'Ответ неверный. Укажи ударную гласную в каждом из четырёх слов.');
+  }
+  let matches = 0;
+  for (let index = 0; index < 4; index += 1) {
+    if (toInteger(userAnswer[index]) === expected[index]) {
+      matches += 1;
+    }
+  }
+  const points = matches === 4 ? 2 : matches === 3 ? 1 : 0;
+  const feedback = points === 2
+    ? 'Ответ верный: ударения расставлены правильно.'
+    : points === 1
+      ? 'Частично верно: одно ударение нужно проверить ещё раз.'
+      : 'Ответ неверный. Проверь ударные гласные по подсказкам.';
+  return makeEvaluation(points, 2, feedback);
+}
+
+function evaluatePhonetic(userAnswer, task) {
+  const actual = typeof userAnswer === 'string' ? normalizeWord(userAnswer) : '';
+  const expected = normalizeWord(task?.correctAnswer);
+  const correct = actual.length > 0 && actual === expected;
+  return makeEvaluation(correct ? 1 : 0, 1, correct
+    ? 'Ответ верный: выбрано единственное подходящее слово.'
+    : 'Ответ неверный. Проверь согласные звуки каждого слова в предложении.');
+}
+
+function evaluateLexical(userAnswer, task) {
+  const normalized = normalizeText(userAnswer);
+  if (!normalized) {
+    return makeEvaluation(0, 1, 'Ответ пуст. Впиши слово или отправь его на проверку родителю.', {
+      needsManualReview: false,
+      canEscalate: false,
+    });
+  }
+  const accepted = Array.isArray(task?.acceptedAnswers) && task.acceptedAnswers.length > 0
+    ? task.acceptedAnswers
+    : [task?.correctAnswer];
+  const correct = accepted.some((answer) => normalizeText(answer) === normalized);
+  if (correct) {
+    return makeEvaluation(1, 1, 'Ответ верный: слово подобрано правильно.', {
+      needsManualReview: false,
+      canEscalate: false,
+    });
+  }
+  return makeEvaluation(0, 1, 'Ответ требует проверки родителем: возможно, подобран редкий, но подходящий синоним или антоним.', {
+    needsManualReview: true,
+    canEscalate: true,
+  });
+}
+
+function normalizeMorphemes(values) {
+  if (!Array.isArray(values)) {
+    return null;
+  }
+  const result = [];
+  for (const value of values) {
+    if (!value || typeof value !== 'object' || typeof value.type !== 'string' || typeof value.text !== 'string') {
+      return null;
+    }
+    const type = value.type.trim().toLowerCase();
+    if (!MORPHEME_TYPES.has(type)) {
+      return null;
+    }
+    result.push({ type, text: normalizeText(value.text) });
+  }
+  return result;
+}
+
+function sameMorphemes(first, second) {
+  if (!first || !second || first.length !== second.length) {
+    return false;
+  }
+  return first.every((morpheme, index) => (
+    morpheme.type === second[index].type && morpheme.text === second[index].text
+  ));
+}
+
+function singleRoot(morphemes) {
+  const roots = morphemes.filter((morpheme) => morpheme.type === 'root');
+  return roots.length === 1 ? roots[0] : null;
+}
+
+function nonRootDifference(first, second) {
+  const firstRest = first.filter((morpheme) => morpheme.type !== 'root');
+  const secondRest = second.filter((morpheme) => morpheme.type !== 'root');
+  let difference = Math.abs(firstRest.length - secondRest.length);
+  const commonLength = Math.min(firstRest.length, secondRest.length);
+  for (let index = 0; index < commonLength; index += 1) {
+    if (firstRest[index].type !== secondRest[index].type
+      || firstRest[index].text !== secondRest[index].text) {
+      difference += 1;
+    }
+  }
+  return difference;
+}
+
+function evaluateMorphemes(userAnswer, task) {
+  const actual = normalizeMorphemes(userAnswer);
+  if (!actual) {
+    return makeEvaluation(0, 2, 'Ответ неверный. Разбей слово на морфемы и укажи их тип.');
+  }
+  const expectedVariants = [task?.correctAnswer, ...(Array.isArray(task?.alternatives) ? task.alternatives : [])]
+    .map((variant) => normalizeMorphemes(variant))
+    .filter(Boolean);
+  if (expectedVariants.some((expected) => sameMorphemes(actual, expected))) {
+    return makeEvaluation(2, 2, 'Ответ верный: состав слова разобран правильно.');
+  }
+  const actualRoot = singleRoot(actual);
+  const partial = actualRoot !== null && expectedVariants.some((expected) => {
+    const expectedRoot = singleRoot(expected);
+    return expectedRoot !== null
+      && actualRoot.text === expectedRoot.text
+      && nonRootDifference(actual, expected) <= 1;
+  });
+  return makeEvaluation(partial ? 1 : 0, 2, partial
+    ? 'Частично верно: корень совпадает, но одна морфема требует исправления.'
+    : 'Ответ неверный. Сверь корень и остальные морфемы с эталоном.');
+}
+
+export const rus04Generator = {
+  meta: {
+    id: 'rus_04',
+    taskNumber: 4,
+    title: 'Орфоэпия — ударения',
+    vprYear: 2027,
+    maxPoints: 2,
+    checkType: 'auto',
+    widgetType: 'stress_picker',
+    subTypes: ['stress'],
+  },
+
+  generate(seed = 1, difficulty = 2, options = {}) {
+    const { source, variant } = getDrillOrExamSource('rus_04', seed, options);
+    const words = clone(source?.words ?? []);
+    if (words.length !== 4) {
+      throw new Error('Для задания rus_04 нужно ровно четыре слова.');
+    }
+    const correctAnswer = words.map((item) => item.stressIndex);
+    return createTask({
+      id: 'rus_04',
+      seed,
+      difficulty,
+      options,
+      prompt: 'Расставь ударение в каждом из четырёх слов, нажимая на ударную гласную.',
+      widgetType: 'stress_picker',
+      checkType: 'auto',
+      maxPoints: 2,
+      correctAnswer,
+      hints: words.map((item) => item.hint).filter(Boolean),
+      solutionSteps: words.map((item) => `В слове «${item.word}» ударная гласная — «${item.word[item.stressIndex]}».`),
+      fields: [{ name: 'stressIndices', label: 'Индексы ударных гласных', type: 'indices' }],
+      extra: {
+        subType: variant?.id ?? 'drill',
+        words,
+        ...variantFields(variant),
+      },
+    });
+  },
+
+  evaluate(userAnswer, task) {
+    return evaluateStress(userAnswer, task);
+  },
+};
+
+export const rus05Generator = {
+  meta: {
+    id: 'rus_05',
+    taskNumber: 5,
+    title: 'Фонетический разбор',
+    vprYear: 2027,
+    maxPoints: 1,
+    checkType: 'auto',
+    widgetType: 'word_picker',
+    subTypes: ['phonetics'],
+  },
+
+  generate(seed = 1, difficulty = 2, options = {}) {
+    const { source, variant } = getDrillOrExamSource('rus_05', seed, options);
+    const prompt = source.prompt ?? `Найди слово, в котором ${TRAIT_LABELS[source.trait] ?? 'нужны указанные согласные звуки'}.`;
+    return createTask({
+      id: 'rus_05',
+      seed,
+      difficulty,
+      options,
+      prompt,
+      widgetType: 'word_picker',
+      checkType: 'auto',
+      maxPoints: 1,
+      correctAnswer: source.correctWord,
+      hints: [source.explanation ?? 'Разбери согласные звуки каждого слова.'],
+      solutionSteps: [source.explanation ?? `Правильное слово — «${source.correctWord}».`],
+      fields: [{ name: 'word', label: 'Выбранное слово', type: 'word' }],
+      extra: {
+        subType: variant?.id ?? source.trait ?? 'drill',
+        sentence: source.sentence,
+        trait: source.trait,
+        explanation: source.explanation ?? '',
+        ...variantFields(variant),
+      },
+    });
+  },
+
+  evaluate(userAnswer, task) {
+    return evaluatePhonetic(userAnswer, task);
+  },
+};
+
+export const rus10Generator = {
+  meta: {
+    id: 'rus_10',
+    taskNumber: 10,
+    title: 'Синонимы и антонимы',
+    vprYear: 2027,
+    maxPoints: 1,
+    checkType: 'hybrid',
+    widgetType: 'lexical_input',
+    subTypes: ['synonym', 'antonym'],
+  },
+
+  generate(seed = 1, difficulty = 2, options = {}) {
+    const { source, variant } = getDrillOrExamSource('rus_10', seed, options);
+    const targetWord = source.targetWord ?? source.word;
+    const mode = source.mode === 'antonym' ? 'antonym' : 'synonym';
+    const acceptedAnswers = clone(source.acceptedAnswers ?? []);
+    if (acceptedAnswers.length === 0) {
+      throw new Error(`Для слова «${targetWord}» не найдены допустимые ответы.`);
+    }
+    const prompt = source.prompt ?? `Подбери ${mode === 'antonym' ? 'антоним' : 'синоним'} к слову «${targetWord}».`;
+    return createTask({
+      id: 'rus_10',
+      seed,
+      difficulty,
+      options,
+      prompt,
+      widgetType: 'lexical_input',
+      checkType: 'hybrid',
+      maxPoints: 1,
+      correctAnswer: acceptedAnswers[0],
+      hints: ['Вспомни словарное значение слова и подбери близкое по смыслу или противоположное слово.'],
+      solutionSteps: [`Допустимые ответы: ${acceptedAnswers.join(', ')}.`],
+      fields: [{ name: 'answer', label: 'Подобранное слово', type: 'text' }],
+      extra: {
+        subType: variant?.id ?? `${mode}:${targetWord}`,
+        targetWord,
+        mode,
+        ...(source.context !== undefined ? { context: source.context } : {}),
+        ...(source.sentenceNum !== undefined ? { sentenceNum: source.sentenceNum } : {}),
+        acceptedAnswers,
+        ...variantFields(variant),
+      },
+    });
+  },
+
+  evaluate(userAnswer, task) {
+    return evaluateLexical(userAnswer, task);
+  },
+};
+
+export const rus11Generator = {
+  meta: {
+    id: 'rus_11',
+    taskNumber: 11,
+    title: 'Состав слова',
+    vprYear: 2027,
+    maxPoints: 2,
+    checkType: 'auto',
+    widgetType: 'morpheme_builder',
+    subTypes: ['morphemes'],
+  },
+
+  generate(seed = 1, difficulty = 2, options = {}) {
+    const { source, variant } = getDrillOrExamSource('rus_11', seed, options);
+    const targetWord = source.targetWord ?? source.word;
+    const morphemes = clone(source.morphemes ?? []);
+    const alternatives = clone(source.alternatives ?? []);
+    if (morphemes.length === 0) {
+      throw new Error(`Для слова «${targetWord}» не найден морфемный разбор.`);
+    }
+    const prompt = source.prompt ?? `Разбери слово «${targetWord}» по составу.`;
+    return createTask({
+      id: 'rus_11',
+      seed,
+      difficulty,
+      options,
+      prompt,
+      widgetType: 'morpheme_builder',
+      checkType: 'auto',
+      maxPoints: 2,
+      correctAnswer: morphemes,
+      hints: ['Сначала выдели корень, затем приставку, суффикс и окончание.'],
+      solutionSteps: [`Склеенные морфемы должны дать слово «${targetWord}».`],
+      fields: [{ name: 'morphemes', label: 'Морфемы слова', type: 'morphemes' }],
+      extra: {
+        subType: variant?.id ?? targetWord,
+        targetWord,
+        morphemes,
+        alternatives,
+        ...(source.sentenceNum !== undefined ? { sentenceNum: source.sentenceNum } : {}),
+        ...(source.context !== undefined ? { context: source.context } : {}),
+        ...variantFields(variant),
+      },
+    });
+  },
+
+  evaluate(userAnswer, task) {
+    return evaluateMorphemes(userAnswer, task);
+  },
+};
+
+export const drillGenerators = [rus04Generator, rus05Generator, rus10Generator, rus11Generator];
+
+export default drillGenerators;

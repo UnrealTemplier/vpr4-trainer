@@ -20,7 +20,7 @@ const NUMBER_PATTERN = new RegExp(NUMBER_SOURCE, 'g');
 
 export const RUSSIAN_QA_THRESHOLDS = Object.freeze({
   minPart1: 10,
-  minPart2: 3,
+  minPart2: 6,
   minDrills: Object.freeze({
     stressWords: 80,
     phoneticSentences: 60,

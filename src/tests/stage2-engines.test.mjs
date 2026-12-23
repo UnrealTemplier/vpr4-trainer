@@ -121,7 +121,7 @@ test('банки загружаются один раз, геттеры филь
   const part1 = getPart1Variants({ verifiedOnly: true });
   const part2 = getPart2Variants({ verifiedOnly: true });
   assert.equal(part1.length, 10);
-  assert.equal(part2.length, 3);
+  assert.equal(part2.length, 6);
   assert.ok(part1.every((item) => item.verified === true));
   assert.ok(part2.every((item) => item.verified === true));
   const drills = getDrillsBank({ verifiedOnly: false });

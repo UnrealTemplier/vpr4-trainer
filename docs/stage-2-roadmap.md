@@ -52,9 +52,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2 (Русский язык ВПР-2027 + Кабинет родителя)
-- **Выполнено шагов:** 4 / 15
-- **Следующий шаг к выполнению:** Шаг 5
-- **Последний коммит этапа 2:** `stage-2/step-4`
+- **Выполнено шагов:** 5 / 15
+- **Следующий шаг к выполнению:** Шаг 6
+- **Последний коммит этапа 2:** `stage-2/step-5`
 
 ---
 
@@ -144,14 +144,14 @@ node src/qa-cli.mjs math
 
 ---
 
-### [ ] Шаг 5: Расширение `variants-part1.json` (10 верифицированных вариантов Ч. 1)
+### [x] Шаг 5: Расширение `variants-part1.json` (10 верифицированных вариантов Ч. 1)
 **Читать:** `docs/stage-2-task.md` §4.1; `src/data/russian/variants-part1.json`.
-- [ ] Сохранить эталонные варианты `p1_v01`–`p1_v03` (не удалять содержание).
-- [ ] Дописать **7 уникальных верифицированных вариантов** `p1_v04`–`p1_v10` (`verified: true`, `audioFile: null`, темы для 4 класса: природа, животные, времена года, походы, Волга / родной край, школа, ремёсла):
+- [x] Сохранить эталонные варианты `p1_v01`–`p1_v03` (не удалять содержание).
+- [x] Дописать **7 уникальных верифицированных вариантов** `p1_v04`–`p1_v10` (`verified: true`, `audioFile: null`, темы для 4 класса: природа, животные, времена года, походы, Волга / родной край, школа, ремёсла):
   - каждый диктант: **65–85 русских слов**, без дефисов, `fullText === sentences.map(s => s.text).join(' ')`, `chunks.join(' ') === sentence.text`, разбор ключевых `orthograms` и `punctograms`;
   - `task02`: `targetSentenceIndex` (1-based), `homogeneousWordIndices` (0-based, без пунктуации), `hints`, `explanation`;
   - `task03`: `tokens` — **только слова целевого предложения в том же порядке и регистре, без знаков препинания**, допустимые `role` и `pos`.
-- [ ] В `src/qa-cli.mjs` поднять `minPart1: 10`.
+- [x] В `src/qa-cli.mjs` поднять `minPart1: 10`.
 
 **Проверка Шага 5:**
 ```bash
@@ -359,3 +359,4 @@ go test ./src/server && go vet ./src/server
 - **Шаг 2 — 23.12.2026:** созданы `src/js/engine/dictation-grader.js` с экспортом `gradeDictation()` и `src/js/engine/russian-bank.js` с предзагрузкой банков, синхронными геттерами, фильтрацией `verified` и детерминированной `sampleUnique()`. Расширен `src/qa-cli.mjs`: добавлены режимы `math`, `russian`, номера `1..11` и запуск обоих предметов, стартовые `RUSSIAN_QA_THRESHOLDS`, проверки всех банковских инвариантов и условная проверка адаптеров при `checkAdapters: true`. Создан `src/tests/stage2-engines.test.mjs`. Данные эталонных банков не изменялись. Проверки: синтаксис — успешно; модульные тесты — 18/18 PASS, фонетические проверки — 12/12 PASS; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; `node src/qa-cli.mjs russian` — 89 записей, **100% PASS**; `node src/qa-cli.mjs 5` — PASS; полный запуск обоих предметов — PASS; все Node-тесты — 31/31 PASS. Коммит: `stage-2/step-2`.
 - **Шаг 3 — 23.12.2026:** расширен `src/data/russian/drills-bank.json`: `stressWords` — 80 уникальных верифицированных слов (добавлено 60), `phoneticSentences` — 60 уникальных предложений (добавлено 44; по 15 на каждый `trait`). Сохранены все стартовые записи; новые предложения прошли `validateTask05Item()` с запретом спорных дистракторов. В `src/qa-cli.mjs` подняты пороги `stressWords: 80` и `phoneticSentences: 60`; в `src/tests/stage2-engines.test.mjs` обновлены ожидания объёмов. Проверки: `node src/qa-cli.mjs russian` — 193 записи, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, PASS; модульные тесты — 18/18 PASS; `node --check src/qa-cli.mjs` и `git diff --check` — успешно. Коммит: `stage-2/step-3`.
 - **Шаг 4 — 23.12.2026:** расширен `src/data/russian/drills-bank.json`: в `lexicalPairs` добавлено 44 записи, теперь всего 60 слов, по 30 `synonym` и 30 `antonym`, у каждой записи 3–6 допустимых ответов; в `morphemeWords` добавлено 44 слова, теперь всего 60 уникальных записей с точной склейкой морфем и ровно одним корнем, включая нулевые окончания и альтернативные разборы; в `morphologyItems` добавлено 25 предложений, теперь всего 40 записей с балансом 14 `rus_12`, 13 `rus_13` и 13 `rus_14`. Все стартовые записи сохранены; у исходной записи «ранний» добавлен третий допустимый ответ для нового порога. В `src/qa-cli.mjs` подняты `minDrills` до `80 / 60 / 60 / 60 / 40`, включив проверки баланса по `mode` и `taskType`; в `src/tests/stage2-engines.test.mjs` обновлены ожидания объёмов. Проверки: `node src/qa-cli.mjs russian` — 306 записей, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; модульные тесты — 31/31 PASS; `node --check src/qa-cli.mjs` и `git diff --check` — успешно. Коммит: `stage-2/step-4`.
+- **Шаг 5 — 23.12.2026:** расширен `src/data/russian/variants-part1.json`: сохранены `p1_v01`–`p1_v03`, добавлены семь уникальных верифицированных вариантов `p1_v04`–`p1_v10` с диктантами на 65–68 слов и согласованными `task02`/`task03`. В `src/qa-cli.mjs` поднято `RUSSIAN_QA_THRESHOLDS.minPart1` до 10; в `src/tests/stage2-engines.test.mjs` обновлено ожидание объёма Части 1. Проверки: `node src/qa-cli.mjs russian` — 313 записей, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; все Node-тесты — 31/31 PASS; `node --check src/qa-cli.mjs` и `git diff --check` — успешно. Коммит: `stage-2/step-5`.

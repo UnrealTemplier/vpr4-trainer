@@ -19,7 +19,7 @@ const NUMBER_SOURCE = '[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?';
 const NUMBER_PATTERN = new RegExp(NUMBER_SOURCE, 'g');
 
 export const RUSSIAN_QA_THRESHOLDS = Object.freeze({
-  minPart1: 3,
+  minPart1: 10,
   minPart2: 3,
   minDrills: Object.freeze({
     stressWords: 80,

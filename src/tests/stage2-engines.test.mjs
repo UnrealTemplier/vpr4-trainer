@@ -125,8 +125,8 @@ test('банки загружаются один раз, геттеры филь
   assert.ok(part1.every((item) => item.verified === true));
   assert.ok(part2.every((item) => item.verified === true));
   const drills = getDrillsBank({ verifiedOnly: false });
-  assert.equal(drills.stressWords.length, 20);
-  assert.equal(drills.phoneticSentences.length, 16);
+  assert.equal(drills.stressWords.length, 80);
+  assert.equal(drills.phoneticSentences.length, 60);
   assert.equal(drills.lexicalPairs.length, 16);
   assert.equal(drills.morphemeWords.length, 16);
   assert.equal(drills.morphologyItems.length, 15);

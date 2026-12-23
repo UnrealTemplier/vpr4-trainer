@@ -52,9 +52,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2 (Русский язык ВПР-2027 + Кабинет родителя)
-- **Выполнено шагов:** 2 / 15
-- **Следующий шаг к выполнению:** Шаг 3
-- **Последний коммит этапа 2:** `stage-2/step-2`
+- **Выполнено шагов:** 3 / 15
+- **Следующий шаг к выполнению:** Шаг 4
+- **Последний коммит этапа 2:** `stage-2/step-3`
 
 ---
 
@@ -111,12 +111,12 @@ node src/qa-cli.mjs 5
 
 ---
 
-### [ ] Шаг 3: Расширение `drills-bank.json` (часть А: `stressWords` ≥ 80, `phoneticSentences` ≥ 60)
+### [x] Шаг 3: Расширение `drills-bank.json` (часть А: `stressWords` ≥ 80, `phoneticSentences` ≥ 60)
 **Читать:** `docs/stage-2-task.md` §4.3; `src/data/russian/drills-bank.json`.
-- [ ] Сохранить все стартовые записи в `src/data/russian/drills-bank.json` (не удалять и не переписывать без необходимости).
-- [ ] Расширить `stressWords` с 20 до **≥ 80 уникальных слов** из орфоэпического минимума 4 класса (`verified: true`, точный `stressIndex` на русскую гласную, понятный `hint`).
-- [ ] Расширить `phoneticSentences` с 16 до **≥ 60 уникальных предложений** (не менее **15** на каждый `trait`: `all_hard`, `all_soft`, `all_voiced`, `all_voiceless`), все строго проходят `validateTask05Item()`.
-- [ ] В `src/qa-cli.mjs` поднять пороги `stressWords: 80`, `phoneticSentences: 60` в `RUSSIAN_QA_THRESHOLDS`.
+- [x] Сохранить все стартовые записи в `src/data/russian/drills-bank.json` (не удалять и не переписывать без необходимости).
+- [x] Расширить `stressWords` с 20 до **≥ 80 уникальных слов** из орфоэпического минимума 4 класса (`verified: true`, точный `stressIndex` на русскую гласную, понятный `hint`).
+- [x] Расширить `phoneticSentences` с 16 до **≥ 60 уникальных предложений** (не менее **15** на каждый `trait`: `all_hard`, `all_soft`, `all_voiced`, `all_voiceless`), все строго проходят `validateTask05Item()`.
+- [x] В `src/qa-cli.mjs` поднять пороги `stressWords: 80`, `phoneticSentences: 60` в `RUSSIAN_QA_THRESHOLDS`.
 
 **Проверка Шага 3:**
 ```bash
@@ -357,3 +357,4 @@ go test ./src/server && go vet ./src/server
 
 - **Шаг 1 — 23.12.2026:** созданы конфигурация `src/config/russian-vpr2027.json`, каталоги `src/audio/russian/`, `src/js/generators/russian/` и `src/js/ui/views/parent/`; добавлены `src/js/state/migrations.js`, `src/js/state/parent-store.js` и тест `src/tests/stage2-state.test.mjs`. В `gamification.js` появились `MATH_TASK_IDS`, `RUSSIAN_TASK_IDS` и `ALL_TASK_IDS`, в `mastery.js` и `storage.js` поддержаны все 26 тем. Миграция сохраняет прогресс Этапа 1, а `parent-store.js` реализует PIN, очередь проверки, закреплённые темы, финализацию экзаменов и уведомления. Проверки: синтаксис — успешно; модульные тесты — 23/23 PASS; `node src/qa-cli.mjs` — 11 000 задач, **100% PASS**, код выхода 0. Коммит: `stage-2/step-1`.
 - **Шаг 2 — 23.12.2026:** созданы `src/js/engine/dictation-grader.js` с экспортом `gradeDictation()` и `src/js/engine/russian-bank.js` с предзагрузкой банков, синхронными геттерами, фильтрацией `verified` и детерминированной `sampleUnique()`. Расширен `src/qa-cli.mjs`: добавлены режимы `math`, `russian`, номера `1..11` и запуск обоих предметов, стартовые `RUSSIAN_QA_THRESHOLDS`, проверки всех банковских инвариантов и условная проверка адаптеров при `checkAdapters: true`. Создан `src/tests/stage2-engines.test.mjs`. Данные эталонных банков не изменялись. Проверки: синтаксис — успешно; модульные тесты — 18/18 PASS, фонетические проверки — 12/12 PASS; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; `node src/qa-cli.mjs russian` — 89 записей, **100% PASS**; `node src/qa-cli.mjs 5` — PASS; полный запуск обоих предметов — PASS; все Node-тесты — 31/31 PASS. Коммит: `stage-2/step-2`.
+- **Шаг 3 — 23.12.2026:** расширен `src/data/russian/drills-bank.json`: `stressWords` — 80 уникальных верифицированных слов (добавлено 60), `phoneticSentences` — 60 уникальных предложений (добавлено 44; по 15 на каждый `trait`). Сохранены все стартовые записи; новые предложения прошли `validateTask05Item()` с запретом спорных дистракторов. В `src/qa-cli.mjs` подняты пороги `stressWords: 80` и `phoneticSentences: 60`; в `src/tests/stage2-engines.test.mjs` обновлены ожидания объёмов. Проверки: `node src/qa-cli.mjs russian` — 193 записи, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, PASS; модульные тесты — 18/18 PASS; `node --check src/qa-cli.mjs` и `git diff --check` — успешно. Коммит: `stage-2/step-3`.

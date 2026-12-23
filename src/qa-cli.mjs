@@ -22,8 +22,8 @@ export const RUSSIAN_QA_THRESHOLDS = Object.freeze({
   minPart1: 3,
   minPart2: 3,
   minDrills: Object.freeze({
-    stressWords: 20,
-    phoneticSentences: 16,
+    stressWords: 80,
+    phoneticSentences: 60,
     lexicalPairs: 16,
     morphemeWords: 16,
     morphologyItems: 15,

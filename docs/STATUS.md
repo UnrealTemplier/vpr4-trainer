@@ -6,8 +6,8 @@
 ## 1. Краткое состояние
 
 - **Этап 1 завершён:** по плану в `docs/stage-1-roadmap.md` выполнены все 8 шагов. Реализованы математика ВПР, тренажёр, боевой экзамен, отчёты, компаньон и консольные проверки.
-- **Этап 2 начат по плану реализации:** в `docs/stage-2-roadmap.md` отмечен 1 шаг из 15. Выполнен **Шаг 1**; следующий шаг — **Шаг 2**.
-- В репозитории уже есть подготовительные материалы для Этапа 2: три JSON-банка в `src/data/russian/`, фонетический модуль `src/js/engine/phonetics-ru.js` и тест `src/tests/phonetics-ru.test.mjs`. Они не засчитываются как завершённые шаги: полные проверки этапа 2 ещё не реализованы, а частичная сверка от 22.12.2026 отражена ниже.
+- **Этап 2 начат по плану реализации:** в `docs/stage-2-roadmap.md` отмечены 2 шага из 15. Выполнены **Шаги 1–2**; следующий шаг — **Шаг 3**.
+- В репозитории уже есть подготовительные материалы для Этапа 2: три JSON-банка в `src/data/russian/`, фонетический модуль `src/js/engine/phonetics-ru.js` и тест `src/tests/phonetics-ru.test.mjs`. Они не засчитываются как завершённые шаги: финальные объёмы банков ещё не достигнуты, а частичная сверка от 22.12.2026 отражена ниже. Шаг 2 добавил автоматические проверки текущего содержимого.
 - Документация находится в каталоге `docs/`. Файл `CLAUDE.md` остаётся в корне проекта.
 - Перенос документации не относится к шагам Этапа 2 и не меняет статусы `[ ]` в плане реализации.
 - Локальный сервер на Go с встроенными ресурсами и платформенные исполняемые файлы реализованы как отдельная инфраструктурная работа; она не меняет статусы шагов Этапа 2.
@@ -70,20 +70,28 @@
 - Созданы каталоги `src/audio/russian/`, `src/js/generators/russian/` и `src/js/ui/views/parent/`; добавлен тест `src/tests/stage2-state.test.mjs`.
 - Проверки шага: синтаксис — успешно; `node --test src/tests/stage2-state.test.mjs src/tests/stage1-audit.test.mjs src/tests/phonetics-ru.test.mjs src/tests/server-status.test.mjs` — **23/23 PASS**; `node src/qa-cli.mjs` — **11 000 задач, 100% PASS**, код выхода 0. Коммит этапа: `stage-2/step-1`.
 
+### 3.4. Шаг 2 Этапа 2 — выполнен (23.12.2026)
+
+- Создан `src/js/engine/dictation-grader.js` с экспортом `gradeDictation()`: учитываются повторяющиеся ошибки, дедупликация по непустому `(type, ruleKey)` и таблицы К1/К2 из конфигурации.
+- Создан `src/js/engine/russian-bank.js`: браузерная загрузка через `fetch()`, Node-загрузка через динамический `node:fs/promises`, идемпотентная предзагрузка, синхронные геттеры с фильтром `verified` и детерминированная `sampleUnique()` через `rng.js`. Top-level импортов из `node:*` нет.
+- Расширен `src/qa-cli.mjs`: поддержаны режимы `math`, `russian`, номера `1..11` и запуск обоих предметов без аргументов. Добавлены `RUSSIAN_QA_THRESHOLDS`, `runRussianQa()` и проверки схемы, объёмов, согласованности текстов, ударений, фонетики, морфем, критериев, оценивания диктанта, покрытия и дублей. Проверка адаптеров остаётся отключённой стартовым флагом `checkAdapters: false`.
+- Создан `src/tests/stage2-engines.test.mjs` с граничными тестами оценивания, загрузки банков и семплирования. Эталонные JSON-данные и `phonetics-ru.js` не изменялись.
+- Проверки шага: синтаксис — успешно; указанный набор модульных тестов — **18/18 PASS**, фонетические проверки — **12/12 PASS**; `node src/qa-cli.mjs math` — **11 000 задач, 100% PASS**; `node src/qa-cli.mjs russian` — **89 записей, 100% PASS**; `node src/qa-cli.mjs 5` — PASS; полный запуск обоих предметов — PASS; все Node-тесты — **31/31 PASS**. Коммит этапа: `stage-2/step-2`.
+
 ## 4. Следующий шаг
 
-**Этап 2, Шаг 2: движки `dictation-grader.js`, `russian-bank.js` и расширение `src/qa-cli.mjs`.**
+**Этап 2, Шаг 3: расширение `drills-bank.json` (часть А: `stressWords` ≥ 80, `phoneticSentences` ≥ 60).**
 
-Источник: `docs/stage-2-roadmap.md`, раздел «Шаг 2».
+Источник: `docs/stage-2-roadmap.md`, раздел «Шаг 3».
 
 Необходимо выполнить следующее:
 
-1. Создать `src/js/engine/dictation-grader.js` с экспортом `gradeDictation(errors, scoringConfig)`: учёт повторяющихся ошибок, дедупликация по `(type, ruleKey)` и возврат К1, К2, суммарных баллов и количества ошибок.
-2. Создать `src/js/engine/russian-bank.js` с предзагрузкой JSON-банков, фильтрацией `verified: true`, синхронными геттерами и детерминированной выборкой без повторов через `src/js/engine/rng.js`. В браузере использовать `fetch()`, в Node — динамический импорт `node:fs/promises`.
-3. Расширить `src/qa-cli.mjs`: поддержать запуск без аргументов, режимы `math` и `russian`, проверку одного математического задания от 1 до 11 и стартовые пороги подготовительных банков.
-4. Создать `src/tests/stage2-engines.test.mjs` с граничными тестами оценивания диктанта, загрузки банков и детерминированной выборки.
+1. Сохранить все стартовые записи в `src/data/russian/drills-bank.json` без удаления и переписывания без необходимости.
+2. Расширить `stressWords` до не менее 80 уникальных верифицированных слов с точным `stressIndex` на русскую гласную и понятным `hint`.
+3. Расширить `phoneticSentences` до не менее 60 уникальных предложений, не менее 15 на каждый `trait`, все записи должны проходить `validateTask05Item()`.
+4. Поднять пороги `stressWords: 80` и `phoneticSentences: 60` в `RUSSIAN_QA_THRESHOLDS`.
 
-Проверки шага: `node --check src/js/engine/dictation-grader.js src/js/engine/russian-bank.js src/qa-cli.mjs`; `node --test src/tests/stage2-engines.test.mjs src/tests/stage2-state.test.mjs src/tests/phonetics-ru.test.mjs`; `node src/qa-cli.mjs math`; `node src/qa-cli.mjs russian`; `node src/qa-cli.mjs 5`. Ожидается **100% PASS** и код выхода `0`.
+Проверки шага: `node src/qa-cli.mjs russian`; `node src/qa-cli.mjs math`. Ожидается **100% PASS** и код выхода `0`.
 
 ### Дополнительные шаги по инфраструктуре
 
@@ -109,8 +117,8 @@
 | Шаг | Статус | Основное содержание |
 | --- | --- | --- |
 | 1 | `[x]` — выполнен | Конфиг `russian-vpr2027.json`, `ALL_TASK_IDS`, миграция `v1 -> v2`, `parent-store.js` и тесты `stage2-state.test.mjs`. |
-| 2 | `[ ]` — следующий | Движки `dictation-grader.js`, `russian-bank.js`, расширение `src/qa-cli.mjs` (`math`/`russian`/`1..11`) и тесты `stage2-engines.test.mjs`. |
-| 3 | `[ ]` | Расширение `drills-bank.json` (часть А): `stressWords` ≥ 80 и `phoneticSentences` ≥ 60 (≥ 15 на каждый `trait`). |
+| 2 | `[x]` — выполнен | Движки `dictation-grader.js`, `russian-bank.js`, расширение `src/qa-cli.mjs` (`math`/`russian`/`1..11`) и тесты `stage2-engines.test.mjs`. |
+| 3 | `[ ]` — следующий | Расширение `drills-bank.json` (часть А): `stressWords` ≥ 80 и `phoneticSentences` ≥ 60 (≥ 15 на каждый `trait`). |
 | 4 | `[ ]` | Расширение `drills-bank.json` (часть Б): `lexicalPairs` ≥ 60 (≥ 30/30), `morphemeWords` ≥ 60, `morphologyItems` ≥ 40. |
 | 5 | `[ ]` | Доводка `variants-part1.json` до 10 верифицированных вариантов (`p1_v01`–`p1_v10`). |
 | 6 | `[ ]` | Доводка `variants-part2.json` — партия 1 (`p2_v04`–`p2_v06`, итого 6 вариантов). |
@@ -128,8 +136,6 @@
 
 На момент обновления в репозитории ещё отсутствуют:
 
-- `src/js/engine/dictation-grader.js`;
-- `src/js/engine/russian-bank.js`;
 - адаптеры заданий в каталоге `src/js/generators/russian/`;
 - специализированные виджеты русского языка: `dictation-player.js`, `dictation-checker.js`, `stress-picker.js`, `morpheme-builder.js`, `sentence-markup.js`, `text-reader.js` и `rubric-checker.js`;
 - каталог `src/js/ui/views/parent/` для экранов кабинета родителя;

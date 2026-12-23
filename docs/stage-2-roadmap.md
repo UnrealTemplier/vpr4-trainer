@@ -52,9 +52,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2 (Русский язык ВПР-2027 + Кабинет родителя)
-- **Выполнено шагов:** 1 / 15
-- **Следующий шаг к выполнению:** Шаг 2
-- **Последний коммит этапа 2:** `stage-2/step-1`
+- **Выполнено шагов:** 2 / 15
+- **Следующий шаг к выполнению:** Шаг 3
+- **Последний коммит этапа 2:** `stage-2/step-2`
 
 ---
 
@@ -88,16 +88,16 @@ node src/qa-cli.mjs
 
 ---
 
-### [ ] Шаг 2: Движки `dictation-grader.js`, `russian-bank.js` и расширение `src/qa-cli.mjs`
+### [x] Шаг 2: Движки `dictation-grader.js`, `russian-bank.js` и расширение `src/qa-cli.mjs`
 **Читать:** `docs/stage-2-task.md` §§1.2, 3.2, 6.1; текущий `src/qa-cli.mjs`.
-- [ ] Создать `src/js/engine/dictation-grader.js`: экспорт `gradeDictation(errors, scoringConfig)` — учёт `isRepeated: true` (если все ошибки типа повторяющиеся, считается `1`; если есть обычная — повторные не штрафуют) и дедупликация по непустому `(type, ruleKey)`. Возврат `{ k1, k2, total, maxTotal: 7, spellingErrors, punctuationErrors, repeatedIgnored }`.
-- [ ] Создать `src/js/engine/russian-bank.js`: **без top-level `import` из `node:*`**. В браузере — `fetch()`, в Node — динамический `await import('node:fs/promises')`. Экспорты: `preloadRussianBanks()`, `isRussianBanksLoaded()`, `resetRussianBanksCache()`, `getRussianConfig()`, `getPart1Variants({ verifiedOnly })`, `getPart2Variants({ verifiedOnly })`, `getDrillsBank({ verifiedOnly })`, `sampleUnique(items, count, seed, salt)` (строго через `src/js/engine/rng.js`).
-- [ ] Расширить `src/qa-cli.mjs` (**без top-level `import` из `node:*`**):
+- [x] Создать `src/js/engine/dictation-grader.js`: экспорт `gradeDictation(errors, scoringConfig)` — учёт `isRepeated: true` (если все ошибки типа повторяющиеся, считается `1`; если есть обычная — повторные не штрафуют) и дедупликация по непустому `(type, ruleKey)`. Возврат `{ k1, k2, total, maxTotal: 7, spellingErrors, punctuationErrors, repeatedIgnored }`.
+- [x] Создать `src/js/engine/russian-bank.js`: **без top-level `import` из `node:*`**. В браузере — `fetch()`, в Node — динамический `await import('node:fs/promises')`. Экспорты: `preloadRussianBanks()`, `isRussianBanksLoaded()`, `resetRussianBanksCache()`, `getRussianConfig()`, `getPart1Variants({ verifiedOnly })`, `getPart2Variants({ verifiedOnly })`, `getDrillsBank({ verifiedOnly })`, `sampleUnique(items, count, seed, salt)` (строго через `src/js/engine/rng.js`).
+- [x] Расширить `src/qa-cli.mjs` (**без top-level `import` из `node:*`**):
   - поддержать аргументы: без аргументов (оба предмета), `math`, `russian`, `<1..11>` (одно математическое задание);
   - импортировать `validateTask05Item` напрямую из `./js/engine/phonetics-ru.js`;
   - добавить `RUSSIAN_QA_THRESHOLDS` (стартовые пороги под подготовительные банки: `minPart1: 3`, `minPart2: 3`, `minDrills: { stressWords: 20, phoneticSentences: 16, lexicalPairs: 16, morphemeWords: 16, morphologyItems: 15 }`, `checkAdapters: false`);
   - реализовать проверки всех 9 инвариантов из раздела 6.1 `docs/stage-2-task.md` (включая `task03.tokens` = только слова без знаков препинания, `chunks.join(' ') === sentence.text`, отсутствие дефисов в диктантах, проверку `dictation-grader.js`, проверку баланса/уникальности `drills-bank.json` когда пороги подняты).
-- [ ] Создать `src/tests/stage2-engines.test.mjs`: граничные тесты `gradeDictation()` (0..5+ ошибок, однотипные, `ruleKey`), тесты `preloadRussianBanks()` и детерминированного `sampleUnique()`.
+- [x] Создать `src/tests/stage2-engines.test.mjs`: граничные тесты `gradeDictation()` (0..5+ ошибок, однотипные, `ruleKey`), тесты `preloadRussianBanks()` и детерминированного `sampleUnique()`.
 
 **Проверка Шага 2:**
 ```bash
@@ -356,3 +356,4 @@ go test ./src/server && go vet ./src/server
 > Агент дописывает сюда короткую сводку после каждого завершённого шага, чтобы следующая сессия после `/clear` точно знала имена экспортов и принятые решения.
 
 - **Шаг 1 — 23.12.2026:** созданы конфигурация `src/config/russian-vpr2027.json`, каталоги `src/audio/russian/`, `src/js/generators/russian/` и `src/js/ui/views/parent/`; добавлены `src/js/state/migrations.js`, `src/js/state/parent-store.js` и тест `src/tests/stage2-state.test.mjs`. В `gamification.js` появились `MATH_TASK_IDS`, `RUSSIAN_TASK_IDS` и `ALL_TASK_IDS`, в `mastery.js` и `storage.js` поддержаны все 26 тем. Миграция сохраняет прогресс Этапа 1, а `parent-store.js` реализует PIN, очередь проверки, закреплённые темы, финализацию экзаменов и уведомления. Проверки: синтаксис — успешно; модульные тесты — 23/23 PASS; `node src/qa-cli.mjs` — 11 000 задач, **100% PASS**, код выхода 0. Коммит: `stage-2/step-1`.
+- **Шаг 2 — 23.12.2026:** созданы `src/js/engine/dictation-grader.js` с экспортом `gradeDictation()` и `src/js/engine/russian-bank.js` с предзагрузкой банков, синхронными геттерами, фильтрацией `verified` и детерминированной `sampleUnique()`. Расширен `src/qa-cli.mjs`: добавлены режимы `math`, `russian`, номера `1..11` и запуск обоих предметов, стартовые `RUSSIAN_QA_THRESHOLDS`, проверки всех банковских инвариантов и условная проверка адаптеров при `checkAdapters: true`. Создан `src/tests/stage2-engines.test.mjs`. Данные эталонных банков не изменялись. Проверки: синтаксис — успешно; модульные тесты — 18/18 PASS, фонетические проверки — 12/12 PASS; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; `node src/qa-cli.mjs russian` — 89 записей, **100% PASS**; `node src/qa-cli.mjs 5` — PASS; полный запуск обоих предметов — PASS; все Node-тесты — 31/31 PASS. Коммит: `stage-2/step-2`.

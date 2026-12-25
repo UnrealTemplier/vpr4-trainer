@@ -1778,3 +1778,28 @@
   align-self: center;
   font-size: var(--font-size-task);
 }
+
+/* Проверка работ в кабинете родителя */
+.review-queue__checker .dictation-checker,
+.review-queue__checker .rubric-checker {
+  width: 100%;
+}
+
+.review-queue__checker .dictation-checker__text,
+.review-queue__checker .rubric-checker__review {
+  min-width: 0;
+}
+
+.review-queue__checker .dictation-checker__comment,
+.review-queue__checker .rubric-checker__comment {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.review-queue__checker .rubric-checker__criterion {
+  grid-template-columns: minmax(0, 1fr) 150px;
+}
+
+.review-queue__checker .rubric-checker__actions {
+  justify-content: flex-start;
+}

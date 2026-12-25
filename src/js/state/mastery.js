@@ -9,6 +9,8 @@ export const MASTERY_LEVELS = Object.freeze([
 ]);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Тепловая карта показывает до 10 попыток, а расчёт мастерства использует последние 5.
+const RECENT_HISTORY_LIMIT = 10;
 
 function nonNegativeInteger(value, fallback = 0) {
   return Number.isInteger(value) && value >= 0 ? value : fallback;
@@ -75,7 +77,7 @@ function normalizeRecentDetails(rawDetails, history) {
 export function normalizeSkillState(raw = {}) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const history = Array.isArray(source.recentHistory)
-    ? source.recentHistory.slice(-5).map((value) => (value ? 1 : 0))
+    ? source.recentHistory.slice(-RECENT_HISTORY_LIMIT).map((value) => (value ? 1 : 0))
     : [];
   const skill = {
     masteryLevel: 0,
@@ -158,7 +160,7 @@ function applyResult(skill, result) {
   if (correct) {
     skill.correct += 1;
   }
-  skill.recentHistory = [...(skill.recentHistory ?? []), correct ? 1 : 0].slice(-5);
+  skill.recentHistory = [...(skill.recentHistory ?? []), correct ? 1 : 0].slice(-RECENT_HISTORY_LIMIT);
   skill.recentDetails = [
     ...(skill.recentDetails ?? []),
     { correct, hintsUsed, fullAnswerShown },

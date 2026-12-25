@@ -6,6 +6,7 @@ import {
 } from './state/storage.js';
 import { getLevelProgress } from './state/gamification.js';
 import { getRecommendationDetails } from './state/mastery.js';
+import { countPendingReviews, lockParent } from './state/parent-store.js';
 import { isRussianBanksLoaded, preloadRussianBanks } from './engine/russian-bank.js';
 import { pluralize } from './generators/math/validators.js';
 import { renderHome } from './ui/views/home.js';
@@ -15,6 +16,7 @@ import { renderAvatar } from './ui/views/avatar.js';
 import { renderExam } from './ui/views/exam.js';
 import { renderRussianExam } from './ui/views/russian-exam.js';
 import { renderExamReport } from './ui/views/exam-report.js';
+import { renderParent } from './ui/views/parent/parent-dashboard.js';
 import { createElement } from './ui/views/shared.js';
 import { startServerStatusMonitor } from './ui/server-status.js';
 
@@ -38,6 +40,13 @@ const LOAD_ICON_SVG = `
   <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M10 12.5V3.5m0 0L6.5 7M10 3.5 13.5 7"/>
     <path d="M4 13.5V15a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1.5"/>
+  </svg>
+`;
+
+const PARENT_LOCK_SVG = `
+  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="4" y="8.5" width="12" height="8.5" rx="2"/>
+    <path d="M7 8.5V6a3 3 0 0 1 6 0v2.5M10 12v2"/>
   </svg>
 `;
 
@@ -67,6 +76,9 @@ export function parseHash(hash = '') {
     }
     return { name: 'not-found', params };
   }
+  if (name === 'parent') {
+    return parts.length === 1 ? { name, params } : { name: 'not-found', params };
+  }
   if (name === 'report') {
     return { name, examId: parts[1] ?? '', params };
   }
@@ -85,6 +97,7 @@ function starsText(value) {
 function navTargetForRoute(routeName) {
   if (routeName === 'train') return 'home';
   if (routeName === 'report') return 'exam';
+  if (routeName === 'parent') return 'parent';
   return routeName;
 }
 
@@ -199,6 +212,8 @@ export function startApp() {
   const headerActions = root.querySelector('#header-actions');
   const storageStatus = root.querySelector('#storage-status');
   const navErrorsBadge = root.querySelector('#nav-errors-badge');
+  let parentButton = null;
+  let parentBadge = null;
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.accept = '.json,application/json';
@@ -246,6 +261,24 @@ export function startApp() {
       }
     }
 
+    const pendingReviews = countPendingReviews(state);
+    if (parentBadge) {
+      parentBadge.textContent = pendingReviews > 0 ? String(pendingReviews) : '';
+      parentBadge.hidden = pendingReviews === 0;
+    }
+    if (parentButton) {
+      parentButton.setAttribute(
+        'aria-label',
+        pendingReviews > 0
+          ? `Для родителей, непроверенных работ: ${pendingReviews}`
+          : 'Для родителей',
+      );
+      parentButton.classList.toggle(
+        'app-header__actions-button--active',
+        parseHash(window.location.hash).name === 'parent',
+      );
+    }
+
     const activeNav = navTargetForRoute(parseHash(window.location.hash).name);
     root.querySelectorAll('.app-header__nav a').forEach((link) => {
       const isCurrent = link.dataset.nav === activeNav;
@@ -283,7 +316,8 @@ export function startApp() {
     const russianReport = route.name === 'report'
       && (Array.isArray(state.examHistory) ? state.examHistory : [])
         .some((exam) => exam?.id === route.examId && exam?.subject === 'russian');
-    return route.subject === 'russian'
+    return route.name === 'parent'
+      || route.subject === 'russian'
       || route.params?.subject === 'russian'
       || russianReport
       || (route.name === 'train' && Number(route.taskNumber) > 11)
@@ -297,7 +331,7 @@ export function startApp() {
     main.replaceChildren();
     main.className = route.name === 'train' || (route.name === 'exam' && route.subject === 'russian')
       ? 'main-content main-content--trainer'
-      : 'main-content';
+      : (route.name === 'parent' ? 'main-content main-content--parent' : 'main-content');
     if (routeNeedsRussianBanks(route) && !isRussianBanksLoaded()) {
       if (russianBanksError) {
         const panel = createElement(document, 'section', 'panel');
@@ -364,9 +398,15 @@ export function startApp() {
           currentCleanup = renderExam(main, context);
         }
       }
+      else if (route.name === 'parent') {
+        const parentContext = Object.create(context);
+        parentContext.params = route.params;
+        currentCleanup = renderParent(main, parentContext);
+      }
       else if (route.name === 'report') currentCleanup = renderExamReport(main, context, route);
       else renderNotFound(main, route);
     } catch (error) {
+      if (route.name === 'parent') lockParent();
       main.replaceChildren();
       const panel = createElement(document, 'section', 'panel');
       panel.append(
@@ -381,6 +421,14 @@ export function startApp() {
     renderHeader();
     main.focus({ preventScroll: true });
   }
+
+  parentButton = document.createElement('button');
+  parentButton.type = 'button';
+  parentButton.className = 'secondary-button button--compact parent-header-button';
+  parentButton.innerHTML = `${PARENT_LOCK_SVG}<span>Для родителей</span><span class="nav-badge parent-header-button__badge" id="parent-review-badge" hidden></span>`;
+  parentButton.addEventListener('click', () => context.navigate('#/parent'));
+  parentBadge = parentButton.querySelector('#parent-review-badge');
+  headerActions.append(parentButton);
 
   const backupButton = document.createElement('button');
   backupButton.type = 'button';
@@ -420,6 +468,7 @@ export function startApp() {
     if (!file) return;
     try {
       state = await importStateFile(file);
+      lockParent();
       persistState();
       showStatus('Состояние загружено из JSON.');
       renderRoute();

@@ -33,7 +33,9 @@ test('маршруты сохраняют старые адреса и разб�
   });
   assert.equal(parseHash('#/exam/russian').name, 'not-found');
   assert.equal(parseHash('#/exam/russian/part1/extra').name, 'not-found');
-  assert.equal(parseHash('#/parent').name, 'not-found');
+  assert.deepEqual(parseHash('#/parent'), { name: 'parent', params: {} });
+  assert.deepEqual(parseHash('#/parent?tab=heatmap'), { name: 'parent', params: { tab: 'heatmap' } });
+  assert.equal(parseHash('#/parent/extra').name, 'not-found');
 });
 
 test('метаданные и ссылки различают математику и русский язык', () => {

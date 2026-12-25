@@ -319,6 +319,10 @@ summary:focus-visible {
 }
 
 /* Разделённый вид текста и заданий */
+.trainer-reading {
+  min-width: 0;
+}
+
 .text-reader__layout {
   display: grid;
   grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);

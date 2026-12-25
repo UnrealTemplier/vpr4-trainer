@@ -488,6 +488,53 @@
 
 /* ---------- Главная страница ---------- */
 
+.home-subject-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-lg);
+  padding: var(--spacing-md);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.home-subject-switch button {
+  min-height: 44px;
+}
+
+.home-subject-switch__future {
+  padding: var(--spacing-sm) var(--spacing-md);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.home-notification {
+  margin-bottom: var(--spacing-lg);
+}
+
+.home-notification button {
+  justify-self: start;
+}
+
+.summary-card--combined {
+  grid-column: 1 / -1;
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}
+
+.home-skills__part + .home-skills__part {
+  margin-top: var(--spacing-lg);
+}
+
+.home-skills__part-title {
+  margin: 0 0 var(--spacing-md);
+  color: var(--color-text);
+  font-size: var(--font-size-title);
+}
+
 .home-welcome {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;

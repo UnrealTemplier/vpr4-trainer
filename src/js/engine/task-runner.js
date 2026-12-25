@@ -1,4 +1,5 @@
 import { getGenerator } from '../generators/math/index.js';
+import { getRussianGenerator } from '../generators/russian/index.js';
 import { normalizeIntegerInput } from '../generators/math/validators.js';
 import {
   addErrorToQueue,
@@ -14,7 +15,15 @@ import {
 import { createSkillsState } from '../state/mastery.js';
 
 const TIME_PATTERN = /^(\d{1,2})\s*[:：]\s*(\d{1,2})$/;
-const HARD_TASK_NUMBERS = new Set([8, 10, 11]);
+const HARD_TASK_IDS = new Set([
+  'math_08',
+  'math_10',
+  'math_11',
+  'rus_03',
+  'rus_11',
+  'rus_12',
+  'rus_13',
+]);
 
 function isGeneratedTask(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value)
@@ -196,7 +205,7 @@ function defaultFeedback(points, maxPoints) {
 }
 
 export function evaluateTask(generator, secondArgument, thirdArgument, options = {}) {
-  const resolvedGenerator = resolveGenerator(generator);
+  const resolvedGenerator = resolveGenerator(generator, options);
   let task;
   let userAnswer;
   if (isGeneratedTask(thirdArgument) && !isGeneratedTask(secondArgument)) {
@@ -271,6 +280,7 @@ function applyStateResult(state, generator, task, evaluation, options) {
   ensureState(state, options.now);
   const taskId = generator.meta.id;
   const correct = evaluation.isFullCorrect;
+  const needsManualReview = evaluation.needsManualReview === true;
   const hintsUsed = options.hintsUsed;
   const fullAnswerShown = options.fullAnswerShown;
   const clearedBefore = Number(state.gamification.errorQueueClearedCount) || 0;
@@ -285,28 +295,34 @@ function applyStateResult(state, generator, task, evaluation, options) {
     subType: task.subType ?? '',
     sessionId: options.sessionId,
   };
-  if (options.mode === 'exam') {
-    recordExamResult(state, taskId, record);
-  } else {
-    recordTrainingResult(state, taskId, record);
-    if (!correct) {
-      addErrorToQueue(state, taskId, {
-        seed: task.seed ?? options.seed,
-        subType: task.subType ?? '',
-        failedAt: toDateKey(options.now),
-        fixesCount: 0,
-      });
+
+  // Ручная работа ещё не оценена: не засчитываем ошибку и не обнуляем серию.
+  if (!needsManualReview) {
+    if (options.mode === 'exam') {
+      recordExamResult(state, taskId, record);
+    } else {
+      recordTrainingResult(state, taskId, record);
+      if (!correct) {
+        addErrorToQueue(state, taskId, {
+          seed: task.seed ?? options.seed,
+          subType: task.subType ?? '',
+          failedAt: toDateKey(options.now),
+          fixesCount: 0,
+        });
+      }
     }
   }
   const errorCleared = (Number(state.gamification.errorQueueClearedCount) || 0) > clearedBefore;
-  state.gamification.noHintStreak = correct && hintsUsed === 0
-    ? (Number(state.gamification.noHintStreak) || 0) + 1
-    : 0;
+  if (!needsManualReview) {
+    state.gamification.noHintStreak = correct && hintsUsed === 0
+      ? (Number(state.gamification.noHintStreak) || 0) + 1
+      : 0;
+  }
   const previousBadges = new Set(state.gamification.badges ?? []);
   let xpAwarded = 0;
-  if (options.grantXp !== false && correct) {
+  if (!needsManualReview && options.grantXp !== false && correct) {
     if (hintsUsed === 0) {
-      const isHardTask = options.hardBonus !== false && HARD_TASK_NUMBERS.has(generator.meta.taskNumber);
+      const isHardTask = options.hardBonus !== false && HARD_TASK_IDS.has(taskId);
       xpAwarded = isHardTask ? XP_REWARDS.hardTaskWithoutHints : XP_REWARDS.correctWithoutHints;
     } else {
       xpAwarded = XP_REWARDS.correctWithHints;
@@ -314,7 +330,7 @@ function applyStateResult(state, generator, task, evaluation, options) {
     if (errorCleared) {
       xpAwarded += XP_REWARDS.errorWork;
     }
-  } else if (options.grantXp !== false && options.review === true && !correct) {
+  } else if (!needsManualReview && options.grantXp !== false && options.review === true && !correct) {
     xpAwarded = XP_REWARDS.incorrectWithReview;
   }
   if (xpAwarded > 0) {
@@ -331,23 +347,59 @@ function applyStateResult(state, generator, task, evaluation, options) {
   };
 }
 
-export function resolveGenerator(generatorOrNumber) {
+export function resolveGenerator(generatorOrNumber, options = {}) {
   if (generatorOrNumber && typeof generatorOrNumber.generate === 'function'
     && typeof generatorOrNumber.evaluate === 'function') {
     return generatorOrNumber;
   }
-  const generator = getGenerator(generatorOrNumber);
-  if (!generator) {
-    throw new Error(`Генератор «${generatorOrNumber}» не зарегистрирован.`);
+  const descriptor = generatorOrNumber && typeof generatorOrNumber === 'object'
+    && !Array.isArray(generatorOrNumber) ? generatorOrNumber : null;
+  const subject = options.subject ?? descriptor?.subject ?? null;
+  let value = descriptor
+    ? (descriptor.taskId ?? descriptor.id ?? descriptor.taskNumber)
+    : generatorOrNumber;
+  if (typeof value === 'string') {
+    const qualified = value.match(/^(math|russian):(\d+)$/);
+    if (qualified) {
+      value = Number(qualified[2]);
+      return resolveGenerator(value, { ...options, subject: qualified[1] });
+    }
   }
-  return generator;
+  if (subject && !['math', 'russian'].includes(subject)) {
+    throw new Error(`Предмет «${subject}» не поддерживается.`);
+  }
+  if (subject === 'russian' || (typeof value === 'string' && /^rus_\d+$/.test(value))) {
+    const generator = getRussianGenerator(value);
+    if (generator) return generator;
+  } else {
+    const generator = getGenerator(value);
+    if (generator) return generator;
+    if (!subject) {
+      const russianGenerator = getRussianGenerator(value);
+      if (russianGenerator) return russianGenerator;
+    }
+  }
+  throw new Error(`Генератор «${String(value ?? '')}» не зарегистрирован${subject ? ` для предмета ${subject}` : ''}.`);
 }
 
 export function runTask(options = {}) {
-  const generator = resolveGenerator(options.generator ?? options.taskNumber ?? options.taskId);
+  const generator = resolveGenerator(
+    options.generator ?? options.taskId ?? options.taskNumber,
+    { subject: options.subject },
+  );
   const seed = options.seed ?? 1;
   const difficulty = options.difficulty ?? 2;
-  const task = options.task ?? generator.generate(seed, difficulty);
+  const suppliedOptions = options.generateOptions && typeof options.generateOptions === 'object'
+    ? options.generateOptions
+    : {};
+  const generateOptions = {
+    ...suppliedOptions,
+    ...(options.mode === 'exam' || options.mode === 'training' ? { mode: options.mode } : {}),
+    ...(options.variant !== undefined ? { variant: options.variant } : {}),
+    ...(options.variantId !== undefined && options.variant === undefined ? { variant: options.variantId } : {}),
+    ...(options.item !== undefined ? { item: options.item } : {}),
+  };
+  const task = options.task ?? generator.generate(seed, difficulty, generateOptions);
   if (!isGeneratedTask(task)) {
     throw new TypeError('Метод generate() должен вернуть объект задачи.');
   }
@@ -393,11 +445,20 @@ function stateOrThrow(state) {
 export class TaskRunner {
   constructor(options = {}) {
     const settings = (options && typeof options.generate === 'function' ? { generator: options } : options) ?? {};
-    this.generator = settings.generator ? resolveGenerator(settings.generator) : null;
+    this.subject = settings.subject ?? null;
+    const generatorSource = settings.generator ?? settings.taskId ?? settings.taskNumber;
+    this.generator = generatorSource !== undefined && generatorSource !== null
+      ? resolveGenerator(generatorSource, { subject: this.subject })
+      : null;
     this.state = settings.state ?? null;
     this.mode = settings.mode === 'exam' ? 'exam' : 'training';
     this.now = settings.now ?? new Date();
     this.sessionId = settings.sessionId ?? 'default-session';
+    this.generateOptions = settings.generateOptions && typeof settings.generateOptions === 'object'
+      ? { ...settings.generateOptions }
+      : {};
+    this.variant = settings.variant ?? settings.variantId;
+    this.item = settings.item;
     this.task = null;
     this.seed = 1;
     this.difficulty = 2;
@@ -405,15 +466,28 @@ export class TaskRunner {
     this.lastResult = null;
   }
 
-  start(seed = 1, difficulty = 2) {
+  start(seed = 1, difficulty = 2, options = {}) {
     if (seed && typeof seed === 'object') {
+      options = { ...seed, ...options };
       difficulty = seed.difficulty ?? difficulty;
       seed = seed.seed ?? 1;
     }
     if (!this.generator) {
       throw new Error('Сначала передай генератор в конструктор TaskRunner.');
     }
-    this.task = this.generator.generate(seed, difficulty);
+    const suppliedOptions = options.generateOptions && typeof options.generateOptions === 'object'
+      ? options.generateOptions
+      : {};
+    const generateOptions = {
+      ...this.generateOptions,
+      ...suppliedOptions,
+      mode: options.mode ?? this.mode,
+      ...(this.variant !== undefined || options.variant !== undefined || options.variantId !== undefined
+        ? { variant: options.variant ?? options.variantId ?? this.variant }
+        : {}),
+      ...(this.item !== undefined || options.item !== undefined ? { item: options.item ?? this.item } : {}),
+    };
+    this.task = this.generator.generate(seed, difficulty, generateOptions);
     this.seed = this.task?.seed ?? seed;
     this.difficulty = this.task?.difficulty ?? difficulty;
     this.hintsUsed = 0;
@@ -436,7 +510,12 @@ export class TaskRunner {
 
   check(userAnswer, options = {}) {
     if (!this.task) {
-      this.start(options.seed ?? 1, options.difficulty ?? 2);
+      this.start(options.seed ?? 1, options.difficulty ?? 2, {
+        generateOptions: options.generateOptions,
+        variant: options.variant ?? options.variantId,
+        item: options.item,
+        mode: options.mode,
+      });
     }
     this.lastResult = runTask({
       generator: this.generator,

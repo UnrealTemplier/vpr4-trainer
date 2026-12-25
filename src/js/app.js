@@ -6,6 +6,7 @@ import {
 } from './state/storage.js';
 import { getLevelProgress } from './state/gamification.js';
 import { getRecommendationDetails } from './state/mastery.js';
+import { isRussianBanksLoaded, preloadRussianBanks } from './engine/russian-bank.js';
 import { pluralize } from './generators/math/validators.js';
 import { renderHome } from './ui/views/home.js';
 import { renderTrainer } from './ui/views/trainer.js';
@@ -46,8 +47,19 @@ export function parseHash(hash = '') {
   const params = Object.fromEntries(new URLSearchParams(query));
   const name = parts[0] || 'home';
   if (name === 'train') {
-    return { name, taskNumber: Number(parts[1]), params };
+    if (parts.length === 3 && ['math', 'russian'].includes(parts[1])) {
+      return { name, subject: parts[1], taskNumber: Number(parts[2]), params };
+    }
+    if (parts.length >= 3 || ['math', 'russian'].includes(parts[1])) {
+      return { name: 'not-found', params };
+    }
+    const rawTaskNumber = parts[1] ?? '';
+    if (/^rus_\d+$/.test(rawTaskNumber)) {
+      return { name, subject: 'russian', taskNumber: Number(rawTaskNumber.slice(4)), params };
+    }
+    return { name, taskNumber: Number(rawTaskNumber), params };
   }
+  if (name === 'exam' && parts.length > 1) return { name: 'not-found', params };
   if (name === 'report') {
     return { name, examId: parts[1] ?? '', params };
   }
@@ -90,6 +102,12 @@ export function startApp() {
   if (!root) throw new Error('В странице не найден элемент #app.');
   let state = loadState();
   let currentCleanup = null;
+  let russianBanksError = null;
+  let russianBanksLoading = false;
+  const russianBanksPromise = preloadRussianBanks();
+  russianBanksPromise.catch((error) => {
+    russianBanksError = error;
+  });
 
   root.innerHTML = `
     <div class="app-shell">
@@ -223,17 +241,62 @@ export function startApp() {
     },
   };
 
+  function routeNeedsRussianBanks(route) {
+    return route.subject === 'russian'
+      || route.params?.subject === 'russian'
+      || (route.name === 'train' && Number(route.taskNumber) > 11)
+      || (route.name === 'home' && state.settings?.activeSubject === 'russian');
+  }
+
   function renderRoute() {
     if (typeof currentCleanup === 'function') currentCleanup();
     currentCleanup = null;
     const route = parseHash(window.location.hash);
     main.replaceChildren();
     main.className = route.name === 'train' ? 'main-content main-content--trainer' : 'main-content';
+    if (routeNeedsRussianBanks(route) && !isRussianBanksLoaded()) {
+      if (russianBanksError) {
+        const panel = createElement(document, 'section', 'panel');
+        panel.append(
+          createElement(document, 'h1', '', 'Не удалось загрузить задания русского языка'),
+          createElement(document, 'p', '', russianBanksError.message ?? 'Попробуй обновить страницу.'),
+        );
+        const link = createElement(document, 'a', 'primary-button', 'На главную');
+        link.href = '#/home';
+        panel.append(link);
+        main.append(panel);
+      } else {
+        const panel = createElement(document, 'section', 'panel');
+        panel.append(
+          createElement(document, 'h1', '', 'Загрузка заданий'),
+          createElement(document, 'p', '', 'Загружаем банк заданий русского языка.'),
+        );
+        main.append(panel);
+        if (!russianBanksLoading) {
+          russianBanksLoading = true;
+          russianBanksPromise.then(
+            () => {
+              russianBanksLoading = false;
+              if (routeNeedsRussianBanks(parseHash(window.location.hash))) renderRoute();
+            },
+            (error) => {
+              russianBanksLoading = false;
+              russianBanksError = error;
+              if (routeNeedsRussianBanks(parseHash(window.location.hash))) renderRoute();
+            },
+          );
+        }
+      }
+      renderHeader();
+      main.focus({ preventScroll: true });
+      return;
+    }
     try {
       if (route.name === 'home') currentCleanup = renderHome(main, context);
       else if (route.name === 'train') {
         const trainerContext = Object.create(context);
         trainerContext.taskNumber = route.taskNumber;
+        trainerContext.subject = route.subject;
         trainerContext.params = route.params;
         currentCleanup = renderTrainer(main, trainerContext);
       }
@@ -263,11 +326,25 @@ export function startApp() {
   backupButton.className = 'secondary-button button--compact';
   backupButton.innerHTML = `${SAVE_ICON_SVG}<span>Сохранить прогресс</span>`;
   backupButton.addEventListener('click', () => {
+    const hadSettings = Boolean(state.settings);
+    const previousBackupAt = state.settings?.lastBackupAt ?? null;
+    const restoreBackupDate = () => {
+      if (!state.settings) state.settings = {};
+      state.settings.lastBackupAt = previousBackupAt;
+      if (!hadSettings) delete state.settings;
+    };
     try {
-      persistState();
+      if (!state.settings) state.settings = {};
+      state.settings.lastBackupAt = new Date().toISOString();
+      if (!persistState()) {
+        restoreBackupDate();
+        return;
+      }
       downloadState(state);
       showStatus('JSON-файл сформирован. Скачивание начато; проверьте загрузки в браузере.');
     } catch (error) {
+      restoreBackupDate();
+      persistState();
       showStatus(`Не удалось скачать копию: ${error.message}`, 'error');
     }
   });

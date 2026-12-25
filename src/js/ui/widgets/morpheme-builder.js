@@ -266,8 +266,10 @@ export class MorphemeBuilder {
     toolbar.append(zero);
     const wordArea = this.renderWordArea();
     const actions = makeElement(this.document, 'div', 'morpheme-builder__actions');
+    if (this.options.showCheckButton !== false) {
+      actions.append(makeButton(this.document, 'primary-button button--compact', 'Проверить', 'check'));
+    }
     actions.append(
-      makeButton(this.document, 'primary-button button--compact', 'Проверить', 'check'),
       makeButton(this.document, 'secondary-button button--compact', 'Сбросить', 'reset'),
     );
     if (this.canShowReference()) {

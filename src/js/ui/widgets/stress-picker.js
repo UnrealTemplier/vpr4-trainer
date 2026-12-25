@@ -128,8 +128,10 @@ export class StressPicker {
     this.words.forEach((entry, wordIndex) => grid.append(this.renderWordCard(entry, wordIndex)));
 
     const actions = makeElement(this.document, 'div', 'stress-picker__actions');
+    if (this.options.showCheckButton !== false) {
+      actions.append(this.makeButton('check', 'Проверить', 'primary-button'));
+    }
     actions.append(
-      this.makeButton('check', 'Проверить', 'primary-button'),
       this.makeButton('reset', 'Сбросить', 'secondary-button'),
       this.makeButton('toggle-hints', this.hintsVisible ? 'Скрыть подсказки' : 'Показать подсказки', 'secondary-button'),
     );

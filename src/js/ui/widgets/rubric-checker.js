@@ -223,10 +223,10 @@ export class RubricChecker {
     }
 
     const actions = makeElement(this.document, 'div', 'rubric-checker__actions');
-    actions.append(
-      this.makeButton('complete', 'Готово', 'primary-button'),
-      this.makeButton('parent', 'Отправить в Кабинет родителя', 'secondary-button'),
-    );
+    actions.append(this.makeButton('complete', 'Готово', 'primary-button'));
+    if (this.options.showParentButton !== false) {
+      actions.append(this.makeButton('parent', 'Отправить в Кабинет родителя', 'secondary-button'));
+    }
     if (this.mode !== 'exam' && this.options.selfCheck !== false && this.sampleAnswer) {
       actions.append(this.makeButton('self-check', 'Самопроверка по критериям', 'secondary-button'));
     }

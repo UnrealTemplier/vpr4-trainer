@@ -1,15 +1,20 @@
 import { runTask } from '../../engine/task-runner.js';
 import { getGenerator } from '../../generators/math/index.js';
+import { getRussianGenerator } from '../../generators/russian/index.js';
 import { pluralize } from '../../generators/math/validators.js';
 import { getBadgeDefinition } from '../../state/gamification.js';
+import { enqueueReviewItem } from '../../state/parent-store.js';
 import { createInputRenderer, isEmptyAnswer } from '../widgets/input-renderer.js';
 import { createScratchpad } from '../widgets/scratchpad.js';
+import { createTextReader } from '../widgets/text-reader.js';
 import {
   createElement,
   formatAnswer,
   hasNumberedSteps,
   makeTaskLink,
   resolveContainer,
+  subjectFromTaskId,
+  taskNumberFromId,
 } from './shared.js';
 
 const SCRATCHPAD_TASKS = new Set([3, 7, 8, 11]);
@@ -49,14 +54,15 @@ function navigate(context, hash) {
   }
 }
 
-function renderInvalidTask(root, taskNumber) {
+function renderInvalidTask(root, taskNumber, subject) {
   const document = root.ownerDocument;
   root.replaceChildren();
   const panel = createElement(document, 'section', 'panel');
   const numberLabel = Number.isInteger(taskNumber) ? `задания №${taskNumber}` : 'такого задания';
+  const maximum = subject === 'russian' ? 15 : 11;
   panel.append(
     createElement(document, 'h1', '', 'Задание не найдено'),
-    createElement(document, 'p', '', `В реестре нет ${numberLabel}. Выбирай номер от 1 до 11.`),
+    createElement(document, 'p', '', `В реестре нет ${numberLabel}. Выбирай номер от 1 до ${maximum}.`),
   );
   const link = createElement(document, 'a', 'primary-button', 'Вернуться на главную');
   link.href = '#/home';
@@ -64,21 +70,37 @@ function renderInvalidTask(root, taskNumber) {
   root.append(panel);
 }
 
+function taskLinkParams(params, seed, difficulty) {
+  const result = { seed, difficulty };
+  const variant = params?.variant ?? params?.variantId;
+  if (variant) result.variant = variant;
+  return result;
+}
+
 export function renderTrainer(container, context) {
   const root = resolveContainer(container);
   const document = root.ownerDocument;
-  const taskNumber = Number(context.taskNumber ?? context.params?.taskNumber);
-  const generator = getGenerator(taskNumber);
+  const params = context.params ?? {};
+  const rawTask = context.taskNumber ?? context.taskId ?? params.taskNumber ?? params.taskNum;
+  const taskNumber = typeof rawTask === 'string' && /^rus_\d+$/.test(rawTask)
+    ? taskNumberFromId(rawTask)
+    : Number(rawTask);
+  const subject = context.subject ?? params.subject ?? subjectFromTaskId(rawTask)
+    ?? (Number.isInteger(taskNumber) && taskNumber > 11 ? 'russian' : 'math');
+  const generator = subject === 'russian' ? getRussianGenerator(taskNumber) : getGenerator(taskNumber);
   if (!generator) {
-    renderInvalidTask(root, taskNumber);
+    renderInvalidTask(root, taskNumber, subject);
     return null;
   }
-  const params = context.params ?? {};
   const initialSeed = validSeed(params.seed, Date.now() % 2147483647);
   const initialDifficulty = validDifficulty(params.difficulty);
+  const generateOptions = { mode: 'training' };
+  const suppliedVariant = params.variant ?? params.variantId;
+  if (suppliedVariant) generateOptions.variant = suppliedVariant;
+  if (params.item) generateOptions.item = params.item;
   let task;
   try {
-    task = generator.generate(initialSeed, initialDifficulty);
+    task = generator.generate(initialSeed, initialDifficulty, generateOptions);
   } catch (error) {
     root.replaceChildren();
     const panel = createElement(document, 'section', 'panel');
@@ -94,11 +116,24 @@ export function renderTrainer(container, context) {
   }
 
   root.replaceChildren();
-  const sessionId = `training_${taskNumber}_${task.seed}_${Date.now()}`;
+  const sessionId = `training_${task.id}_${task.seed}_${Date.now()}`;
   const isReview = params.review === '1' || params.review === 'true';
-  const hasScratchpad = SCRATCHPAD_TASKS.has(taskNumber) || task.inputSchema?.scratchpad === true;
+  const hasScratchpad = subject === 'math'
+    && (SCRATCHPAD_TASKS.has(taskNumber) || task.inputSchema?.scratchpad === true);
+  const hasReadingText = subject === 'russian' && Boolean(task.readingText);
+  const isManual = generator.meta.checkType === 'manual' || task.checkType === 'manual';
+  const isHybrid = generator.meta.checkType === 'hybrid' || task.checkType === 'hybrid';
+  const isRubric = task.widgetType === 'rubric_text' || task.widgetType === 'rubric_plan';
+  const highlightStore = context.trainingHighlights && typeof context.trainingHighlights === 'object'
+    ? context.trainingHighlights
+    : (context.trainingHighlights = {});
+  let highlights = Array.isArray(highlightStore[task.id]) ? [...highlightStore[task.id]] : [];
+  let result = null;
+  let pendingReview = null;
+  let parentSubmitted = false;
+  let hintsUsed = 0;
+  let draftAnswer = null;
 
-  /* Верхняя панель навигации и сложности */
   const topbar = createElement(document, 'div', 'trainer-topbar');
   const navigation = createElement(document, 'nav', 'trainer-navigation');
   navigation.setAttribute('aria-label', 'Навигация по тренировке');
@@ -124,7 +159,6 @@ export function renderTrainer(container, context) {
   topbar.append(navigation, difficultyLabel);
   root.append(topbar);
 
-  /* Карточка условия */
   const taskCard = createElement(document, 'article', 'task-card trainer-task');
   const taskHeader = createElement(document, 'div', 'task-card__header');
   const taskHeading = createElement(document, 'div', 'task-card__heading');
@@ -152,9 +186,7 @@ export function renderTrainer(container, context) {
     visual.innerHTML = task.visualSvg;
     taskCard.append(visual);
   }
-  root.append(taskCard);
 
-  /* Карточка ответа */
   const answerPanel = createElement(document, 'section', 'panel trainer-answer');
   const answerHeader = createElement(document, 'div', 'trainer-answer__header');
   answerHeader.append(createElement(document, 'h2', '', 'Твой ответ'));
@@ -163,7 +195,7 @@ export function renderTrainer(container, context) {
   answerPanel.append(answerHeader);
 
   const inputHost = createElement(document, 'div', 'trainer-input');
-  answerPanel.append(inputHost);
+  if (!hasReadingText) answerPanel.append(inputHost);
 
   const actions = createElement(document, 'div', 'trainer-actions');
   const checkButton = document.createElement('button');
@@ -171,14 +203,25 @@ export function renderTrainer(container, context) {
   checkButton.className = 'primary-button';
   checkButton.dataset.trainerAction = 'check';
   checkButton.textContent = 'Проверить';
+  checkButton.hidden = isManual;
   const hintButton = document.createElement('button');
   hintButton.type = 'button';
   hintButton.className = 'secondary-button';
   hintButton.dataset.trainerAction = 'hint';
+  const parentButton = document.createElement('button');
+  parentButton.type = 'button';
+  parentButton.className = 'secondary-button';
+  parentButton.dataset.trainerAction = 'parent';
+  parentButton.textContent = 'Отправить на проверку родителю';
+  parentButton.hidden = task.id === 'rus_01' || isHybrid || !isManual;
   const nextLink = createElement(document, 'a', 'primary-button trainer-next-link', 'Следующая задача →');
   nextLink.hidden = true;
-  nextLink.href = makeTaskLink(taskNumber, { seed: nextSeed(task.seed), difficulty: task.difficulty });
-  actions.append(checkButton, hintButton, nextLink);
+  nextLink.href = makeTaskLink(
+    taskNumber,
+    taskLinkParams(params, nextSeed(task.seed), task.difficulty),
+    subject,
+  );
+  actions.append(checkButton, hintButton, parentButton, nextLink);
   answerPanel.append(actions);
 
   const hintsHost = createElement(document, 'div', 'trainer-hints');
@@ -194,14 +237,70 @@ export function renderTrainer(container, context) {
   const solution = createElement(document, 'div', 'trainer-solution');
   solution.hidden = true;
   answerPanel.append(solution);
-  root.append(answerPanel);
 
-  const inputRenderer = createInputRenderer(inputHost, task);
+  function onDraftChange(value) {
+    draftAnswer = value;
+    if (pendingReview && task.id === 'rus_10') {
+      pendingReview = null;
+      parentButton.hidden = true;
+      feedback.hidden = true;
+    }
+  }
+
+  const inputRenderer = createInputRenderer(inputHost, task, {
+    mode: 'training',
+    showParentButton: false,
+    showCheckButton: false,
+    onChange: onDraftChange,
+    ...(task.id === 'rus_01' ? {
+      onComplete: (value) => {
+        draftAnswer = value;
+        if (!parentSubmitted) {
+          parentButton.hidden = false;
+          parentButton.disabled = false;
+          feedback.className = 'trainer-feedback trainer-feedback--partial';
+          feedback.textContent = 'Диктант записан в тетради. Отправь работу на проверку родителю.';
+          feedback.hidden = false;
+        }
+      },
+    } : {}),
+    ...(isRubric ? {
+      onReview: (review) => completeSelfCheck(review),
+      onSelfCheckOpen: (answer) => {
+        draftAnswer = answer;
+        parentButton.hidden = true;
+      },
+    } : {}),
+  });
   const scratchpad = hasScratchpad
     ? createScratchpad(scratchpadHost, { taskId: task.id, seed: task.seed })
     : null;
-  let hintsUsed = 0;
-  let result = null;
+
+  let textReader = null;
+  if (hasReadingText) {
+    const readerHost = createElement(document, 'div', 'trainer-reading');
+    textReader = createTextReader(readerHost, {
+      task,
+      tasks: [task],
+      readingText: task.readingText,
+      title: generator.meta.title,
+      highlights,
+      onHighlightsChange: (next) => {
+        highlights = [...next];
+        highlightStore[task.id] = highlights;
+        if (context.state?.activeExam?.subject === 'russian') {
+          context.state.activeExam.highlights = highlights;
+        }
+      },
+      renderTask: (host) => {
+        host.append(taskCard, inputHost);
+      },
+    });
+    root.append(readerHost);
+  } else {
+    root.append(taskCard);
+  }
+  root.append(answerPanel);
 
   function updateHintButton() {
     const hints = Array.isArray(task.hints) ? task.hints : [];
@@ -213,7 +312,7 @@ export function renderTrainer(container, context) {
     hintButton.textContent = hintsUsed < hints.length
       ? `Подсказка (${hintsUsed + 1}/${hints.length})`
       : 'Все подсказки показаны';
-    hintButton.disabled = hintsUsed >= hints.length || Boolean(result);
+    hintButton.disabled = hintsUsed >= hints.length || Boolean(result) || parentSubmitted;
   }
 
   function renderHints() {
@@ -261,6 +360,7 @@ export function renderTrainer(container, context) {
   }
 
   function showResult(answer, starsBefore) {
+    if (!result || result.needsManualReview === true) return;
     const fullCorrect = result.isFullCorrect;
     const partial = result.points > 0 && !fullCorrect;
     feedback.className = `trainer-feedback trainer-feedback--${fullCorrect ? 'success' : partial ? 'partial' : 'error'}`;
@@ -268,12 +368,12 @@ export function renderTrainer(container, context) {
     feedback.hidden = false;
     solution.replaceChildren();
     solution.append(
-      createElement(document, 'h3', 'trainer-solution__title', 'Разбор решения'),
+      createElement(document, 'h3', 'trainer-solution__title', subject === 'russian' ? 'Разбор' : 'Разбор решения'),
       createElement(
         document,
         'p',
         'trainer-solution__answer',
-        `Эталонный ответ: ${formatAnswer(task.correctAnswer)}`,
+        `Эталонный ответ: ${formatAnswer(task.correctAnswer, task)}`,
       ),
     );
     const list = document.createElement('ol');
@@ -294,17 +394,63 @@ export function renderTrainer(container, context) {
     inputRenderer.showSolution(task, answer);
     checkButton.disabled = true;
     hintButton.disabled = true;
+    parentButton.hidden = true;
     difficultySelect.disabled = true;
     nextLink.hidden = false;
+    updateHintButton();
     showRewards(starsBefore);
   }
 
+  function showPendingManual(evaluation) {
+    pendingReview = evaluation;
+    feedback.className = 'trainer-feedback trainer-feedback--partial';
+    feedback.textContent = `${evaluation.feedback} Можно отправить ответ на проверку родителю.`;
+    feedback.hidden = false;
+    parentButton.hidden = false;
+    parentButton.disabled = false;
+    nextLink.hidden = true;
+  }
+
+  function saveEvaluatedAnswer(answer, starsBefore, shouldReview) {
+    const canSave = Boolean(context.state && typeof context.save === 'function');
+    result = runTask({
+      generator,
+      task,
+      userAnswer: answer,
+      state: canSave ? context.state : undefined,
+      updateState: canSave,
+      normalize: false,
+      hintsUsed,
+      fullAnswerShown: shouldReview,
+      review: shouldReview,
+      hardBonus: true,
+      seed: task.seed,
+      difficulty: task.difficulty,
+      sessionId,
+      now: new Date(),
+    });
+    let saved = true;
+    if (canSave) {
+      saved = context.save() !== false;
+      context.refreshHeader?.();
+    }
+    showResult(answer, starsBefore);
+    if (!saved) {
+      feedback.className = 'trainer-feedback trainer-feedback--error';
+      feedback.textContent = 'Ответ проверен, но не сохранён. Проверь доступность хранилища и попробуй ещё раз.';
+      feedback.hidden = false;
+    }
+  }
+
   function checkAnswer() {
-    if (result) return;
+    if (result || parentSubmitted) return;
     const answer = inputRenderer.getValue();
+    draftAnswer = answer;
     if (isEmptyAnswer(answer)) {
       feedback.className = 'trainer-feedback trainer-feedback--error';
-      feedback.textContent = 'Сначала впиши ответ или построй фигуру на сетке.';
+      feedback.textContent = subject === 'russian'
+        ? 'Сначала выполни задание или отметь ответ в тетради.'
+        : 'Сначала впиши ответ или построй фигуру на сетке.';
       feedback.hidden = false;
       inputRenderer.focusFirst();
       return;
@@ -321,29 +467,11 @@ export function renderTrainer(container, context) {
         seed: task.seed,
         difficulty: task.difficulty,
       });
-      const shouldReview = !preview.isFullCorrect;
-      const canSave = Boolean(context.state && typeof context.save === 'function');
-      result = runTask({
-        generator,
-        task,
-        userAnswer: answer,
-        state: canSave ? context.state : undefined,
-        updateState: canSave,
-        normalize: false,
-        hintsUsed,
-        fullAnswerShown: shouldReview,
-        review: shouldReview,
-        hardBonus: true,
-        seed: task.seed,
-        difficulty: task.difficulty,
-        sessionId,
-        now: new Date(),
-      });
-      if (canSave) {
-        context.save();
-        context.refreshHeader?.();
+      if (preview.needsManualReview === true) {
+        showPendingManual(preview);
+        return;
       }
-      showResult(answer, starsBefore);
+      saveEvaluatedAnswer(answer, starsBefore, !preview.isFullCorrect);
     } catch (error) {
       feedback.className = 'trainer-feedback trainer-feedback--error';
       feedback.textContent = `Не удалось проверить ответ: ${error.message ?? 'попробуй ещё раз.'}`;
@@ -351,10 +479,107 @@ export function renderTrainer(container, context) {
     }
   }
 
+  function completeSelfCheck(review) {
+    if (result || parentSubmitted) return;
+    const starsBefore = Number(context.state?.gamification?.stars) || 0;
+    try {
+      const preview = runTask({
+        generator,
+        task,
+        userAnswer: review,
+        updateState: false,
+        normalize: false,
+        hintsUsed,
+        seed: task.seed,
+        difficulty: task.difficulty,
+      });
+      if (preview.needsManualReview === true) {
+        showPendingManual(preview);
+        return;
+      }
+      saveEvaluatedAnswer(review, starsBefore, !preview.isFullCorrect);
+    } catch (error) {
+      feedback.className = 'trainer-feedback trainer-feedback--error';
+      feedback.textContent = `Не удалось сохранить самопроверку: ${error.message ?? 'попробуй ещё раз.'}`;
+      feedback.hidden = false;
+    }
+  }
+
+  function submitToParent() {
+    if (parentSubmitted) return;
+    const answer = inputRenderer.getValue();
+    draftAnswer = answer;
+    if (isEmptyAnswer(answer)) {
+      feedback.className = 'trainer-feedback trainer-feedback--error';
+      feedback.textContent = 'Сначала выполни задание или отметь ответ в тетради.';
+      feedback.hidden = false;
+      inputRenderer.focusFirst();
+      return;
+    }
+    if (!context.state || typeof context.save !== 'function') {
+      feedback.className = 'trainer-feedback trainer-feedback--error';
+      feedback.textContent = 'Не удалось сохранить ответ: состояние приложения недоступно.';
+      feedback.hidden = false;
+      return;
+    }
+    try {
+      const state = context.state;
+      const now = new Date();
+      const existing = (Array.isArray(state.reviewQueue) ? state.reviewQueue : [])
+        .find((entry) => entry?.trainingSessionId === sessionId && entry?.status === 'pending');
+      const payload = {
+        taskId: generator.meta.id,
+        variantId: task.variantId ?? null,
+        source: 'training',
+        trainingSessionId: sessionId,
+        studentSubmission: answer,
+        task,
+        createdAt: now,
+      };
+      if (existing) {
+        existing.studentSubmission = answer;
+        existing.task = task;
+        existing.status = 'pending';
+      } else {
+        enqueueReviewItem(state, payload, now);
+      }
+      const saved = context.save();
+      if (saved === false) {
+        feedback.className = 'trainer-feedback trainer-feedback--error';
+        feedback.textContent = 'Не удалось сохранить ответ. Проверь доступность хранилища и попробуй ещё раз.';
+        feedback.hidden = false;
+        context.refreshHeader?.();
+        return;
+      }
+      parentSubmitted = true;
+      pendingReview = null;
+      inputRenderer.setDisabled(true);
+      checkButton.disabled = true;
+      hintButton.disabled = true;
+      difficultySelect.disabled = true;
+      parentButton.disabled = true;
+      parentButton.textContent = 'Отправлено на проверку';
+      nextLink.hidden = false;
+      feedback.className = 'trainer-feedback trainer-feedback--partial';
+      feedback.textContent = 'Ответ отправлен в Кабинет родителя. Ожидает проверки.';
+      feedback.hidden = false;
+      context.refreshHeader?.();
+      updateHintButton();
+    } catch (error) {
+      feedback.className = 'trainer-feedback trainer-feedback--error';
+      feedback.textContent = `Не удалось отправить ответ: ${error.message ?? 'попробуй ещё раз.'}`;
+      feedback.hidden = false;
+    }
+  }
+
   function onClick(event) {
+    const backButton = event.target?.closest?.('[data-action="back-answer"]');
+    if (backButton && root.contains(backButton) && isRubric && !result && !parentSubmitted) {
+      parentButton.hidden = false;
+    }
     const button = event.target?.closest?.('[data-trainer-action]');
     if (!button || button.tagName !== 'BUTTON' || !root.contains(button)) return;
-    if (button.dataset.trainerAction === 'hint' && !result) {
+    if (button.dataset.trainerAction === 'hint' && !result && !parentSubmitted) {
       const hints = Array.isArray(task.hints) ? task.hints : [];
       if (hintsUsed < hints.length) {
         hintsUsed += 1;
@@ -362,19 +587,17 @@ export function renderTrainer(container, context) {
       }
     }
     if (button.dataset.trainerAction === 'check') checkAnswer();
+    if (button.dataset.trainerAction === 'parent') submitToParent();
   }
 
   function onChange(event) {
     const select = event.target?.closest?.('select[data-trainer-action="difficulty"]');
-    if (!select || !root.contains(select) || result) return;
-    navigate(context, makeTaskLink(taskNumber, {
-      seed: nextSeed(task.seed),
-      difficulty: validDifficulty(select.value),
-    }));
+    if (!select || !root.contains(select) || result || parentSubmitted) return;
+    navigate(context, makeTaskLink(taskNumber, taskLinkParams(params, nextSeed(task.seed), validDifficulty(select.value)), subject));
   }
 
   function onKeyDown(event) {
-    if (event.key !== 'Enter' || result) return;
+    if (event.key !== 'Enter' || result || parentSubmitted || checkButton.hidden) return;
     const target = event.target;
     if (!target || target.tagName !== 'INPUT' || !inputHost.contains(target)) return;
     event.preventDefault();
@@ -389,6 +612,7 @@ export function renderTrainer(container, context) {
     root.removeEventListener('click', onClick);
     root.removeEventListener('change', onChange);
     root.removeEventListener('keydown', onKeyDown);
+    textReader?.destroy();
     inputRenderer.destroy();
     scratchpad?.destroy();
   };

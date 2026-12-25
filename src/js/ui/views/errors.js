@@ -4,6 +4,7 @@ import {
   getTaskMeta,
   makeTaskLink,
   resolveContainer,
+  subjectFromTaskId,
   taskNumberFromId,
 } from './shared.js';
 
@@ -12,6 +13,10 @@ function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
   return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).format(date);
+}
+
+function subjectLabel(subject) {
+  return subject === 'russian' ? 'Русский язык' : 'Математика';
 }
 
 export function renderErrors(container, context) {
@@ -28,7 +33,7 @@ export function renderErrors(container, context) {
       document,
       'p',
       '',
-      'Здесь собраны темы, которые стоит закрепить. После двух верных решений в разные дни задача исчезнет из очереди.',
+      'Здесь собраны темы математики и русского языка, которые стоит закрепить. После двух верных решений в разные дни задача исчезнет из очереди.',
     ),
   );
   const headerActions = createElement(document, 'div', 'page-header__actions');
@@ -70,8 +75,9 @@ export function renderErrors(container, context) {
   } else {
     const list = createElement(document, 'ul', 'error-list');
     for (const recommendation of recommendations) {
+      const subject = subjectFromTaskId(recommendation.taskId) ?? 'math';
       const number = taskNumberFromId(recommendation.taskId);
-      const meta = getTaskMeta(number);
+      const meta = getTaskMeta(recommendation.taskId, subject);
       const queueEntry = context.state.errorQueue?.find((entry) => entry.taskId === recommendation.taskId);
       const isError = recommendation.reason === 'error';
       const item = createElement(document, 'li', 'error-list__item');
@@ -81,6 +87,7 @@ export function renderErrors(container, context) {
       details.append(createElement(document, 'h3', '', `Задание №${number}. ${meta?.title ?? 'Тема'}`));
       const badges = createElement(document, 'div', 'error-list__meta');
       badges.append(
+        createElement(document, 'span', 'meta-tag', subjectLabel(subject)),
         createElement(
           document,
           'span',
@@ -96,7 +103,7 @@ export function renderErrors(container, context) {
       link.href = makeTaskLink(number, {
         seed: recommendation.seed ?? undefined,
         review: '1',
-      });
+      }, subject);
       item.append(numBadge, details, link);
       list.append(item);
     }

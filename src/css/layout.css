@@ -317,3 +317,42 @@ summary:focus-visible {
   border-left-color: var(--color-mastery-4);
   background: #fffdf7;
 }
+
+/* Разделённый вид текста и заданий */
+.text-reader__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  align-items: start;
+  gap: var(--spacing-lg);
+}
+
+.text-reader__text-panel {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  padding: 20px 22px;
+  overflow-y: auto;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  scrollbar-gutter: stable;
+}
+
+.text-reader__tasks-panel {
+  min-width: 0;
+}
+
+.text-reader--single .text-reader__layout,
+.text-reader--narrow .text-reader__layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.text-reader--narrow .text-reader__text-panel {
+  position: static;
+  max-height: none;
+}
+
+.text-reader__text-panel[hidden] {
+  display: none;
+}

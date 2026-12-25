@@ -1,4 +1,16 @@
 import { createGridDraw } from './grid-draw.js';
+import { createDictationPlayer } from './dictation-player.js';
+import { createStressPicker } from './stress-picker.js';
+import { createRubricChecker } from './rubric-checker.js';
+import { createMorphemeBuilder } from './morpheme-builder.js';
+import { createSentenceMarkup } from './sentence-markup.js';
+import {
+  createMorphologyInput,
+  createWordPicker,
+  RUSSIAN_WIDGET_TYPES,
+} from './russian-fields.js';
+
+const SPECIAL_RUSSIAN_TYPES = new Set(RUSSIAN_WIDGET_TYPES.filter((type) => type !== 'lexical_input'));
 
 function isObject(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -22,7 +34,8 @@ function defaultFields(type) {
       { name: 'minutes', label: 'Минуты', type: 'number' },
     ];
   }
-  return [{ name: 'answer', label: 'Ответ', type: type === 'choice_or_text' ? 'text' : 'number' }];
+  const textType = type === 'choice_or_text' || type === 'lexical_input';
+  return [{ name: 'answer', label: 'Ответ', type: textType ? 'text' : 'number' }];
 }
 
 function fieldValue(value, name, index, singleField) {
@@ -52,6 +65,20 @@ export function isEmptyAnswer(value) {
   if (value === null || value === undefined || value === '') return true;
   if (Array.isArray(value)) return value.length === 0 || value.every(isEmptyAnswer);
   if (isObject(value)) {
+    if (value.mode === 'notebook' && (Object.hasOwn(value, 'completed') || Object.hasOwn(value, 'dictationDone'))) {
+      return value.completed !== true && value.dictationDone !== true;
+    }
+    if (value.mode && (Object.hasOwn(value, 'text') || Object.hasOwn(value, 'items'))) {
+      if (value.mode === 'notebook') return false;
+      const itemsEmpty = !Array.isArray(value.items) || value.items.every(isEmptyAnswer);
+      return !String(value.text ?? '').trim() && itemsEmpty;
+    }
+    if (Array.isArray(value.roles) || Array.isArray(value.pos)) {
+      const hasRole = Array.isArray(value.roles)
+        && value.roles.some((role) => role && role !== 'none');
+      const hasPos = Array.isArray(value.pos) && value.pos.some((part) => Boolean(part));
+      if (!hasRole && !hasPos) return true;
+    }
     const values = Object.values(value);
     return values.length === 0 || values.every(isEmptyAnswer);
   }
@@ -75,15 +102,21 @@ export class InputRenderer {
     this.inputs = new Map();
     this.gridWidgets = [];
     this.stepInputs = [];
+    this.specialWidget = null;
     this.disabled = false;
     this.render();
   }
 
   render() {
+    this.destroySpecialWidget();
     this.container.replaceChildren();
     this.root = this.document.createElement('div');
     this.root.className = `input-renderer input-renderer--${this.type}`;
     this.container.append(this.root);
+    if (SPECIAL_RUSSIAN_TYPES.has(this.type)) {
+      this.renderSpecialWidget();
+      return;
+    }
     if (this.fields.length === 0 && this.type !== 'grid_draw') {
       this.fields = defaultFields(this.type);
     }
@@ -94,6 +127,77 @@ export class InputRenderer {
       this.renderGridField({ name: 'construction' }, 0);
     }
     if (this.type === 'step_solution') this.renderStepFields();
+  }
+
+  destroySpecialWidget() {
+    if (!this.specialWidget) return;
+    this.specialWidget.destroy();
+    this.specialWidget = null;
+  }
+
+  renderSpecialWidget() {
+    const content = this.task ?? this.schema;
+    const host = this.document.createElement('div');
+    host.className = 'input-renderer__special-host';
+    this.root.append(host);
+    const initial = Object.hasOwn(this.options, 'value') ? this.options.value : this.options.initialValue;
+    const options = {
+      ...this.options,
+      task: content,
+      value: initial,
+      mode: content?.mode ?? this.options.mode,
+      onChange: (value) => {
+        if (typeof this.options.onChange === 'function') this.options.onChange(value);
+      },
+    };
+    let widget;
+    if (this.type === 'dictation_notebook') {
+      widget = createDictationPlayer(host, {
+        ...options,
+        dictation: content?.dictation,
+        audioFile: content?.audioFile,
+        onComplete: (value) => {
+          if (typeof this.options.onComplete === 'function') this.options.onComplete(value);
+          if (typeof this.options.onChange === 'function') this.options.onChange(this.getValue());
+        },
+      });
+      this.specialWidget = widget;
+      if (initial !== undefined && initial !== null && typeof widget.setValue === 'function') {
+        widget.setValue(initial, { silent: true });
+      }
+      return;
+    }
+    if (this.type === 'sentence_homogeneous' || this.type === 'sentence_parse') {
+      widget = createSentenceMarkup(host, options);
+    } else if (this.type === 'stress_picker') {
+      widget = createStressPicker(host, {
+        ...options,
+        words: content?.words,
+        correctAnswer: content?.correctAnswer,
+      });
+    } else if (this.type === 'word_picker') {
+      widget = createWordPicker(host, options);
+    } else if (this.type === 'rubric_text' || this.type === 'rubric_plan') {
+      widget = createRubricChecker(host, {
+        ...options,
+        plan: this.type === 'rubric_plan',
+      });
+    } else if (this.type === 'morpheme_builder') {
+      widget = createMorphemeBuilder(host, {
+        ...options,
+        word: content?.targetWord ?? content?.word,
+        correctAnswer: content?.correctAnswer ?? content?.morphemes,
+        alternatives: content?.alternatives,
+      });
+    } else if (this.type === 'morphology_noun' || this.type === 'morphology_adj' || this.type === 'morphology_verb') {
+      widget = createMorphologyInput(host, {
+        ...options,
+        kind: this.type === 'morphology_noun' ? 'noun' : this.type === 'morphology_adj' ? 'adj' : 'verb',
+      });
+    } else {
+      throw new TypeError(`Для типа ${this.type} не найден специализированный виджет.`);
+    }
+    this.specialWidget = widget;
   }
 
   renderField(field, index) {
@@ -201,6 +305,13 @@ export class InputRenderer {
   }
 
   getValue() {
+    if (this.specialWidget) {
+      const value = this.specialWidget.getValue();
+      if (this.type === 'dictation_notebook') {
+        return { mode: 'notebook', completed: value?.completed === true };
+      }
+      return value;
+    }
     const values = {};
     for (const [name, { input, field }] of this.inputs) {
       values[name] = parseInputValue(input, field);
@@ -227,6 +338,10 @@ export class InputRenderer {
   }
 
   setValue(value) {
+    if (this.specialWidget) {
+      if (typeof this.specialWidget.setValue === 'function') this.specialWidget.setValue(value, { silent: true });
+      return;
+    }
     const singleField = this.fields.length === 1;
     for (const [name, { input, field }] of this.inputs) {
       let nextValue = fieldValue(value, name, this.fields.indexOf(field), singleField);
@@ -252,6 +367,10 @@ export class InputRenderer {
 
   setDisabled(disabled) {
     this.disabled = Boolean(disabled);
+    if (this.specialWidget) {
+      if (typeof this.specialWidget.setDisabled === 'function') this.specialWidget.setDisabled(this.disabled);
+      return;
+    }
     for (const { input } of this.inputs.values()) input.disabled = this.disabled;
     for (const { input } of this.stepInputs) input.disabled = this.disabled;
     for (const { widget } of this.gridWidgets) {
@@ -264,6 +383,12 @@ export class InputRenderer {
 
   showSolution(task, userValue) {
     this.setDisabled(true);
+    if (this.specialWidget) {
+      if (typeof this.specialWidget.showSolution === 'function') {
+        this.specialWidget.showSolution(task?.correctAnswer, userValue);
+      }
+      return;
+    }
     for (const { name, widget, field } of this.gridWidgets) {
       const index = this.gridWidgets.findIndex((item) => item.widget === widget);
       const singleField = this.fields.length <= 1;
@@ -276,11 +401,15 @@ export class InputRenderer {
   }
 
   focusFirst() {
-    const first = this.root?.querySelector('input:not(:disabled), select:not(:disabled)');
+    const selector = this.specialWidget
+      ? 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
+      : 'input:not(:disabled), select:not(:disabled)';
+    const first = this.root?.querySelector(selector);
     first?.focus();
   }
 
   destroy() {
+    this.destroySpecialWidget();
     for (const { widget } of this.gridWidgets) widget.destroy();
     this.root?.remove();
   }

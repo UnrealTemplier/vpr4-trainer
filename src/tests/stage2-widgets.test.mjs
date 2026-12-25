@@ -14,6 +14,22 @@ import {
   normalizeStressWords,
   scoreStressAnswers,
 } from '../js/ui/widgets/stress-picker.js';
+import {
+  morphemesToRanges,
+  rangesToMorphemes,
+  scoreMorphemeAnswers,
+} from '../js/ui/widgets/morpheme-builder.js';
+import {
+  normalizeHomogeneousAnswer,
+  normalizeSentenceParseAnswer,
+  wordsFromSentence,
+} from '../js/ui/widgets/sentence-markup.js';
+import {
+  getTaskSentence,
+  RUSSIAN_WIDGET_TYPES,
+  tokenizeSentence,
+} from '../js/ui/widgets/russian-fields.js';
+import { isEmptyAnswer } from '../js/ui/widgets/input-renderer.js';
 
 test('текст читалки сохраняет абзацы и сквозную нумерацию предложений', () => {
   const result = normalizeReadingText({
@@ -86,4 +102,56 @@ test('план текста преобразуется в список пунк�
     text: '1. Один.\n2. Два.',
     items: ['Один.', 'Два.'],
   });
+});
+
+test('конструктор морфем сохраняет границы и нулевое окончание', () => {
+  const word = 'подснежник';
+  const morphemes = [
+    { type: 'prefix', text: 'под' },
+    { type: 'root', text: 'снеж' },
+    { type: 'suffix', text: 'ник' },
+    { type: 'ending', text: '' },
+  ];
+  const ranges = morphemesToRanges(word, morphemes);
+  assert.deepEqual(rangesToMorphemes(word, ranges), morphemes);
+  assert.equal(ranges.at(-1).zero, true);
+  assert.equal(scoreMorphemeAnswers(morphemes, morphemes).points, 2);
+  const partial = morphemes.map((entry) => entry.type === 'suffix' ? { ...entry, text: 'ни' } : entry);
+  assert.equal(scoreMorphemeAnswers(partial, morphemes).points, 1);
+  assert.throws(() => morphemesToRanges('дом', [{ type: 'root', text: 'не' }]), RangeError);
+});
+
+test('разметка предложения нормализует индексы, роли и части речи', () => {
+  assert.deepEqual(normalizeHomogeneousAnswer({ sentenceIndex: '4', wordIndices: [3, 1, 3, -1] }), {
+    sentenceIndex: 4,
+    wordIndices: [1, 3],
+  });
+  assert.deepEqual(normalizeSentenceParseAnswer({
+    roles: ['subject', 'неизвестно'],
+    pos: ['сущ.', 'неизвестно'],
+  }, 2), {
+    roles: ['subject', 'none'],
+    pos: ['сущ.', ''],
+  });
+  assert.deepEqual(wordsFromSentence('Жёлтые, багряные листья!'), ['Жёлтые', 'багряные', 'листья']);
+});
+
+test('токены предложения сохраняют пунктуацию и находят нужный абзац', () => {
+  const tokens = tokenizeSentence('Жёлтые, листья!');
+  assert.deepEqual(tokens.filter((token) => token.type === 'word').map((token) => token.text), ['Жёлтые', 'листья']);
+  assert.deepEqual(tokens.filter((token) => token.type === 'text').map((token) => token.text), [', ', '!']);
+  const sentence = getTaskSentence({
+    sentenceNum: 2,
+    readingText: { paragraphs: [[{ num: 1, text: 'Первый.' }, { num: 2, text: 'Второй!' }]] },
+  });
+  assert.equal(sentence, 'Второй!');
+});
+
+test('все русские типы виджетов зарегистрированы, а пустые ответы распознаются', () => {
+  assert.equal(RUSSIAN_WIDGET_TYPES.length, 12);
+  assert.equal(isEmptyAnswer({ roles: ['none', 'none'], pos: ['', ''] }), true);
+  assert.equal(isEmptyAnswer({ mode: 'text', text: '', items: [] }), true);
+  assert.equal(isEmptyAnswer({ mode: 'notebook', completed: true }), false);
+  assert.equal(isEmptyAnswer({ allNouns: [], gender: '', declension: '', number: '', case: '' }), true);
+  assert.equal(isEmptyAnswer({ answer: 0 }), false);
 });

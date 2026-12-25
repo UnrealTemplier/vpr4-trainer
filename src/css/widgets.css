@@ -1297,3 +1297,484 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
 }
+
+/* Специализированные поля русского языка */
+.input-renderer__special-host {
+  display: grid;
+  gap: var(--spacing-md);
+  max-width: none;
+}
+
+.word-picker__header,
+.morpheme-builder__header,
+.sentence-markup__header,
+.morphology-input__header {
+  display: grid;
+  gap: var(--spacing-xs);
+}
+
+.word-picker__title,
+.morpheme-builder__title,
+.sentence-markup__title,
+.morphology-input__title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-title);
+}
+
+.word-picker__instruction,
+.morpheme-builder__instruction,
+.sentence-markup__instruction,
+.morphology-input__instruction {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.55;
+}
+
+.word-picker__sentence,
+.morphology-input__sentence {
+  display: block;
+  padding: 16px 18px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: var(--font-size-task);
+  line-height: 2.1;
+}
+
+.word-picker__word,
+.morphology-input__word {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 48px;
+  margin: 2px 0;
+  padding: 5px 8px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-small);
+  color: var(--color-text);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.word-picker__word:hover:not(:disabled),
+.morphology-input__word:hover:not(:disabled) {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}
+
+.word-picker__word:focus-visible,
+.morphology-input__word:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.word-picker__word--selected,
+.morphology-input__word--selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-weight: 700;
+}
+
+.word-picker__word--correct {
+  border-color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.word-picker__word--attached,
+.morphology-input__word--attached {
+  padding-right: 0;
+}
+
+.word-picker__actions,
+.morpheme-builder__actions,
+.sentence-markup__actions,
+.morphology-input__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.word-picker__status,
+.morpheme-builder__status,
+.morphology-input__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.word-picker__reference,
+.morpheme-builder__reference,
+.sentence-markup__reference,
+.morphology-input__reference {
+  padding: 14px 16px;
+  border: 1.5px solid var(--color-primary-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-size: var(--font-size-task);
+  line-height: 1.6;
+}
+
+/* Конструктор морфем */
+.morpheme-builder__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.morpheme-builder__tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.morpheme-builder__tool--active {
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+}
+
+.morpheme-builder__tool-icon {
+  width: 48px;
+  height: 28px;
+  flex: 0 0 auto;
+}
+
+.morpheme-builder__tool-path {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.morpheme-builder__tool-path--prefix,
+.morpheme-builder__mark--prefix {
+  stroke: var(--color-primary);
+}
+
+.morpheme-builder__tool-path--root,
+.morpheme-builder__mark--root {
+  stroke: var(--color-success);
+}
+
+.morpheme-builder__tool-path--suffix,
+.morpheme-builder__mark--suffix {
+  stroke: var(--color-mastery-3);
+}
+
+.morpheme-builder__tool-path--ending,
+.morpheme-builder__mark--ending {
+  stroke: var(--color-warning);
+}
+
+.morpheme-builder__word-area {
+  position: relative;
+  box-sizing: content-box;
+  max-width: 100%;
+  height: 100px;
+  overflow-x: auto;
+  padding: 0;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-muted);
+}
+
+.morpheme-builder__letters {
+  display: flex;
+  position: relative;
+  z-index: 1;
+  padding-top: 28px;
+}
+
+.morpheme-builder__letter {
+  width: 60px;
+  min-width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-size: 25px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.morpheme-builder__letter:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+
+.morpheme-builder__letter:focus-visible {
+  position: relative;
+  z-index: 3;
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.morpheme-builder__letter--marked {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.morpheme-builder__letter--preview {
+  border-color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.morpheme-builder__svg {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.morpheme-builder__mark {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.morpheme-builder__zero-mark {
+  fill: var(--color-warning);
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.morpheme-builder__result {
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-small);
+  font-weight: 700;
+}
+
+.morpheme-builder__result--success {
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.morpheme-builder__result--error {
+  border-color: var(--color-error-border);
+  color: var(--color-error);
+  background: var(--color-error-soft);
+}
+
+/* Разметка предложения */
+.sentence-markup__sentences {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
+.sentence-markup__sentence {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.5;
+}
+
+.sentence-markup__sentence--active,
+.sentence-markup__tab--active,
+.sentence-markup__role-tool--active {
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+}
+
+.sentence-markup__tabs,
+.sentence-markup__role-tools,
+.sentence-markup__pos-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.sentence-markup__tool-label,
+.sentence-markup__pos-instruction {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.sentence-markup__words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 18px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-muted);
+}
+
+.sentence-markup__word {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 52px;
+  min-height: 58px;
+  padding: 5px 8px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-small);
+  color: var(--color-text);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sentence-markup--parse .sentence-markup__word {
+  min-height: 88px;
+}
+
+.sentence-markup__word:hover:not(:disabled) {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}
+
+.sentence-markup__word:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.sentence-markup__word--selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.sentence-markup__word--subject {
+  border-bottom-color: var(--color-primary);
+}
+
+.sentence-markup__word--predicate {
+  border-bottom-color: var(--color-success);
+}
+
+.sentence-markup__word-text {
+  font-size: var(--font-size-task);
+  line-height: 1.35;
+}
+
+.sentence-markup__role-mark {
+  min-height: 25px;
+  color: var(--color-primary);
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.sentence-markup__word--predicate .sentence-markup__role-mark {
+  color: var(--color-success);
+}
+
+.sentence-markup__pos-tag {
+  min-height: 25px;
+  padding: 2px 7px;
+  border: 1.5px solid var(--color-primary-border);
+  border-radius: var(--radius-small);
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.sentence-markup__pos-panel,
+.sentence-markup__hints,
+.sentence-markup__reference {
+  display: grid;
+  gap: var(--spacing-sm);
+  padding: 14px 16px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-muted);
+}
+
+.sentence-markup__reference {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}
+
+.sentence-markup__reference h3,
+.sentence-markup__hints h3 {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+
+.sentence-markup__reference p,
+.sentence-markup__pos-instruction {
+  margin: 0;
+}
+
+.sentence-markup__reference-list,
+.sentence-markup__hint-list {
+  margin: 0;
+  padding-left: 26px;
+  line-height: 1.6;
+}
+
+.sentence-markup__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Морфологические признаки */
+.morphology-input__phrase-label,
+.morphology-input__feature {
+  display: grid;
+  gap: var(--spacing-xs);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+.morphology-input__phrase {
+  min-height: 52px;
+  font-weight: 400;
+}
+
+.morphology-input__features {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(180px, 240px));
+  gap: var(--spacing-md);
+}
+
+.morphology-input--adj .morphology-input__features {
+  grid-template-columns: repeat(3, minmax(180px, 240px));
+}
+
+.morphology-input__select {
+  min-width: 180px;
+}
+
+.morphology-input__verbs {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
+.morphology-input__verb-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(180px, 240px) minmax(180px, 240px);
+  align-items: end;
+  gap: var(--spacing-md);
+  padding: 14px 16px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-muted);
+}
+
+.morphology-input__verb-word {
+  align-self: center;
+  font-size: var(--font-size-task);
+}

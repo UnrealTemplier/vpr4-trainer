@@ -147,6 +147,7 @@ export class DictationPlayer {
     this.speechGeneration = 0;
     this.timers = new Set();
     this.destroyed = false;
+    this.disabled = false;
     this.voicesListenerAttached = false;
     this.previousVoicesChanged = null;
     this.handleClick = (event) => this.onClick(event);
@@ -469,6 +470,11 @@ export class DictationPlayer {
     this.rateOutput.textContent = `${this.settings.ttsRate.toFixed(2)}×`;
     this.pauseOutput.textContent = `${this.settings.ttsPauseSec} сек`;
     this.checkerHost.hidden = !this.checkerVisible;
+    if (this.disabled) {
+      this.root.querySelectorAll('button, input, select, textarea').forEach((control) => {
+        control.disabled = true;
+      });
+    }
   }
 
   renderParentText() {
@@ -842,7 +848,7 @@ export class DictationPlayer {
   }
 
   complete() {
-    if (this.destroyed || this.completed || this.phase === 'familiarization') return;
+    if (this.destroyed || this.disabled || this.completed || this.phase === 'familiarization') return;
     this.stopPlayback();
     this.completed = true;
     this.dictationDone = true;
@@ -874,6 +880,31 @@ export class DictationPlayer {
     };
     if (typeof this.options.onComplete === 'function') this.options.onComplete(result);
     if (typeof this.options.onDictationDone === 'function') this.options.onDictationDone(result);
+  }
+
+  setValue(value, { silent = false } = {}) {
+    const completed = value === true || Boolean(value?.completed === true || value?.dictationDone === true);
+    this.completed = completed;
+    this.dictationDone = completed ? true : Boolean(value?.dictationDone === true);
+    this.stopPlayback();
+    this.checkerVisible = false;
+    this.checker?.destroy();
+    this.checker = null;
+    this.phase = completed ? 'review' : 'familiarization';
+    this.paused = false;
+    this.pendingNext = false;
+    this.resumeAction = null;
+    this.setStatus(completed
+      ? 'Диктант записан в тетради. Запись не исправляем.'
+      : 'Диктант ещё не завершён.');
+    this.update();
+    if (!silent && typeof this.options.onChange === 'function') this.options.onChange(this.getValue());
+    return this.getValue();
+  }
+
+  setDisabled(disabled) {
+    this.disabled = Boolean(disabled);
+    this.update();
   }
 
   getValue() {

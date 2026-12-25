@@ -1,4 +1,5 @@
-import { ALL_TASK_IDS, toDateKey } from './gamification.js';
+import { toDateKey } from './gamification.js';
+import { getAllTaskIds, isValidTaskId } from '../engine/subject-registry.js';
 
 export const MASTERY_LEVELS = Object.freeze([
   { level: 0, name: 'Не начато', color: 'gray' },
@@ -17,7 +18,7 @@ function nonNegativeInteger(value, fallback = 0) {
 }
 
 function assertTaskId(taskId) {
-  if (!ALL_TASK_IDS.includes(taskId)) {
+  if (!isValidTaskId(taskId)) {
     throw new RangeError(`Неизвестное задание: ${taskId}.`);
   }
 }
@@ -56,7 +57,7 @@ export function createSkillState() {
 }
 
 export function createSkillsState() {
-  return Object.fromEntries(ALL_TASK_IDS.map((taskId) => [taskId, createSkillState()]));
+  return Object.fromEntries(getAllTaskIds().map((taskId) => [taskId, createSkillState()]));
 }
 
 function normalizeRecentDetails(rawDetails, history) {
@@ -100,7 +101,7 @@ export function normalizeSkillState(raw = {}) {
 
 export function normalizeSkillsState(raw = {}) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  return Object.fromEntries(ALL_TASK_IDS.map((taskId) => [taskId, normalizeSkillState(source[taskId])]));
+  return Object.fromEntries(getAllTaskIds().map((taskId) => [taskId, normalizeSkillState(source[taskId])]));
 }
 
 export function getSkill(state, taskId) {
@@ -174,7 +175,7 @@ function applyResult(skill, result) {
 export function normalizeErrorQueueEntry(entry = {}) {
   const source = entry && typeof entry === 'object' ? entry : {};
   return {
-    taskId: ALL_TASK_IDS.includes(source.taskId) ? source.taskId : 'math_01',
+    taskId: isValidTaskId(source.taskId) ? source.taskId : 'math_01',
     seed: Number.isFinite(source.seed) ? source.seed : 0,
     subType: typeof source.subType === 'string' ? source.subType : '',
     failedAt: typeof source.failedAt === 'string' ? source.failedAt : toDateKey(new Date()),
@@ -320,7 +321,7 @@ export function getRecommendationDetails(state) {
     }
   }
   if (state.skills && typeof state.skills === 'object') {
-    for (const taskId of ALL_TASK_IDS) {
+    for (const taskId of getAllTaskIds()) {
       if (state.skills[taskId]?.needsReview && !details.has(taskId)) {
         details.set(taskId, { taskId, reason: 'review', seed: null, subType: '' });
       }

@@ -38,7 +38,8 @@
       "title": "Диктант",
       "maxPoints": 7,
       "checkType": "manual",
-      "widgetType": "dictation_notebook"
+      "widgetType": "dictation_notebook",
+      "codifierTopic": "1.1 Орфография и пунктуация (диктант)"
     },
     {
       "taskId": "rus_02",
@@ -47,7 +48,8 @@
       "title": "Однородные члены предложения",
       "maxPoints": 2,
       "checkType": "auto",
-      "widgetType": "sentence_homogeneous"
+      "widgetType": "sentence_homogeneous",
+      "codifierTopic": "4.1 Синтаксис: однородные члены предложения"
     },
     {
       "taskId": "rus_03",
@@ -56,7 +58,8 @@
       "title": "Разбор предложения",
       "maxPoints": 3,
       "checkType": "auto",
-      "widgetType": "sentence_parse"
+      "widgetType": "sentence_parse",
+      "codifierTopic": "4.2 Синтаксический и морфологический разбор предложения"
     },
     {
       "taskId": "rus_04",
@@ -65,7 +68,8 @@
       "title": "Орфоэпия — ударения",
       "maxPoints": 2,
       "checkType": "auto",
-      "widgetType": "stress_picker"
+      "widgetType": "stress_picker",
+      "codifierTopic": "2.1 Орфоэпия: нормы ударения"
     },
     {
       "taskId": "rus_05",
@@ -74,7 +78,8 @@
       "title": "Фонетический разбор",
       "maxPoints": 1,
       "checkType": "auto",
-      "widgetType": "word_picker"
+      "widgetType": "word_picker",
+      "codifierTopic": "2.2 Фонетика: характеристика согласных звуков"
     },
     {
       "taskId": "rus_06",
@@ -83,7 +88,8 @@
       "title": "Основная мысль текста",
       "maxPoints": 2,
       "checkType": "manual",
-      "widgetType": "rubric_text"
+      "widgetType": "rubric_text",
+      "codifierTopic": "5.1 Работа с текстом: основная мысль"
     },
     {
       "taskId": "rus_07",
@@ -92,7 +98,8 @@
       "title": "План текста",
       "maxPoints": 3,
       "checkType": "manual",
-      "widgetType": "rubric_plan"
+      "widgetType": "rubric_plan",
+      "codifierTopic": "5.2 Работа с текстом: составление плана"
     },
     {
       "taskId": "rus_08",
@@ -101,7 +108,8 @@
       "title": "Вопрос к тексту",
       "maxPoints": 2,
       "checkType": "manual",
-      "widgetType": "rubric_text"
+      "widgetType": "rubric_text",
+      "codifierTopic": "5.3 Работа с текстом: формулирование вопроса"
     },
     {
       "taskId": "rus_09",
@@ -110,7 +118,8 @@
       "title": "Лексическое значение слова",
       "maxPoints": 2,
       "checkType": "manual",
-      "widgetType": "rubric_text"
+      "widgetType": "rubric_text",
+      "codifierTopic": "3.1 Лексика: толкование значения слова в контексте"
     },
     {
       "taskId": "rus_10",
@@ -119,7 +128,8 @@
       "title": "Синонимы и антонимы",
       "maxPoints": 1,
       "checkType": "hybrid",
-      "widgetType": "lexical_input"
+      "widgetType": "lexical_input",
+      "codifierTopic": "3.2 Лексика: синонимы и антонимы"
     },
     {
       "taskId": "rus_11",
@@ -128,7 +138,8 @@
       "title": "Состав слова",
       "maxPoints": 2,
       "checkType": "auto",
-      "widgetType": "morpheme_builder"
+      "widgetType": "morpheme_builder",
+      "codifierTopic": "3.3 Морфемика: состав слова"
     },
     {
       "taskId": "rus_12",
@@ -137,7 +148,8 @@
       "title": "Имя существительное",
       "maxPoints": 3,
       "checkType": "auto",
-      "widgetType": "morphology_noun"
+      "widgetType": "morphology_noun",
+      "codifierTopic": "3.4 Морфология: имя существительное"
     },
     {
       "taskId": "rus_13",
@@ -146,7 +158,8 @@
       "title": "Имя прилагательное",
       "maxPoints": 3,
       "checkType": "auto",
-      "widgetType": "morphology_adj"
+      "widgetType": "morphology_adj",
+      "codifierTopic": "3.5 Морфология: имя прилагательное"
     },
     {
       "taskId": "rus_14",
@@ -155,7 +168,8 @@
       "title": "Глагол",
       "maxPoints": 2,
       "checkType": "auto",
-      "widgetType": "morphology_verb"
+      "widgetType": "morphology_verb",
+      "codifierTopic": "3.6 Морфология: глагол"
     },
     {
       "taskId": "rus_15",
@@ -164,7 +178,8 @@
       "title": "Толкование пословицы",
       "maxPoints": 3,
       "checkType": "manual",
-      "widgetType": "rubric_text"
+      "widgetType": "rubric_text",
+      "codifierTopic": "5.4 Речевая ситуация и толкование пословицы"
     }
   ],
   "gradeThresholds": [

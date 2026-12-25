@@ -1,5 +1,4 @@
-import { getRegisteredGenerators } from '../../generators/math/index.js';
-import { getRegisteredRussianGenerators } from '../../generators/russian/index.js';
+import { getSubject, getSubjectDativeLabel, getSubjects, hasSubject } from '../../engine/subject-registry.js';
 import { getRecommendationDetails, getMasteryLabel, MASTERY_LEVELS } from '../../state/mastery.js';
 import { getLevelProgress } from '../../state/gamification.js';
 import { pluralize } from '../../generators/math/validators.js';
@@ -13,15 +12,12 @@ import {
   makeTaskLink,
   resolveContainer,
   subjectFromTaskId,
+  subjectLabel,
   taskNumberFromId,
 } from './shared.js';
 
 function starsText(value) {
   return `${value} ${pluralize(value, ['звёздочка', 'звёздочки', 'звёздочек'])}`;
-}
-
-function subjectLabel(subject) {
-  return subject === 'russian' ? 'Русский язык' : 'Математика';
 }
 
 function summaryCard(document, label, value, hint = '', className = '') {
@@ -49,7 +45,7 @@ function buildMasteryMeter(document, level) {
 }
 
 function generatorsForSubject(subject) {
-  return subject === 'russian' ? getRegisteredRussianGenerators() : getRegisteredGenerators();
+  return getSubject(subject)?.getRegisteredGenerators() ?? [];
 }
 
 function latestGradedPart(state, part) {
@@ -74,18 +70,15 @@ function renderSubjectSwitch(container, context, activeSubject) {
   const document = container.ownerDocument;
   const section = createElement(document, 'section', 'home-subject-switch');
   section.setAttribute('aria-label', 'Выбор предмета');
-  for (const subject of ['math', 'russian']) {
+  for (const descriptor of getSubjects()) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = subject === activeSubject ? 'primary-button' : 'secondary-button';
-    button.dataset.subject = subject;
-    button.textContent = subjectLabel(subject);
-    button.setAttribute('aria-pressed', String(subject === activeSubject));
+    button.className = descriptor.id === activeSubject ? 'primary-button' : 'secondary-button';
+    button.dataset.subject = descriptor.id;
+    button.textContent = descriptor.label;
+    button.setAttribute('aria-pressed', String(descriptor.id === activeSubject));
     section.append(button);
   }
-  const future = createElement(document, 'span', 'home-subject-switch__future', '3-й предмет — скоро');
-  future.setAttribute('aria-disabled', 'true');
-  section.append(future);
   container.append(section);
 }
 
@@ -242,20 +235,19 @@ function renderSkillTree(container, context, subject) {
   const generators = generatorsForSubject(subject)
     .slice()
     .sort((first, second) => first.meta.taskNumber - second.meta.taskNumber);
-  if (subject === 'math') {
+  const parts = getSubject(subject)?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) {
     const tree = createElement(document, 'div', 'skill-tree');
     for (const generator of generators) tree.append(renderSkillNode(document, generator, context, subject));
     section.append(tree);
   } else {
-    for (const part of [
-      { id: 'part1', title: 'Часть 1 · Задания 1–3', predicate: (number) => number <= 3 },
-      { id: 'part2', title: 'Часть 2 · Задания 4–15', predicate: (number) => number >= 4 },
-    ]) {
+    for (const part of parts) {
       const partSection = createElement(document, 'section', 'home-skills__part');
       partSection.dataset.part = part.id;
       partSection.append(createElement(document, 'h3', 'home-skills__part-title', part.title));
       const tree = createElement(document, 'div', 'skill-tree');
-      for (const generator of generators.filter((item) => part.predicate(item.meta.taskNumber))) {
+      const [minNum, maxNum] = part.range ?? [0, Infinity];
+      for (const generator of generators.filter((item) => item.meta.taskNumber >= minNum && item.meta.taskNumber <= maxNum)) {
         tree.append(renderSkillNode(document, generator, context, subject));
       }
       partSection.append(tree);
@@ -304,7 +296,7 @@ export function renderHome(container, context) {
   const document = root.ownerDocument;
   const state = context.state;
   const requestedSubject = context.subject ?? state.settings?.activeSubject ?? 'math';
-  const subject = requestedSubject === 'russian' ? 'russian' : 'math';
+  const subject = hasSubject(requestedSubject) ? requestedSubject : 'math';
   const progress = getLevelProgress(state.gamification?.xp ?? 0);
   const streak = state.gamification?.streak ?? {};
   const stars = Number(state.gamification?.stars) || 0;
@@ -320,7 +312,7 @@ export function renderHome(container, context) {
   const welcome = createElement(document, 'section', 'panel home-welcome');
   const welcomeText = createElement(document, 'div', 'home-welcome__text');
   welcomeText.append(
-    createElement(document, 'span', 'page-header__eyebrow', `Подготовка к ВПР по ${subject === 'russian' ? 'русскому языку' : 'математике'}`),
+    createElement(document, 'span', 'page-header__eyebrow', `Подготовка к ВПР по ${getSubjectDativeLabel(subject)}`),
     createElement(document, 'h1', '', `Привет, ${state.profile?.name ?? 'Ученик'}!`),
     createElement(
       document,
@@ -423,7 +415,7 @@ export function renderHome(container, context) {
   function onClick(event) {
     const subjectButton = event.target?.closest?.('button[data-subject]');
     if (subjectButton && root.contains(subjectButton)) {
-      const nextSubject = subjectButton.dataset.subject === 'russian' ? 'russian' : 'math';
+      const nextSubject = hasSubject(subjectButton.dataset.subject) ? subjectButton.dataset.subject : 'math';
       if (nextSubject === subject) return;
       if (!state.settings) state.settings = {};
       state.settings.activeSubject = nextSubject;

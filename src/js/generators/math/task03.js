@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput, pluralize } from './validators.js';
 
 const PRODUCTS = [
@@ -281,16 +282,22 @@ function readNumericAnswer(userAnswer) {
   return normalizeIntegerInput(userAnswer);
 }
 
+const META = {
+  id: 'math_03',
+  subject: 'math',
+  taskNumber: 3,
+  title: 'Практическая задача с ценами и покупками',
+  vprYear: 2027,
+  maxPoints: 2,
+  checkType: 'auto',
+  widgetType: 'step_solution',
+  codifierTopic: '3.1 Решение текстовых задач на покупки и расчёты',
+  supportsDifficulty: true,
+  subTypes: SUBTYPES,
+};
+
 export default {
-  meta: {
-    id: 'math_03',
-    taskNumber: 3,
-    title: 'Практическая задача с ценами и покупками',
-    vprYear: 2027,
-    maxPoints: 2,
-    widgetType: 'step_solution',
-    subTypes: SUBTYPES,
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -306,7 +313,7 @@ export default {
     if (!data) {
       data = fallbackAttempt(rng, subType);
     }
-    return {
+    return attachTaskPassport({
       id: 'math_03',
       seed,
       difficulty: level,
@@ -329,7 +336,7 @@ export default {
       bill: data.bill ?? null,
       available: data.available ?? null,
       enough: data.enough ?? null,
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

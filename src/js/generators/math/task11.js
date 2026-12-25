@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput, pluralize } from './validators.js';
 
 const SUBTYPES = ['heads_legs', 'equalizing', 'intervals', 'age', 'distribution', 'reverse'];
@@ -307,16 +308,22 @@ function makeReverseTask(rng, level) {
   };
 }
 
+const META = {
+  id: 'math_11',
+  subject: 'math',
+  taskNumber: 11,
+  title: 'Логическая задача повышенной сложности',
+  vprYear: 2027,
+  maxPoints: 2,
+  checkType: 'auto',
+  widgetType: 'number_input',
+  codifierTopic: '5.3 Логические и комбинаторные задачи повышенной сложности',
+  supportsDifficulty: true,
+  subTypes: SUBTYPES,
+};
+
 export default {
-  meta: {
-    id: 'math_11',
-    taskNumber: 11,
-    title: 'Логическая задача повышенной сложности',
-    vprYear: 2027,
-    maxPoints: 2,
-    widgetType: 'number_input',
-    subTypes: SUBTYPES,
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -336,7 +343,7 @@ export default {
     } else {
       data = makeReverseTask(rng, level);
     }
-    return {
+    return attachTaskPassport({
       id: 'math_11',
       seed,
       difficulty: level,
@@ -352,7 +359,7 @@ export default {
       hints: data.hints,
       solutionSteps: data.solutionSteps,
       parameters: data.parameters,
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

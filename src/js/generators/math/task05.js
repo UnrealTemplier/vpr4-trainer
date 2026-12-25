@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput, pluralize } from './validators.js';
 
 const SHAPE_TYPES = ['rectangle', 'square', 'l_shape', 't_shape'];
@@ -838,16 +839,22 @@ function evaluation(points) {
   };
 }
 
+const META = {
+  id: 'math_05',
+  subject: 'math',
+  taskNumber: 5,
+  title: 'Геометрия на клетчатой сетке',
+  vprYear: 2027,
+  maxPoints: 2,
+  checkType: 'auto',
+  widgetType: 'grid_draw',
+  codifierTopic: '4.1 Геометрические фигуры, площадь и периметр на клетчатой сетке',
+  supportsDifficulty: true,
+  subTypes: ['cut', 'rectangle'],
+};
+
 export default {
-  meta: {
-    id: 'math_05',
-    taskNumber: 5,
-    title: 'Геометрия на клетчатой сетке',
-    vprYear: 2027,
-    maxPoints: 2,
-    widgetType: 'grid_draw',
-    subTypes: ['cut', 'rectangle'],
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -878,7 +885,7 @@ export default {
         ? 'Площадь прямоугольника равна произведению его сторон.'
         : 'Периметр прямоугольника равен удвоенной сумме его сторон.';
     const reference = { ...construction.reference };
-    return {
+    return attachTaskPassport({
       id: 'math_05',
       seed,
       difficulty: level,
@@ -903,7 +910,7 @@ export default {
       correctAnswer: { calculation: value, construction: reference },
       hints: [calculationHint, constructionHint, lastHint],
       solutionSteps: [...calculationSteps(figure, metric), ...constructionSteps(construction)],
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

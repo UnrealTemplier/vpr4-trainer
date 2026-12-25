@@ -73,9 +73,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2.5 (Укрепление фундамента, закрытие всех замечаний аудита и подготовка к мультипредметности)
-- **Выполнено шагов:** 0 / 12
-- **Следующий шаг к выполнению:** Шаг 1
-- **Последний коммит этапа 2.5:** нет
+- **Выполнено шагов:** 1 / 12
+- **Следующий шаг к выполнению:** Шаг 2
+- **Последний коммит этапа 2.5:** `stage-2.5/step-1` (единый `SubjectRegistry`, паспортизация заданий и концепция «все предметы сразу»)
 
 ---
 
@@ -83,7 +83,7 @@
 
 ---
 
-### [ ] Шаг 1: Единый `SubjectRegistry`, единая паспортизация заданий и концепция «все предметы сразу»
+### [x] Шаг 1: Единый `SubjectRegistry`, единая паспортизация заданий и концепция «все предметы сразу»
 
 **Проблемы, которые решает шаг:**
 1. Вся кодовая база жёстко бинарна (`subject === 'russian' ? ... : 'math'`): списки `['math', 'russian']`, префиксы `startsWith('rus_')` и числа `11`/`15` захардкожены в `gamification.js`, `mastery.js`, `task-runner.js`, `shared.js`, `home.js`, `errors.js`, `storage.js`, `migrations.js`, `exam-builder.js`, `exam-session.js`.
@@ -95,7 +95,7 @@
 - Изменить: `src/config/math-vpr2027.json`, `src/config/russian-vpr2027.json`, `src/js/generators/math/task01.js`–`task11.js`, `src/js/generators/russian/common.js`, `part1-tasks.js`, `drill-tasks.js`, `text-tasks.js`, `src/js/state/gamification.js`, `src/js/state/mastery.js`, `src/js/engine/task-runner.js`, `src/js/ui/views/shared.js`, `src/js/ui/views/home.js`, `src/js/ui/views/errors.js`, `src/qa-cli.mjs`.
 
 **Подробный план действий:**
-- [ ] Создать `src/js/engine/subject-registry.js` (чистый браузерный ES-модуль, без top-level `node:`):
+- [x] Создать `src/js/engine/subject-registry.js` (чистый браузерный ES-модуль, без top-level `node:`):
   - Реестр `SUBJECT_REGISTRY` с описанием каждого предмета:
     - `id` (`'math'`, `'russian'`, и готовность к регистрации новых через `registerSubject(descriptor)`),
     - `prefix` (`'math_'`, `'rus_'`),
@@ -107,21 +107,21 @@
     - `getGenerator(taskNumberOrId)`, `getRegisteredGenerators()`, `hasGenerator(taskNumberOrId)`,
     - `needsBankPreload`, `preloadBanks()`, `isBanksLoaded()`, `getConfig()`.
   - Утилиты: `getSubjects()`, `getSubjectIds()`, `getSubject(id)`, `hasSubject(id)`, `getAllTaskIds()`, `subjectFromTaskId(taskId)`, `parseTaskId(taskId)` (`{ subject, number }`), `isValidTaskId(taskId)`, `getDefaultExamHash(subject, part)`.
-- [ ] Привести `src/config/math-vpr2027.json` и `src/config/russian-vpr2027.json` к единой схеме:
+- [x] Привести `src/config/math-vpr2027.json` и `src/config/russian-vpr2027.json` к единой схеме:
   - В `math-vpr2027.json` добавить корневые `vprYear: 2027`, `subject: "math"`, а каждому элементу `topics` — `checkType: "auto"`, `widgetType` и `codifierTopic` (реальный код/раздел ФИОКО 4 класса).
   - В `russian-vpr2027.json` добавить `codifierTopic` для всех 15 заданий.
-- [ ] Завершить паспортизацию генераторов:
+- [x] Завершить паспортизацию генераторов:
   - Добавить `subject`, `codifierTopic` и `supportsDifficulty` (`true` для математики, `false` для русского) во все `generator.meta` (`math_01`–`math_11` и `rus_01`–`rus_15`).
   - Гарантировать, что каждый сгенерированный объект `task` (и математика, и русский) содержит паспортные поля: `subject`, `vprYear`, `taskNumber`, `maxPoints`, `codifierTopic` (через общий helper `attachTaskPassport(task, meta)` или прямо в генераторах/`common.js`).
   - Добавить проверку паспортных полей в `src/qa-cli.mjs` для обоих предметов.
-- [ ] Перевести на `SubjectRegistry`:
+- [x] Перевести на `SubjectRegistry`:
   - `src/js/state/gamification.js`: получать `ALL_TASK_IDS` из `SubjectRegistry` (сохранив экспорты `MATH_TASK_IDS`, `RUSSIAN_TASK_IDS`, `ALL_TASK_IDS`, `TASK_IDS` для обратной совместимости).
   - `src/js/state/mastery.js`: использовать `getAllTaskIds()` / `isValidTaskId()` вместо жёсткого массива.
   - `src/js/engine/task-runner.js`: убрать бинарное ветвление `['math', 'russian']` и `startsWith('rus_')` в `resolveGenerator` и `HARD_TASK_IDS`, разрешая генератор и бонусы через `SubjectRegistry`.
   - `src/js/ui/views/shared.js`: перевести `subjectFromTaskId`, `getTaskMeta`, `makeTaskLink`, `subjectLabel` на `SubjectRegistry`.
   - `src/js/ui/views/home.js`: перерисовывать переключатель предметов динамически из `getSubjects()` — **показывать все зарегистрированные предметы сразу**, полностью удалить элемент `3-й предмет — скоро`; рендерить части дерева навыков по `subjectDescriptor.parts`.
   - `src/js/ui/views/errors.js`: убрать хардкод «математики и русского языка» и бинарный `subjectLabel`, брать названия из `SubjectRegistry`.
-- [ ] Добавить модульные тесты в `src/tests/stage25-foundation.test.mjs`: проверка `SubjectRegistry`, паспортов всех 26 генераторов, отсутствия заглушки `3-й предмет — скоро` и динамической работы со всеми предметами.
+- [x] Добавить модульные тесты в `src/tests/stage25-foundation.test.mjs`: проверка `SubjectRegistry`, паспортов всех 26 генераторов, отсутствия заглушки `3-й предмет — скоро` и динамической работы со всеми предметами.
 
 **Проверка Шага 1:**
 ```bash
@@ -643,4 +643,12 @@ git diff --check
 
 > Агент дописывает сюда короткую сводку после каждого завершённого шага, чтобы следующая сессия после `/clear` точно знала имена экспортов, принятые решения и итоги проверок.
 
-*(Записей пока нет — первым выполняется Шаг 1.)*
+### Шаг 1 — выполнен (25.12.2026)
+
+- Созданы `src/js/engine/task-passport.js` (`attachTaskPassport`) и `src/js/engine/subject-registry.js` (`SUBJECT_REGISTRY`, `registerSubject`, `unregisterSubject`, `getSubjects`, `getSubjectIds`, `getSubject`, `hasSubject`, `getAllTaskIds`, `subjectFromTaskId`, `parseTaskId`, `isValidTaskId`, `isHardTaskId`, `getSubjectLabel`, `getSubjectDativeLabel`, `getDefaultExamHash`) без top-level `node:` импортов.
+- Приведены к единой схеме `src/config/math-vpr2027.json` (`vprYear: 2027`, `subject: "math"`, `checkType`, `widgetType`, `codifierTopic`) и `src/config/russian-vpr2027.json` (`codifierTopic`).
+- Паспортизированы все 26 генераторов (`math_01`–`math_11` с `supportsDifficulty: true`, `rus_01`–`rus_15` с `supportsDifficulty: false`) и сгенерированные объекты `task` (`subject`, `vprYear`, `taskNumber`, `maxPoints`, `codifierTopic`).
+- Переведены на `SubjectRegistry`: `src/js/state/gamification.js` (с сохранением алиасов `MATH_TASK_IDS`, `RUSSIAN_TASK_IDS`, `ALL_TASK_IDS`, `TASK_IDS`), `src/js/state/mastery.js`, `src/js/engine/task-runner.js`, `src/js/ui/views/shared.js` (добавлен экспорт `subjectLabel`), `src/js/ui/views/home.js` (удалена заглушка `3-й предмет — скоро`, переключатель и дерево частей рендерятся динамически из `SubjectRegistry`), `src/js/ui/views/errors.js`.
+- В `src/qa-cli.mjs` добавлена проверка паспортных полей `meta` и `task` для обоих предметов. Обновлён `src/tests/stage1-audit.test.mjs` (тестовые моки `runQa` дополнены паспортными полями) и добавлен `src/tests/stage25-foundation.test.mjs` (4 теста, включая динамическую регистрацию 3-го предмета `world`).
+- Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **74/74 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
+- **Заметка для Шага 2:** перевести `validSubject`, `inferSubject`, `defaultMaxScore` и `normalizeExamTaskDescriptor` в `storage.js` и `migrations.js` на `SubjectRegistry`, реализовать `SCHEMA_VERSION = 3` с мультипрофилями, защитой от битого JSON и компактизацией `reviewQueue`.

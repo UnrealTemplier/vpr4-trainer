@@ -247,7 +247,15 @@ test('заморозка стрика работает при пропуске 2
 test('runQa проверяет суммарную долю дублей и уникальность (promptHtml + visualSvg)', () => {
   let seq = 0;
   const dupTextGen = {
-    meta: { id: 'math_01', taskNumber: 1, maxPoints: 1 },
+    meta: {
+      id: 'math_01',
+      subject: 'math',
+      vprYear: 2027,
+      taskNumber: 1,
+      maxPoints: 1,
+      codifierTopic: '1.1 Тест',
+      supportsDifficulty: true,
+    },
     generate(seed) {
       seq += 1;
       // Первые 5 вызовов — основной цикл (iterations=5); далее 3 пары дублей (6% > 5%) при макс. группе 2 (4% <= 5%)
@@ -257,6 +265,11 @@ test('runQa проверяет суммарную долю дублей и ун�
         : `unique_${seq}`;
       return {
         id: 'math_01',
+        subject: 'math',
+        vprYear: 2027,
+        taskNumber: 1,
+        maxPoints: 1,
+        codifierTopic: '1.1 Тест',
         seed,
         promptHtml: `Текст ${bucket}`,
         visualSvg: null,
@@ -276,11 +289,24 @@ test('runQa проверяет суммарную долю дублей и ун�
 
   let vseq = 0;
   const visualGen = {
-    meta: { id: 'math_05', taskNumber: 5, maxPoints: 2 },
+    meta: {
+      id: 'math_05',
+      subject: 'math',
+      vprYear: 2027,
+      taskNumber: 5,
+      maxPoints: 2,
+      codifierTopic: '4.1 Тест',
+      supportsDifficulty: true,
+    },
     generate(seed) {
       vseq += 1;
       return {
         id: 'math_05',
+        subject: 'math',
+        vprYear: 2027,
+        taskNumber: 5,
+        maxPoints: 2,
+        codifierTopic: '4.1 Тест',
         seed,
         promptHtml: 'Одинаковый текст для всех задач',
         visualSvg: `<svg viewBox="0 0 100 100"><rect x="${vseq % 50}" y="10" width="10" height="10"/></svg>`,

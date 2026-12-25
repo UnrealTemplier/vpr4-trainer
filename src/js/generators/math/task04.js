@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { formatTime, normalizeIntegerInput, pluralize } from './validators.js';
 
 const DAY_START = 7 * 60;
@@ -249,23 +250,29 @@ function makeCalendar(rng) {
   };
 }
 
+const META = {
+  id: 'math_04',
+  subject: 'math',
+  taskNumber: 4,
+  title: 'Время, расписание и величины',
+  vprYear: 2027,
+  maxPoints: 1,
+  checkType: 'auto',
+  widgetType: 'time_input',
+  codifierTopic: '2.1 Единицы времени, длины, массы и расписание',
+  supportsDifficulty: true,
+  subTypes: ['event_end', 'departure_time', 'duration', 'calendar'],
+};
+
 export default {
-  meta: {
-    id: 'math_04',
-    taskNumber: 4,
-    title: 'Время, расписание и величины',
-    vprYear: 2027,
-    maxPoints: 1,
-    widgetType: 'time_input',
-    subTypes: ['event_end', 'departure_time', 'duration', 'calendar'],
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
     const rng = createRng(seed);
     const builders = [makeEventEnd, makeDeparture, makeDuration, makeCalendar];
     const data = rng.pick(builders)(rng, level);
-    return {
+    return attachTaskPassport({
       id: 'math_04',
       seed,
       difficulty: level,
@@ -276,7 +283,7 @@ export default {
       correctAnswer: data.correctAnswer,
       hints: data.hints,
       solutionSteps: data.solutionSteps,
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

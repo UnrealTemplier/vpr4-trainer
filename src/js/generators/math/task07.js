@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput } from './validators.js';
 
 const quotientCache = new Map();
@@ -154,23 +155,29 @@ function makeMultiplyAddMultiply(rng, difficulty) {
   };
 }
 
+const META = {
+  id: 'math_07',
+  subject: 'math',
+  taskNumber: 7,
+  title: 'Письменные вычисления',
+  vprYear: 2027,
+  maxPoints: 1,
+  checkType: 'auto',
+  widgetType: 'number_input',
+  codifierTopic: '1.3 Письменные вычисления с многозначными числами',
+  supportsDifficulty: true,
+  subTypes: ['template_1', 'template_2', 'template_3'],
+};
+
 export default {
-  meta: {
-    id: 'math_07',
-    taskNumber: 7,
-    title: 'Письменные вычисления',
-    vprYear: 2027,
-    maxPoints: 1,
-    widgetType: 'number_input',
-    subTypes: ['template_1', 'template_2', 'template_3'],
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
     const rng = createRng(seed);
     const builders = [makeSubtractDivideAddMultiply, makeSumDivideSubtract, makeMultiplyAddMultiply];
     const data = rng.pick(builders)(rng, level);
-    return {
+    return attachTaskPassport({
       id: 'math_07',
       seed,
       difficulty: level,
@@ -184,7 +191,7 @@ export default {
       correctAnswer: data.answer,
       hints: data.hints,
       solutionSteps: data.solutionSteps,
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

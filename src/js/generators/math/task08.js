@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput, pluralize } from './validators.js';
 
 const SUBTYPES = ['mass_tare', 'movement', 'productivity', 'fabric'];
@@ -270,16 +271,22 @@ function makeFabricTask(rng, level) {
   };
 }
 
+const META = {
+  id: 'math_08',
+  subject: 'math',
+  taskNumber: 8,
+  title: 'Составная текстовая задача с величинами',
+  vprYear: 2027,
+  maxPoints: 2,
+  checkType: 'auto',
+  widgetType: 'step_solution',
+  codifierTopic: '3.2 Составные текстовые задачи с величинами',
+  supportsDifficulty: true,
+  subTypes: SUBTYPES,
+};
+
 export default {
-  meta: {
-    id: 'math_08',
-    taskNumber: 8,
-    title: 'Составная текстовая задача с величинами',
-    vprYear: 2027,
-    maxPoints: 2,
-    widgetType: 'step_solution',
-    subTypes: SUBTYPES,
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -295,7 +302,7 @@ export default {
     } else {
       data = makeFabricTask(rng, level);
     }
-    return {
+    return attachTaskPassport({
       id: 'math_08',
       seed,
       difficulty: level,
@@ -312,7 +319,7 @@ export default {
       hints: data.hints,
       solutionSteps: data.solutionSteps,
       parameters: data.parameters,
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

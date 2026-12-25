@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput, pluralize } from './validators.js';
 
 const ASYMMETRIC_LETTERS = new Set(['Б', 'В', 'Г', 'Е', 'З', 'И', 'К', 'Л', 'Н', 'П', 'Р', 'С', 'У', 'Ц', 'Ч', 'Ы', 'Э', 'Ю', 'Я']);
@@ -448,16 +449,22 @@ function makeCubeTask(rng, difficulty) {
   };
 }
 
+const META = {
+  id: 'math_10',
+  subject: 'math',
+  taskNumber: 10,
+  title: 'Пространственное мышление, отражение и планы',
+  vprYear: 2027,
+  maxPoints: 2,
+  checkType: 'auto',
+  widgetType: 'choice_or_text',
+  codifierTopic: '4.2 Пространственные представления, отражение и планы',
+  supportsDifficulty: true,
+  subTypes: ['mirror', 'route', 'cubes'],
+};
+
 export default {
-  meta: {
-    id: 'math_10',
-    taskNumber: 10,
-    title: 'Пространственное мышление, отражение и планы',
-    vprYear: 2027,
-    maxPoints: 2,
-    widgetType: 'choice_or_text',
-    subTypes: ['mirror', 'route', 'cubes'],
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -471,7 +478,7 @@ export default {
     } else {
       data = makeCubeTask(rng, level);
     }
-    return {
+    return attachTaskPassport({
       id: 'math_10',
       seed,
       difficulty: level,
@@ -489,7 +496,7 @@ export default {
             type: data.subType === 'route' ? 'text' : 'number',
           }],
         },
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

@@ -91,18 +91,22 @@ function evaluateRubric(userAnswer, task) {
   });
 }
 
-function makeRubricGenerator(taskId, taskNumber, title, maxPoints, widgetType, subTypes) {
+function makeRubricGenerator(taskId, taskNumber, title, maxPoints, widgetType, subTypes, codifierTopic) {
+  const meta = {
+    id: taskId,
+    subject: 'russian',
+    taskNumber,
+    title,
+    vprYear: 2027,
+    maxPoints,
+    checkType: 'manual',
+    widgetType,
+    codifierTopic,
+    supportsDifficulty: false,
+    subTypes,
+  };
   return {
-    meta: {
-      id: taskId,
-      taskNumber,
-      title,
-      vprYear: 2027,
-      maxPoints,
-      checkType: 'manual',
-      widgetType,
-      subTypes,
-    },
+    meta,
 
     generate(seed = 1, difficulty = 2, options = {}) {
       const { source, variant } = getTextSource(taskId, seed, options);
@@ -127,6 +131,7 @@ function makeRubricGenerator(taskId, taskNumber, title, maxPoints, widgetType, s
         seed,
         difficulty,
         options,
+        meta,
         prompt: source.prompt,
         widgetType,
         checkType: 'manual',
@@ -265,18 +270,22 @@ function evaluateVerbs(userAnswer, task) {
     : 'Ответ неверный. Сверь список глаголов и их признаки.');
 }
 
-function makeMorphologyGenerator(taskId, taskNumber, title, maxPoints, widgetType, subTypes) {
+function makeMorphologyGenerator(taskId, taskNumber, title, maxPoints, widgetType, subTypes, codifierTopic) {
+  const meta = {
+    id: taskId,
+    subject: 'russian',
+    taskNumber,
+    title,
+    vprYear: 2027,
+    maxPoints,
+    checkType: 'auto',
+    widgetType,
+    codifierTopic,
+    supportsDifficulty: false,
+    subTypes,
+  };
   return {
-    meta: {
-      id: taskId,
-      taskNumber,
-      title,
-      vprYear: 2027,
-      maxPoints,
-      checkType: 'auto',
-      widgetType,
-      subTypes,
-    },
+    meta,
 
     generate(seed = 1, difficulty = 2, options = {}) {
       const { source, variant } = getDrillOrExamSource(taskId, seed, options);
@@ -335,6 +344,7 @@ function makeMorphologyGenerator(taskId, taskNumber, title, maxPoints, widgetTyp
         seed,
         difficulty,
         options,
+        meta,
         prompt: source.prompt,
         widgetType,
         checkType: 'auto',
@@ -370,14 +380,14 @@ function makeMorphologyGenerator(taskId, taskNumber, title, maxPoints, widgetTyp
   };
 }
 
-export const rus06Generator = makeRubricGenerator('rus_06', 6, 'Основная мысль текста', 2, 'rubric_text', ['text']);
-export const rus07Generator = makeRubricGenerator('rus_07', 7, 'План текста', 3, 'rubric_plan', ['plan']);
-export const rus08Generator = makeRubricGenerator('rus_08', 8, 'Вопрос к тексту', 2, 'rubric_text', ['text']);
-export const rus09Generator = makeRubricGenerator('rus_09', 9, 'Лексическое значение слова', 2, 'rubric_text', ['text']);
-export const rus12Generator = makeMorphologyGenerator('rus_12', 12, 'Имя существительное', 3, 'morphology_noun', ['noun']);
-export const rus13Generator = makeMorphologyGenerator('rus_13', 13, 'Имя прилагательное', 3, 'morphology_adj', ['adjective']);
-export const rus14Generator = makeMorphologyGenerator('rus_14', 14, 'Глагол', 2, 'morphology_verb', ['verb']);
-export const rus15Generator = makeRubricGenerator('rus_15', 15, 'Толкование пословицы', 3, 'rubric_text', ['proverb']);
+export const rus06Generator = makeRubricGenerator('rus_06', 6, 'Основная мысль текста', 2, 'rubric_text', ['text'], '5.1 Работа с текстом: основная мысль');
+export const rus07Generator = makeRubricGenerator('rus_07', 7, 'План текста', 3, 'rubric_plan', ['plan'], '5.2 Работа с текстом: составление плана');
+export const rus08Generator = makeRubricGenerator('rus_08', 8, 'Вопрос к тексту', 2, 'rubric_text', ['text'], '5.3 Работа с текстом: формулирование вопроса');
+export const rus09Generator = makeRubricGenerator('rus_09', 9, 'Лексическое значение слова', 2, 'rubric_text', ['text'], '3.1 Лексика: толкование значения слова в контексте');
+export const rus12Generator = makeMorphologyGenerator('rus_12', 12, 'Имя существительное', 3, 'morphology_noun', ['noun'], '3.4 Морфология: имя существительное');
+export const rus13Generator = makeMorphologyGenerator('rus_13', 13, 'Имя прилагательное', 3, 'morphology_adj', ['adjective'], '3.5 Морфология: имя прилагательное');
+export const rus14Generator = makeMorphologyGenerator('rus_14', 14, 'Глагол', 2, 'morphology_verb', ['verb'], '3.6 Морфология: глагол');
+export const rus15Generator = makeRubricGenerator('rus_15', 15, 'Толкование пословицы', 3, 'rubric_text', ['proverb'], '5.4 Речевая ситуация и толкование пословицы');
 
 export const textGenerators = [
   rus06Generator,

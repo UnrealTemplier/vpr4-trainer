@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput } from './validators.js';
 
 const OPERATION_SIGNS = {
@@ -150,16 +151,22 @@ function makeSolution(item, answer) {
   ];
 }
 
+const META = {
+  id: 'math_01',
+  subject: 'math',
+  taskNumber: 1,
+  title: 'Базовые арифметические вычисления',
+  vprYear: 2027,
+  maxPoints: 1,
+  checkType: 'auto',
+  widgetType: 'number_input',
+  codifierTopic: '1.1 Арифметические действия с числами',
+  supportsDifficulty: true,
+  subTypes: ['add_sub', 'mul_div'],
+};
+
 export default {
-  meta: {
-    id: 'math_01',
-    taskNumber: 1,
-    title: 'Базовые арифметические вычисления',
-    vprYear: 2027,
-    maxPoints: 1,
-    widgetType: 'number_input',
-    subTypes: ['add_sub', 'mul_div'],
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -180,7 +187,7 @@ export default {
       ? (item.operation === 'add' ? item.a + item.b : item.a * item.b)
       : (item.operation === 'subtract' ? item.a - item.b : item.quotient);
     const sign = OPERATION_SIGNS[item.operation];
-    return {
+    return attachTaskPassport({
       id: 'math_01',
       seed,
       difficulty: level,
@@ -195,7 +202,7 @@ export default {
       correctAnswer: answer,
       hints: makeHints(item),
       solutionSteps: makeSolution(item, answer),
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

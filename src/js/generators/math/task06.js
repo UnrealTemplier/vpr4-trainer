@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput, pluralize } from './validators.js';
 
 const THEMES = [
@@ -474,16 +475,22 @@ function readPair(userAnswer) {
   return [userAnswer, undefined];
 }
 
+const META = {
+  id: 'math_06',
+  subject: 'math',
+  taskNumber: 6,
+  title: 'Таблицы и столбчатые диаграммы',
+  vprYear: 2027,
+  maxPoints: 2,
+  checkType: 'auto',
+  widgetType: 'multi_input',
+  codifierTopic: '5.1 Работа с таблицами и столбчатыми диаграммами',
+  supportsDifficulty: true,
+  subTypes: ['table', 'chart'],
+};
+
 export default {
-  meta: {
-    id: 'math_06',
-    taskNumber: 6,
-    title: 'Таблицы и столбчатые диаграммы',
-    vprYear: 2027,
-    maxPoints: 2,
-    widgetType: 'multi_input',
-    subTypes: ['table', 'chart'],
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -499,7 +506,7 @@ export default {
       throw new Error('Не удалось построить однозначные данные для задания №6.');
     }
     const { data, specs, answers, solutionCount } = built;
-    return {
+    return attachTaskPassport({
       id: 'math_06',
       seed,
       difficulty: level,
@@ -520,7 +527,7 @@ export default {
       data,
       questionSpecs: specs,
       solutionCount,
-    };
+    }, META);
   },
 
   countSolutions(task) {

@@ -1,5 +1,9 @@
-import { getGenerator } from '../../generators/math/index.js';
-import { getRussianGenerator } from '../../generators/russian/index.js';
+import {
+  getSubject,
+  getSubjectLabel,
+  getSubjects,
+  subjectFromTaskId as registrySubjectFromTaskId,
+} from '../../engine/subject-registry.js';
 
 export function resolveContainer(container) {
   if (typeof container === 'string') {
@@ -25,10 +29,11 @@ export function taskNumberFromId(taskId) {
 }
 
 export function subjectFromTaskId(taskId) {
-  const value = String(taskId ?? '');
-  if (/^rus_\d+$/.test(value)) return 'russian';
-  if (/^math_\d+$/.test(value)) return 'math';
-  return null;
+  return registrySubjectFromTaskId(taskId);
+}
+
+export function subjectLabel(subject) {
+  return getSubjectLabel(subject);
 }
 
 function taskNumberValue(taskIdOrNum) {
@@ -40,34 +45,33 @@ function taskNumberValue(taskIdOrNum) {
 
 export function getTaskMeta(taskIdOrNum, subject = null) {
   const resolvedSubject = subject ?? subjectFromTaskId(taskIdOrNum);
-  if (resolvedSubject === 'russian') {
-    return getRussianGenerator(taskIdOrNum)?.meta ?? getRussianGenerator(taskNumberValue(taskIdOrNum))?.meta ?? null;
+  if (resolvedSubject) {
+    const descriptor = getSubject(resolvedSubject);
+    return descriptor?.getGenerator(taskIdOrNum)?.meta
+      ?? descriptor?.getGenerator(taskNumberValue(taskIdOrNum))?.meta
+      ?? null;
   }
-  if (resolvedSubject === 'math') {
-    return getGenerator(taskIdOrNum)?.meta ?? getGenerator(taskNumberValue(taskIdOrNum))?.meta ?? null;
+  for (const descriptor of getSubjects()) {
+    const meta = descriptor.getGenerator(taskIdOrNum)?.meta
+      ?? descriptor.getGenerator(taskNumberValue(taskIdOrNum))?.meta;
+    if (meta) return meta;
   }
-  return getGenerator(taskIdOrNum)?.meta
-    ?? getRussianGenerator(taskIdOrNum)?.meta
-    ?? getGenerator(taskNumberValue(taskIdOrNum))?.meta
-    ?? getRussianGenerator(taskNumberValue(taskIdOrNum))?.meta
-    ?? null;
+  return null;
 }
 
 export function makeTaskLink(taskNumber, params = {}, subject = null) {
   const raw = String(taskNumber ?? '');
   const number = taskNumberValue(raw);
   const inferredSubject = subject ?? params?.subject ?? subjectFromTaskId(raw);
-  const resolvedSubject = inferredSubject === 'russian'
-    || (!inferredSubject && Number.isInteger(number) && number > 11)
-    ? 'russian'
-    : 'math';
+  const resolvedSubject = inferredSubject
+    ?? (Number.isInteger(number) && number > (getSubject('math')?.maxTaskNumber ?? 11) ? 'russian' : 'math');
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params ?? {})) {
     if (key === 'subject') continue;
     if (value !== null && value !== undefined && value !== '') query.set(key, String(value));
   }
   const suffix = query.toString();
-  const path = resolvedSubject === 'russian' ? `russian/${number}` : String(number);
+  const path = resolvedSubject === 'math' ? String(number) : `${resolvedSubject}/${number}`;
   return `#/train/${path}${suffix ? `?${suffix}` : ''}`;
 }
 

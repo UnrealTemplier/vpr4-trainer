@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput, pluralize } from './validators.js';
 
 const SUBTYPES = ['schedule', 'floors', 'excursions'];
@@ -458,16 +459,22 @@ function makeExcursionsTask(rng) {
   );
 }
 
+const META = {
+  id: 'math_09',
+  subject: 'math',
+  taskNumber: 9,
+  title: 'Анализ сложного текстового условия',
+  vprYear: 2027,
+  maxPoints: 2,
+  checkType: 'auto',
+  widgetType: 'multi_input',
+  codifierTopic: '5.2 Логический анализ текстового условия',
+  supportsDifficulty: true,
+  subTypes: SUBTYPES,
+};
+
 export default {
-  meta: {
-    id: 'math_09',
-    taskNumber: 9,
-    title: 'Анализ сложного текстового условия',
-    vprYear: 2027,
-    maxPoints: 2,
-    widgetType: 'multi_input',
-    subTypes: SUBTYPES,
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -481,7 +488,7 @@ export default {
     } else {
       result = makeExcursionsTask(rng);
     }
-    return {
+    return attachTaskPassport({
       id: 'math_09',
       seed,
       difficulty: level,
@@ -494,7 +501,7 @@ export default {
       solutionSteps: result.solutionSteps,
       data: result.data,
       solutionCount: result.data.solutionCount,
-    };
+    }, META);
   },
 
   countSolutions(task) {

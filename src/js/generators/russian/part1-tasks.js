@@ -138,12 +138,15 @@ function evaluateSentenceParse(userAnswer, task) {
 export const rus01Generator = {
   meta: {
     id: 'rus_01',
+    subject: 'russian',
     taskNumber: 1,
     title: 'Диктант',
     vprYear: 2027,
     maxPoints: 7,
     checkType: 'manual',
     widgetType: 'dictation_notebook',
+    codifierTopic: '1.1 Орфография и пунктуация (диктант)',
+    supportsDifficulty: false,
     subTypes: ['dictation'],
   },
 
@@ -155,6 +158,7 @@ export const rus01Generator = {
       seed,
       difficulty,
       options,
+      meta: rus01Generator.meta,
       prompt: 'Запиши диктант в бумажную тетрадь. Не исправляй текст во время диктовки.',
       widgetType: 'dictation_notebook',
       checkType: 'manual',
@@ -182,12 +186,15 @@ export const rus01Generator = {
 export const rus02Generator = {
   meta: {
     id: 'rus_02',
+    subject: 'russian',
     taskNumber: 2,
     title: 'Однородные члены предложения',
     vprYear: 2027,
     maxPoints: 2,
     checkType: 'auto',
     widgetType: 'sentence_homogeneous',
+    codifierTopic: '4.1 Синтаксис: однородные члены предложения',
+    supportsDifficulty: false,
     subTypes: ['homogeneous'],
   },
 
@@ -208,6 +215,7 @@ export const rus02Generator = {
       seed,
       difficulty,
       options,
+      meta: rus02Generator.meta,
       prompt: source.prompt,
       widgetType: 'sentence_homogeneous',
       checkType: 'auto',
@@ -241,12 +249,15 @@ export const rus02Generator = {
 export const rus03Generator = {
   meta: {
     id: 'rus_03',
+    subject: 'russian',
     taskNumber: 3,
     title: 'Разбор предложения',
     vprYear: 2027,
     maxPoints: 3,
     checkType: 'auto',
     widgetType: 'sentence_parse',
+    codifierTopic: '4.2 Синтаксический и морфологический разбор предложения',
+    supportsDifficulty: false,
     subTypes: ['sentence_parse'],
   },
 
@@ -266,6 +277,7 @@ export const rus03Generator = {
       seed,
       difficulty,
       options,
+      meta: rus03Generator.meta,
       prompt: source.prompt,
       widgetType: 'sentence_parse',
       checkType: 'auto',

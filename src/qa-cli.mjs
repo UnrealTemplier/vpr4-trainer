@@ -216,8 +216,36 @@ function checkContract(generator, task, seed) {
   if (!isObject(task)) {
     return ['generate() вернул не объект задачи.'];
   }
-  if (task.id !== generator.meta.id) {
-    issues.push(`id задачи должен быть «${generator.meta.id}».`);
+  const meta = generator.meta ?? {};
+  if (meta.subject !== 'math') {
+    issues.push(`meta.subject должен быть «math», получено «${meta.subject}».`);
+  }
+  if (meta.vprYear !== 2027) {
+    issues.push(`meta.vprYear должен быть 2027, получено «${meta.vprYear}».`);
+  }
+  if (typeof meta.codifierTopic !== 'string' || meta.codifierTopic.trim().length === 0) {
+    issues.push('meta.codifierTopic должен быть непустой строкой.');
+  }
+  if (meta.supportsDifficulty !== true) {
+    issues.push('meta.supportsDifficulty для математики должен быть true.');
+  }
+  if (task.id !== meta.id) {
+    issues.push(`id задачи должен быть «${meta.id}».`);
+  }
+  if (task.subject !== 'math') {
+    issues.push(`task.subject должен быть «math», получено «${task.subject}».`);
+  }
+  if (task.vprYear !== 2027) {
+    issues.push(`task.vprYear должен быть 2027, получено «${task.vprYear}».`);
+  }
+  if (task.taskNumber !== meta.taskNumber) {
+    issues.push(`task.taskNumber должен быть ${meta.taskNumber}, получено «${task.taskNumber}».`);
+  }
+  if (task.maxPoints !== meta.maxPoints) {
+    issues.push(`task.maxPoints должен быть ${meta.maxPoints}, получено «${task.maxPoints}».`);
+  }
+  if (task.codifierTopic !== meta.codifierTopic) {
+    issues.push('task.codifierTopic должен совпадать с meta.codifierTopic.');
   }
   if (task.seed !== seed) {
     issues.push('В объекте задачи seed не совпадает с переданным seed.');
@@ -1508,6 +1536,15 @@ async function checkRussianAdapters(variants1, variants2, failures) {
     if (!isObject(task) || task.id !== taskId || task.seed !== seed || task.mode !== 'exam' || !('correctAnswer' in task)) {
       russianFailure(failures, taskId, '8. Логика оценивания', 'generate() нарушил контракт id, seed, mode или correctAnswer.');
       continue;
+    }
+    const meta = generator.meta ?? {};
+    if (meta.subject !== 'russian' || meta.vprYear !== 2027 || meta.supportsDifficulty !== false
+      || typeof meta.codifierTopic !== 'string' || meta.codifierTopic.trim().length === 0) {
+      russianFailure(failures, taskId, '8. Логика оценивания', 'meta адаптера нарушает схему паспортизации (subject, vprYear, codifierTopic, supportsDifficulty).');
+    }
+    if (task.subject !== 'russian' || task.vprYear !== 2027 || task.taskNumber !== meta.taskNumber
+      || task.maxPoints !== meta.maxPoints || task.codifierTopic !== meta.codifierTopic) {
+      russianFailure(failures, taskId, '8. Логика оценивания', 'task адаптера нарушает схему паспортизации (subject, vprYear, taskNumber, maxPoints, codifierTopic).');
     }
     try {
       const trainingTask = await generator.generate(seed + 100, 2, { mode: 'training' });

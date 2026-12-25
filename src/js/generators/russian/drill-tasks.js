@@ -168,12 +168,15 @@ function evaluateMorphemes(userAnswer, task) {
 export const rus04Generator = {
   meta: {
     id: 'rus_04',
+    subject: 'russian',
     taskNumber: 4,
     title: 'Орфоэпия — ударения',
     vprYear: 2027,
     maxPoints: 2,
     checkType: 'auto',
     widgetType: 'stress_picker',
+    codifierTopic: '2.1 Орфоэпия: нормы ударения',
+    supportsDifficulty: false,
     subTypes: ['stress'],
   },
 
@@ -189,6 +192,7 @@ export const rus04Generator = {
       seed,
       difficulty,
       options,
+      meta: rus04Generator.meta,
       prompt: 'Расставь ударение в каждом из четырёх слов, нажимая на ударную гласную.',
       widgetType: 'stress_picker',
       checkType: 'auto',
@@ -213,12 +217,15 @@ export const rus04Generator = {
 export const rus05Generator = {
   meta: {
     id: 'rus_05',
+    subject: 'russian',
     taskNumber: 5,
     title: 'Фонетический разбор',
     vprYear: 2027,
     maxPoints: 1,
     checkType: 'auto',
     widgetType: 'word_picker',
+    codifierTopic: '2.2 Фонетика: характеристика согласных звуков',
+    supportsDifficulty: false,
     subTypes: ['phonetics'],
   },
 
@@ -230,6 +237,7 @@ export const rus05Generator = {
       seed,
       difficulty,
       options,
+      meta: rus05Generator.meta,
       prompt,
       widgetType: 'word_picker',
       checkType: 'auto',
@@ -256,12 +264,15 @@ export const rus05Generator = {
 export const rus10Generator = {
   meta: {
     id: 'rus_10',
+    subject: 'russian',
     taskNumber: 10,
     title: 'Синонимы и антонимы',
     vprYear: 2027,
     maxPoints: 1,
     checkType: 'hybrid',
     widgetType: 'lexical_input',
+    codifierTopic: '3.2 Лексика: синонимы и антонимы',
+    supportsDifficulty: false,
     subTypes: ['synonym', 'antonym'],
   },
 
@@ -279,6 +290,7 @@ export const rus10Generator = {
       seed,
       difficulty,
       options,
+      meta: rus10Generator.meta,
       prompt,
       widgetType: 'lexical_input',
       checkType: 'hybrid',
@@ -307,12 +319,15 @@ export const rus10Generator = {
 export const rus11Generator = {
   meta: {
     id: 'rus_11',
+    subject: 'russian',
     taskNumber: 11,
     title: 'Состав слова',
     vprYear: 2027,
     maxPoints: 2,
     checkType: 'auto',
     widgetType: 'morpheme_builder',
+    codifierTopic: '3.3 Морфемика: состав слова',
+    supportsDifficulty: false,
     subTypes: ['morphemes'],
   },
 
@@ -330,6 +345,7 @@ export const rus11Generator = {
       seed,
       difficulty,
       options,
+      meta: rus11Generator.meta,
       prompt,
       widgetType: 'morpheme_builder',
       checkType: 'auto',

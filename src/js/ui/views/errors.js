@@ -5,6 +5,7 @@ import {
   makeTaskLink,
   resolveContainer,
   subjectFromTaskId,
+  subjectLabel,
   taskNumberFromId,
 } from './shared.js';
 
@@ -13,10 +14,6 @@ function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
   return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).format(date);
-}
-
-function subjectLabel(subject) {
-  return subject === 'russian' ? 'Русский язык' : 'Математика';
 }
 
 export function renderErrors(container, context) {
@@ -33,7 +30,7 @@ export function renderErrors(container, context) {
       document,
       'p',
       '',
-      'Здесь собраны темы математики и русского языка, которые стоит закрепить. После двух верных решений в разные дни задача исчезнет из очереди.',
+      'Здесь собраны темы по всем предметам, которые стоит закрепить. После двух верных решений в разные дни задача исчезнет из очереди.',
     ),
   );
   const headerActions = createElement(document, 'div', 'page-header__actions');

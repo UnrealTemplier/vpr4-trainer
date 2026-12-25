@@ -4,6 +4,7 @@ import {
   getPart2Variants,
   sampleUnique,
 } from '../../engine/russian-bank.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 
 export function normalizeDifficulty(difficulty) {
   return [1, 2, 3].includes(difficulty) ? difficulty : 2;
@@ -178,9 +179,18 @@ export function createTask({
   hints = [],
   solutionSteps = [],
   fields = [],
+  meta = null,
   extra = {},
 }) {
-  const task = {
+  const numberMatch = String(id ?? '').match(/(\d+)$/);
+  const passportMeta = meta ?? {
+    subject: 'russian',
+    vprYear: 2027,
+    taskNumber: numberMatch ? Number(numberMatch[1]) : 0,
+    maxPoints,
+    codifierTopic: extra.codifierTopic ?? '',
+  };
+  const task = attachTaskPassport({
     id,
     seed,
     difficulty: normalizeDifficulty(difficulty),
@@ -196,7 +206,7 @@ export function createTask({
     correctAnswer: clone(correctAnswer),
     hints: clone(hints).filter((item) => typeof item === 'string' && item.length > 0),
     solutionSteps: clone(solutionSteps).filter((item) => typeof item === 'string' && item.length > 0),
-  };
+  }, passportMeta);
   for (const [key, value] of Object.entries(extra)) {
     if (key !== 'subType') {
       task[key] = clone(value);

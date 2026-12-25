@@ -1,4 +1,5 @@
 import { createRng } from '../../engine/rng.js';
+import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput } from './validators.js';
 
 function normalizedDifficulty(difficulty) {
@@ -173,16 +174,22 @@ function makeThreeActions(rng, difficulty) {
   };
 }
 
+const META = {
+  id: 'math_02',
+  subject: 'math',
+  taskNumber: 2,
+  title: 'Порядок действий',
+  vprYear: 2027,
+  maxPoints: 1,
+  checkType: 'auto',
+  widgetType: 'number_input',
+  codifierTopic: '1.2 Порядок выполнения действий в числовых выражениях',
+  supportsDifficulty: true,
+  subTypes: ['template_1', 'template_2', 'template_3', 'template_4'],
+};
+
 export default {
-  meta: {
-    id: 'math_02',
-    taskNumber: 2,
-    title: 'Порядок действий',
-    vprYear: 2027,
-    maxPoints: 1,
-    widgetType: 'number_input',
-    subTypes: ['template_1', 'template_2', 'template_3', 'template_4'],
-  },
+  meta: META,
 
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
@@ -191,7 +198,7 @@ export default {
       ? [makeMultiplyFirst, makeDivideFirst, makeParentheses, makeThreeActions]
       : [makeMultiplyFirst, makeDivideFirst, makeParentheses];
     const data = rng.pick(builders)(rng, level);
-    return {
+    return attachTaskPassport({
       id: 'math_02',
       seed,
       difficulty: level,
@@ -205,7 +212,7 @@ export default {
       correctAnswer: data.answer,
       hints: data.hints,
       solutionSteps: data.solutionSteps,
-    };
+    }, META);
   },
 
   evaluate(userAnswer, task) {

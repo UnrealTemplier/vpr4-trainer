@@ -1,5 +1,10 @@
-import { getGenerator } from '../generators/math/index.js';
-import { getRussianGenerator } from '../generators/russian/index.js';
+import {
+  getSubject,
+  getSubjects,
+  hasSubject,
+  isHardTaskId,
+  subjectFromTaskId,
+} from './subject-registry.js';
 import { normalizeIntegerInput } from '../generators/math/validators.js';
 import {
   addErrorToQueue,
@@ -15,15 +20,6 @@ import {
 import { createSkillsState } from '../state/mastery.js';
 
 const TIME_PATTERN = /^(\d{1,2})\s*[:：]\s*(\d{1,2})$/;
-const HARD_TASK_IDS = new Set([
-  'math_08',
-  'math_10',
-  'math_11',
-  'rus_03',
-  'rus_11',
-  'rus_12',
-  'rus_13',
-]);
 
 function isGeneratedTask(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value)
@@ -264,7 +260,7 @@ function makeBadgeContext(state, taskId, correct) {
     Object.entries(state.skills ?? {}).map(([id, skill]) => [id, skill?.masteryLevel ?? 0]),
   );
   return {
-    subject: String(taskId).startsWith('rus_') ? 'russian' : 'math',
+    subject: subjectFromTaskId(taskId) ?? 'math',
     tasksSolved: correct ? 1 : 0,
     correctWithoutHintsStreak: Math.max(
       Number(state.gamification?.noHintStreak) || 0,
@@ -323,7 +319,7 @@ function applyStateResult(state, generator, task, evaluation, options) {
   let xpAwarded = 0;
   if (!needsManualReview && options.grantXp !== false && correct) {
     if (hintsUsed === 0) {
-      const isHardTask = options.hardBonus !== false && HARD_TASK_IDS.has(taskId);
+      const isHardTask = options.hardBonus !== false && isHardTaskId(taskId);
       xpAwarded = isHardTask ? XP_REWARDS.hardTaskWithoutHints : XP_REWARDS.correctWithoutHints;
     } else {
       xpAwarded = XP_REWARDS.correctWithHints;
@@ -360,27 +356,37 @@ export function resolveGenerator(generatorOrNumber, options = {}) {
     ? (descriptor.taskId ?? descriptor.id ?? descriptor.taskNumber)
     : generatorOrNumber;
   if (typeof value === 'string') {
-    const qualified = value.match(/^(math|russian):(\d+)$/);
+    const qualified = value.match(/^([a-z0-9_-]+):(\d+)$/i);
+    if (qualified && hasSubject(qualified[1])) {
+      return resolveGenerator(Number(qualified[2]), { ...options, subject: qualified[1] });
+    }
     if (qualified) {
-      value = Number(qualified[2]);
-      return resolveGenerator(value, { ...options, subject: qualified[1] });
+      throw new Error(`Предмет «${qualified[1]}» не поддерживается.`);
     }
   }
-  if (subject && !['math', 'russian'].includes(subject)) {
+  if (subject && !hasSubject(subject)) {
     throw new Error(`Предмет «${subject}» не поддерживается.`);
   }
-  if (subject === 'russian' || (!subject && typeof value === 'string' && /^rus_\d+$/.test(value))) {
-    const generator = getRussianGenerator(value);
-    if (generator) return generator;
-  } else {
-    if (subject === 'math' && typeof value === 'string' && /^rus_\d+$/.test(value)) {
-      throw new Error(`Генератор «${value}» не зарегистрирован для предмета math.`);
+  const inferredSubject = typeof value === 'string' ? subjectFromTaskId(value) : null;
+  if (subject) {
+    if (inferredSubject && inferredSubject !== subject) {
+      throw new Error(`Генератор «${value}» не зарегистрирован для предмета ${subject}.`);
     }
-    const generator = getGenerator(value);
-    if (generator) return generator;
-    if (!subject) {
-      const russianGenerator = getRussianGenerator(value);
-      if (russianGenerator) return russianGenerator;
+    const generator = getSubject(subject)?.getGenerator(value);
+    if (generator) {
+      return generator;
+    }
+  } else if (inferredSubject) {
+    const generator = getSubject(inferredSubject)?.getGenerator(value);
+    if (generator) {
+      return generator;
+    }
+  } else {
+    for (const entry of getSubjects()) {
+      const generator = entry.getGenerator(value);
+      if (generator) {
+        return generator;
+      }
     }
   }
   throw new Error(`Генератор «${String(value ?? '')}» не зарегистрирован${subject ? ` для предмета ${subject}` : ''}.`);

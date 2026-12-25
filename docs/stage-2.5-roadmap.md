@@ -73,9 +73,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2.5 (Укрепление фундамента, закрытие всех замечаний аудита и подготовка к мультипредметности)
-- **Выполнено шагов:** 1 / 12
-- **Следующий шаг к выполнению:** Шаг 2
-- **Последний коммит этапа 2.5:** `stage-2.5/step-1` (единый `SubjectRegistry`, паспортизация заданий и концепция «все предметы сразу»)
+- **Выполнено шагов:** 2 / 12
+- **Следующий шаг к выполнению:** Шаг 3
+- **Последний коммит этапа 2.5:** `stage-2.5/step-2` (надёжность `localStorage`, схема `v3`, мультипрофили и компактный `reviewQueue`)
 
 ---
 
@@ -132,7 +132,7 @@ node src/qa-cli.mjs
 
 ---
 
-### [ ] Шаг 2: Надёжность `localStorage`, компактное хранение, миграция `v2 -> v3` и мультипрофили
+### [x] Шаг 2: Надёжность `localStorage`, компактное хранение, миграция `v2 -> v3` и мультипрофили
 
 **Проблемы, которые решает шаг:**
 1. `loadState()` (`src/js/state/storage.js:431-438`) в `catch` молча возвращает `createDefaultState()`. Битый JSON или более новая `schemaVersion` незаметно затираются пустым состоянием при следующем `saveState()`.
@@ -146,22 +146,22 @@ node src/qa-cli.mjs
 - Создать: `src/tests/stage25-storage.test.mjs`.
 
 **Подробный план действий:**
-- [ ] Спроектировать и реализовать схему `SCHEMA_VERSION = 3` (сохраняя `STORAGE_KEY = 'vpr4_state_v1'`):
+- [x] Спроектировать и реализовать схему `SCHEMA_VERSION = 3` (сохраняя `STORAGE_KEY = 'vpr4_state_v1'`):
   - Структура мультипрофильного хранилища (внутри того же корня состояния, **сохраняя полную совместимость с существующими доступами к активному профилю `state.profile`, `state.skills`, `state.gamification`, `state.errorQueue`, `state.examHistory`, `state.reviewQueue`, `state.pendingNotifications`, `state.activeExam`**):
     - Хранить `activeProfileId` (например `'default'`) и словарь/массив `profiles` (каждый элемент хранит `id`, `profile`, `gamification`, `skills`, `errorQueue`, `examHistory`, `reviewQueue`, `pendingNotifications`, `activeExam`, `parentPinnedTopics`), при этом **активный профиль проецируется в корневые поля состояния** и синхронизируется при `saveState()` / `switchProfile()` / `exportState()`.
     - Общие настройки уровня приложения (`parent.pinHash`, `parent.pinConfigured`, `settings.ttsVoice`, `settings.ttsRate`, `settings.ttsPauseSec`, `settings.lastBackupAt`, `settings.activeSubject`) остаются едиными на устройство.
     - Добавить функции управления профилями в `storage.js`: `listProfiles(state)`, `createAdditionalProfile(state, name, now)`, `switchProfile(state, profileId, now)`, `deleteProfile(state, profileId)` (запретить удаление последнего профиля и активного без переключения), `resetActiveProfileProgress(state, now)` (сброс всех навыков, `errorQueue`, `examHistory`, `activeExam`, `reviewQueue`, `pendingNotifications`, `gamification`, `pinnedTopics` и очистка `vpr4_scratchpad_v1:*` для профиля, **сохраняя** `parent.pinHash`, `pinConfigured`, настройки озвучки, имя профиля и другие профили!).
   - Бесшовная миграция `v1 -> v2 -> v3` в `migrations.js`: старые бэкапы `v1` и `v2` открываются без потери данных.
   - Перевести `validSubject`, `inferSubject`, `defaultMaxScore`, `normalizeExamTaskDescriptor` в `storage.js` и `migrations.js` на `SubjectRegistry` (без хардкода `math`/`russian` и `<= 15`). Убрать логику ограничения `enabledSubjects` (все зарегистрированные предметы активны всегда).
-- [ ] Защита от тихой потери данных при повреждённом `localStorage`:
+- [x] Защита от тихой потери данных при повреждённом `localStorage`:
   - В `storage.js` ввести `loadStateDetailed(storage, now)` (возвращает `{ state, recoveredFromError, error, corruptedRaw }`) и `getCorruptedBackup(storage)` / `clearCorruptedBackup(storage)`.
   - Если `JSON.parse` или `parseState` падает, сохранить сырую строку в `vpr4_state_v1_corrupted_backup` и **не перезаписывать автоматически** основной ключ, пока пользователь не примет решение.
   - В `app.js`: если `recoveredFromError === true`, показать вверху заметный неблокирующий баннер предупреждения с кнопками «Скачать повреждённый файл», «Восстановить из бэкапа (.json)» и «Начать заново (очистить предупреждение)».
-- [ ] Компактное хранение `reviewQueue` и защита от `QuotaExceededError`:
+- [x] Компактное хранение `reviewQueue` и защита от `QuotaExceededError`:
   - Добавить `compactResolvedReviewEntry(entry)` в `parent-store.js`: после перевода элемента в `status: 'resolved'` удалять из `entry.task` тяжёлые поля (`readingText`, `dictation`, `hints`, `solutionSteps`), оставляя компактные идентификаторы (`id`, `subject`, `taskNumber`, `title`, `variantId`, `maxPoints`, `promptSnippet`, `rubric`) — при необходимости текст диктанта/чтения подтягивается по `variantId` из `russian-bank.js`.
   - Ограничить хранение `resolved`-записей разумным лимитом (например, последние 100 закрытых записей; ожидающие `pending` не обрезаются никогда).
   - В `storage.js` добавить утилиту `createStateSnapshot(state)` и `restoreStateSnapshot(target, snapshot)` для атомарного отката состояния в памяти при неудачном `save()` или исключении.
-- [ ] Написать подробные тесты в `src/tests/stage25-storage.test.mjs`: миграция `v1 -> v3` и `v2 -> v3`, битый JSON не затирается, создание/переключение/удаление профилей, `resetActiveProfileProgress` сохраняет PIN и настройки, компактизация `resolved`-записей `reviewQueue`, snapshot/rollback.
+- [x] Написать подробные тесты в `src/tests/stage25-storage.test.mjs`: миграция `v1 -> v3` и `v2 -> v3`, битый JSON не затирается, создание/переключение/удаление профилей, `resetActiveProfileProgress` сохраняет PIN и настройки, компактизация `resolved`-записей `reviewQueue`, snapshot/rollback.
 
 **Проверка Шага 2:**
 ```bash
@@ -652,3 +652,13 @@ git diff --check
 - В `src/qa-cli.mjs` добавлена проверка паспортных полей `meta` и `task` для обоих предметов. Обновлён `src/tests/stage1-audit.test.mjs` (тестовые моки `runQa` дополнены паспортными полями) и добавлен `src/tests/stage25-foundation.test.mjs` (4 теста, включая динамическую регистрацию 3-го предмета `world`).
 - Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **74/74 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
 - **Заметка для Шага 2:** перевести `validSubject`, `inferSubject`, `defaultMaxScore` и `normalizeExamTaskDescriptor` в `storage.js` и `migrations.js` на `SubjectRegistry`, реализовать `SCHEMA_VERSION = 3` с мультипрофилями, защитой от битого JSON и компактизацией `reviewQueue`.
+
+### Шаг 2 — выполнен (25.12.2026)
+
+- В `src/js/state/parent-store.js` добавлены `MAX_RESOLVED_REVIEWS = 100`, `compactResolvedReviewEntry(entry)` и `pruneResolvedReviews(reviewQueue, maxResolved)`; `enqueueReviewItem`, `togglePinnedTopic` и `topicList` переведены на `isValidTaskId` из `SubjectRegistry`. При `resolveReviewItem` тяжёлые поля `entry.task` (`readingText`, `dictation`, `hints`, `solutionSteps`) удаляются, а число `resolved`-записей ограничивается (при полном сохранении всех `pending`).
+- В `src/js/state/migrations.js` добавлена бесшовная миграция `v1 -> v2 -> v3` с созданием мультипрофильного словаря `profiles` и `activeProfileId`; `validSubject`, `validPart`, `inferSubject` и фильтрация `pinnedTopics` переведены на `SubjectRegistry`; удалено устаревшее поле `settings.enabledSubjects`.
+- В `src/js/state/storage.js` поднята `SCHEMA_VERSION = 3` (сохранён `STORAGE_KEY = 'vpr4_state_v1'`), добавлены `CORRUPTED_BACKUP_KEY` и `SCRATCHPAD_STORAGE_PREFIX`, расширен `createMemoryStorage()` (`length`, `key`, `keys`). Добавлены экспорты: `listProfiles`, `createAdditionalProfile`, `switchProfile`, `deleteProfile`, `resetActiveProfileProgress`, `loadStateDetailed`, `getCorruptedBackup`, `clearCorruptedBackup`, `createStateSnapshot`, `restoreStateSnapshot`. Все `validSubject`/`validPart`/`inferSubject`/`defaultMaxScore`/`normalizeExamTaskDescriptor` переведены на `SubjectRegistry` (без хардкода `<= 15`).
+- В `src/js/app.js` и `src/css/app.css` добавлен неблокирующий баннер `.recovery-banner` при повреждённом сохранении (кнопки «Скачать повреждённый файл», «Восстановить из бэкапа (.json)», «Начать заново (очистить предупреждение)») и защита `STORAGE_KEY` от тихой перезаписи до решения пользователя.
+- Обновлён `src/tests/stage2-state.test.mjs` и создан `src/tests/stage25-storage.test.mjs` (7 новых тестов, включая динамически зарегистрированный предмет с номером `> 15`).
+- Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **81/81 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
+- **Заметка для Шага 3:** локальная дата в `toDateKey()`, защита стрика при отрицательном `gap`, календарные дни и новый `seed` в работе над ошибками, порог уровня 2 `> 0.7`, понижение `3 -> 2`, интервальное повторение, бонусы XP за русский экзамен, 5 русских бейджей, 6 фонов компаньона и напоминание о бэкапе.

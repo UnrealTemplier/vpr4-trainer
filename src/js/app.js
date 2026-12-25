@@ -1,7 +1,8 @@
 import {
+  clearCorruptedBackup,
   downloadState,
   importStateFile,
-  loadState,
+  loadStateDetailed,
   saveState,
 } from './state/storage.js';
 import { getLevelProgress } from './state/gamification.js';
@@ -157,7 +158,11 @@ export function startApp() {
   appStarted = true;
   const root = document.getElementById('app');
   if (!root) throw new Error('В странице не найден элемент #app.');
-  let state = loadState();
+  const loaded = loadStateDetailed();
+  let state = loaded.state;
+  let recoveryState = loaded.recoveredFromError
+    ? { error: loaded.error, corruptedRaw: loaded.corruptedRaw }
+    : null;
   let currentCleanup = null;
   let russianBanksError = null;
   let russianBanksLoading = false;
@@ -196,6 +201,7 @@ export function startApp() {
       </header>
       <div class="storage-status-host">
         <p class="app-header__status" id="storage-status" role="status"></p>
+        <div id="recovery-banner-host"></div>
       </div>
       <main class="main-content" id="main-content" tabindex="-1"></main>
       <footer class="app-footer">
@@ -217,6 +223,7 @@ export function startApp() {
   const headerProfile = root.querySelector('#header-profile');
   const headerActions = root.querySelector('#header-actions');
   const storageStatus = root.querySelector('#storage-status');
+  const recoveryBannerHost = root.querySelector('#recovery-banner-host');
   const navErrorsBadge = root.querySelector('#nav-errors-badge');
   let parentButton = null;
   let parentBadge = null;
@@ -294,7 +301,74 @@ export function startApp() {
     });
   }
 
+  function downloadCorruptedRaw(raw, filename = 'ВПР_Прогресс_повреждённый.json') {
+    const content = String(raw ?? '');
+    const blob = new Blob([content], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function renderRecoveryBanner() {
+    if (!recoveryBannerHost) return;
+    recoveryBannerHost.replaceChildren();
+    if (!recoveryState) return;
+    const banner = createElement(document, 'section', 'recovery-banner');
+    banner.setAttribute('role', 'alert');
+    const content = createElement(document, 'div', 'recovery-banner__content');
+    const reason = recoveryState.error?.message ? ` (${recoveryState.error.message})` : '';
+    content.append(
+      createElement(document, 'strong', 'recovery-banner__title', 'Сохранение в браузере повреждено или создано в более новой версии'),
+      createElement(
+        document,
+        'p',
+        'recovery-banner__text',
+        `Исходные данные не перезаписаны${reason}. Скачай их, восстанови из резервной копии или начни заново.`,
+      ),
+    );
+    const actions = createElement(document, 'div', 'recovery-banner__actions');
+    if (recoveryState.corruptedRaw) {
+      const downloadRawButton = createElement(document, 'button', 'secondary-button button--compact', 'Скачать повреждённый файл');
+      downloadRawButton.type = 'button';
+      downloadRawButton.addEventListener('click', () => {
+        try {
+          downloadCorruptedRaw(recoveryState.corruptedRaw);
+          showStatus('Повреждённое сохранение скачано в файл.');
+        } catch (error) {
+          showStatus(`Не удалось скачать файл: ${error.message}`, 'error');
+        }
+      });
+      actions.append(downloadRawButton);
+    }
+    const restoreButton = createElement(document, 'button', 'primary-button button--compact', 'Восстановить из бэкапа (.json)');
+    restoreButton.type = 'button';
+    restoreButton.addEventListener('click', () => fileInput.click());
+    const resetButton = createElement(document, 'button', 'secondary-button button--compact', 'Начать заново (очистить предупреждение)');
+    resetButton.type = 'button';
+    resetButton.addEventListener('click', () => {
+      recoveryState = null;
+      clearCorruptedBackup();
+      renderRecoveryBanner();
+      if (persistState()) {
+        showStatus('Предупреждение очищено, создано новое сохранение.');
+      }
+      renderRoute();
+    });
+    actions.append(restoreButton, resetButton);
+    banner.append(content, actions);
+    recoveryBannerHost.append(banner);
+  }
+
   function persistState() {
+    if (recoveryState) {
+      showStatus('Исходное сохранение повреждено и защищено от перезаписи. Выбери действие в баннере выше.', 'error');
+      return false;
+    }
     try {
       state = saveState(state);
       renderHeader();
@@ -475,6 +549,9 @@ export function startApp() {
     if (!file) return;
     try {
       state = await importStateFile(file);
+      recoveryState = null;
+      clearCorruptedBackup();
+      renderRecoveryBanner();
       lockParent();
       persistState();
       showStatus('Состояние загружено из JSON.');
@@ -494,6 +571,7 @@ export function startApp() {
       window.location.hash = '#/home';
     }
   }
+  renderRecoveryBanner();
   renderRoute();
   return context;
 }

@@ -156,6 +156,44 @@
   background: var(--color-error-soft);
 }
 
+.recovery-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-top: 12px;
+  padding: 16px 20px;
+  border: 2px solid var(--color-warning-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+}
+
+.recovery-banner__content {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.recovery-banner__title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.recovery-banner__text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.recovery-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Пустые состояния */
 .empty-state {
   display: grid;

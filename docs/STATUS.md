@@ -7,7 +7,7 @@
 
 - **Этап 1 завершён:** по плану в `docs/stage-1-roadmap.md` выполнены все 8 шагов. Реализованы математика ВПР, тренажёр, боевой экзамен, отчёты, компаньон и консольные проверки.
 - **Этап 2 завершён по плану реализации:** в `docs/stage-2-roadmap.md` отмечены все 15 шагов из 15 + выполнен сквозной аудит (`a40ea6f`).
-- **Этап 2.5 в работе (`1 / 12` шагов):** выполнен **Шаг 1** — единый `SubjectRegistry`, паспортизация всех 26 генераторов и обоих JSON-конфигов, концепция «все предметы доступны сразу» (удалена заглушка `3-й предмет — скоро`). Следующий шаг — **Шаг 2** в `docs/stage-2.5-roadmap.md`.
+- **Этап 2.5 в работе (`2 / 12` шагов):** выполнен **Шаг 2** — схема `SCHEMA_VERSION = 3` с мультипрофилями, защита от битого JSON в `localStorage` (баннер `.recovery-banner`), компактный `reviewQueue` с лимитом `MAX_RESOLVED_REVIEWS = 100`, перевод `storage.js`/`migrations.js`/`parent-store.js` на `SubjectRegistry`. Следующий шаг — **Шаг 3** в `docs/stage-2.5-roadmap.md`.
 - В репозитории уже есть подготовительные материалы для Этапа 2: три JSON-банка в `src/data/russian/`, фонетический модуль `src/js/engine/phonetics-ru.js` и тест `src/tests/phonetics-ru.test.mjs`. Эти материалы используются как основа шагов: финальные объёмы пяти словарей достигнуты после Шага 4, банк Части 1 доведён до 10 вариантов в Шаге 5, а банк Части 2 расширен до 10 вариантов в Шаге 7. Шаги 2–7 добавили автоматические проверки текущего содержимого.
 - Документация находится в каталоге `docs/`. Файл `CLAUDE.md` остаётся в корне проекта.
 - Перенос документации не относится к шагам Этапа 2 и не меняет статусы `[ ]` в плане реализации.
@@ -189,11 +189,19 @@
 - В `src/qa-cli.mjs` добавлена проверка паспортов; добавлен тест `src/tests/stage25-foundation.test.mjs`, обновлены моки в `src/tests/stage1-audit.test.mjs`.
 - Проверки шага: `node --check` — успешно; все Node-тесты — **74/74 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач и 320 записей русского банка, **100% PASS**; `git diff --check` — успешно. Коммит этапа: `stage-2.5/step-1`.
 
+### 3.19. Шаг 2 Этапа 2.5 — выполнен (25.12.2026)
+
+- В `src/js/state/parent-store.js` добавлены `MAX_RESOLVED_REVIEWS = 100`, `compactResolvedReviewEntry()` и `pruneResolvedReviews()`; проверки `taskId` переведены на `isValidTaskId` из `SubjectRegistry`; закрытые записи `reviewQueue` компактизируются (удаляются `readingText`, `dictation`, `hints`, `solutionSteps`) и обрезаются при сохранении всех `pending`.
+- В `src/js/state/migrations.js` реализована миграция `v1 -> v2 -> v3` с мультипрофильным словарём `profiles` и `activeProfileId`; убрано `settings.enabledSubjects`; `validSubject`/`validPart`/`inferSubject`/`pinnedTopics` переведены на `SubjectRegistry`.
+- В `src/js/state/storage.js` поднята `SCHEMA_VERSION = 3` (`STORAGE_KEY = 'vpr4_state_v1'` сохранён), добавлены `CORRUPTED_BACKUP_KEY`, `SCRATCHPAD_STORAGE_PREFIX`, `listProfiles`, `createAdditionalProfile`, `switchProfile`, `deleteProfile`, `resetActiveProfileProgress`, `loadStateDetailed`, `getCorruptedBackup`, `clearCorruptedBackup`, `createStateSnapshot`, `restoreStateSnapshot`.
+- В `src/js/app.js` и `src/css/app.css` добавлен баннер восстановления `.recovery-banner` с защитой повреждённого сохранения от тихой перезаписи.
+- Обновлён `src/tests/stage2-state.test.mjs`, добавлен `src/tests/stage25-storage.test.mjs`. Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **81/81 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK. Коммит этапа: `stage-2.5/step-2`.
+
 ## 4. Следующий шаг
 
-**Активный этап: Этап 2.5 — Шаг 2 (`1 / 12`).**
+**Активный этап: Этап 2.5 — Шаг 3 (`2 / 12`).**
 
-Источник: `docs/stage-2.5-roadmap.md`, раздел «Шаг 2: Надёжность `localStorage`, компактное хранение, миграция `v2 -> v3` и мультипрофили».
+Источник: `docs/stage-2.5-roadmap.md`, раздел «Шаг 3: Учебная механика, календарные дни (локальная TZ), интервальное повторение, XP, русские бейджи, фоны компаньона и напоминание о бэкапе».
 
 Для запуска следующего шага в новом чате использовать команду: `@docs/stage-2.5-roadmap.md продолжи`.
 

@@ -105,7 +105,9 @@ test('миграция сохраняет прогресс математики 
     customField: 'сохранить',
   };
   const migrated = migrateState(raw, NOW);
-  assert.equal(migrated.schemaVersion, 2);
+  assert.equal(migrated.schemaVersion, 3);
+  assert.equal(migrated.activeProfileId, 'default');
+  assert.ok(migrated.profiles.default);
   assert.equal(migrated.examHistory[0].subject, 'math');
   assert.equal(migrated.examHistory[0].part, null);
   assert.equal(migrated.examHistory[0].status, 'graded');
@@ -113,6 +115,7 @@ test('миграция сохраняет прогресс математики 
 
   const normalized = normalizeState(raw, NOW);
   assert.equal(normalized.schemaVersion, SCHEMA_VERSION);
+  assert.equal(SCHEMA_VERSION, 3);
   assert.equal(normalized.gamification.xp, 120);
   assert.equal(normalized.gamification.stars, 12);
   assert.equal(normalized.profile.avatar.base, 'fox');
@@ -122,13 +125,13 @@ test('миграция сохраняет прогресс математики 
   assert.equal(normalized.examHistory[0].subject, 'math');
   assert.equal(normalized.customField, 'сохранить');
   assert.equal(normalized.settings.activeSubject, 'math');
-  assert.deepEqual(normalized.settings.enabledSubjects, ['math', 'russian']);
+  assert.equal('enabledSubjects' in normalized.settings, false);
   assert.equal(normalized.parent.pinHash, DEFAULT_PIN_HASH);
   assert.equal(normalized.parent.pinConfigured, false);
   assert.deepEqual(normalized.reviewQueue, []);
   assert.deepEqual(normalized.pendingNotifications, []);
   assert.equal(STORAGE_KEY, 'vpr4_state_v1');
-  assert.throws(() => normalizeState({ ...raw, schemaVersion: 3 }, NOW), /версия/);
+  assert.throws(() => normalizeState({ ...raw, schemaVersion: 4 }, NOW), /версия/);
   assert.throws(() => normalizeState({ ...raw, schemaVersion: '1' }, NOW), /версия/);
 });
 
@@ -297,7 +300,7 @@ test('сохранение и загрузка используют прежни
   state.gamification.xp = 75;
   saveState(state, storage);
   const reloaded = loadState(storage);
-  assert.equal(reloaded.schemaVersion, 2);
+  assert.equal(reloaded.schemaVersion, 3);
   assert.equal(reloaded.gamification.xp, 75);
   assert.equal(Object.keys(reloaded.skills).length, 26);
 });

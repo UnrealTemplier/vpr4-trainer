@@ -1,5 +1,4 @@
 import {
-  ALL_TASK_IDS,
   XP_REWARDS,
   awardXp,
   createGamificationState,
@@ -9,9 +8,15 @@ import {
   recordExamResult,
 } from './mastery.js';
 import { calculateGrade } from '../engine/exam-builder.js';
+import {
+  isValidTaskId,
+  parseTaskId,
+  subjectFromTaskId,
+} from '../engine/subject-registry.js';
 
 export const DEFAULT_PIN_HASH = '9af15b336e6a9619928537df30b2e6a2376569fcf9d7e773eccede65606529a0';
 export const MAX_PINNED_TOPICS = 3;
+export const MAX_RESOLVED_REVIEWS = 100;
 
 const MANUAL_TASK_IDS = new Set(['rus_01', 'rus_06', 'rus_07', 'rus_08', 'rus_09', 'rus_15']);
 const HYBRID_TASK_IDS = new Set(['rus_10']);
@@ -267,7 +272,7 @@ export function enqueueReviewItem(state, item, now = new Date()) {
     throw new TypeError('Элемент очереди проверки должен быть объектом.');
   }
   const taskId = source.taskId ?? source.task?.taskId ?? source.task?.id;
-  if (!ALL_TASK_IDS.includes(taskId)) {
+  if (!isValidTaskId(taskId)) {
     throw new RangeError(`Неизвестное задание: ${taskId}.`);
   }
   if (!Array.isArray(state.reviewQueue)) {
@@ -332,6 +337,61 @@ function reviewPoints(result) {
   return null;
 }
 
+export function compactResolvedReviewEntry(entry) {
+  if (!entry || typeof entry !== 'object' || entry.status !== 'resolved') {
+    return entry;
+  }
+  if (entry.task && typeof entry.task === 'object' && !Array.isArray(entry.task)) {
+    const task = entry.task;
+    const taskId = entry.taskId ?? task.id ?? task.taskId ?? '';
+    const promptSnippet = typeof task.promptSnippet === 'string'
+      ? task.promptSnippet
+      : (typeof task.prompt === 'string' ? task.prompt.slice(0, 160) : '');
+    const compactTask = {
+      id: task.id ?? task.taskId ?? taskId,
+      subject: task.subject ?? subjectFromTaskId(taskId),
+      taskNumber: Number.isInteger(task.taskNumber)
+        ? task.taskNumber
+        : (parseTaskId(taskId)?.number ?? null),
+      title: typeof task.title === 'string' ? task.title : '',
+      variantId: task.variantId ?? entry.variantId ?? null,
+      maxPoints: Number.isInteger(task.maxPoints) ? task.maxPoints : null,
+      promptSnippet,
+    };
+    if (task.rubric !== undefined) {
+      compactTask.rubric = copyValue(task.rubric);
+    }
+    entry.task = compactTask;
+  }
+  return entry;
+}
+
+export function pruneResolvedReviews(reviewQueue, maxResolved = MAX_RESOLVED_REVIEWS) {
+  if (!Array.isArray(reviewQueue)) return [];
+  const limit = Number.isInteger(maxResolved) && maxResolved >= 0 ? maxResolved : MAX_RESOLVED_REVIEWS;
+  const resolvedEntries = [];
+  for (let index = 0; index < reviewQueue.length; index += 1) {
+    const entry = reviewQueue[index];
+    if (entry?.status === 'resolved') {
+      compactResolvedReviewEntry(entry);
+      const timeValue = Date.parse(entry.resolvedAt ?? entry.createdAt ?? '');
+      resolvedEntries.push({
+        index,
+        timestamp: Number.isFinite(timeValue) ? timeValue : 0,
+      });
+    }
+  }
+  if (resolvedEntries.length <= limit) {
+    return reviewQueue;
+  }
+  resolvedEntries.sort((first, second) => {
+    if (second.timestamp !== first.timestamp) return second.timestamp - first.timestamp;
+    return second.index - first.index;
+  });
+  const keepResolved = new Set(resolvedEntries.slice(0, limit).map((item) => item.index));
+  return reviewQueue.filter((entry, index) => entry?.status !== 'resolved' || keepResolved.has(index));
+}
+
 export function resolveReviewItem(state, reviewId, reviewResult = {}, now = new Date()) {
   if (!Array.isArray(state?.reviewQueue)) return null;
   const entry = state.reviewQueue.find((item) => item?.id === reviewId);
@@ -344,6 +404,7 @@ export function resolveReviewItem(state, reviewId, reviewResult = {}, now = new 
   entry.reviewResult = result;
   entry.status = 'resolved';
   entry.resolvedAt = isoDate(now);
+  compactResolvedReviewEntry(entry);
 
   if (entry.examId && Array.isArray(state.examHistory)) {
     const exam = state.examHistory.find((item) => item?.id === entry.examId);
@@ -364,11 +425,12 @@ export function resolveReviewItem(state, reviewId, reviewResult = {}, now = new 
       }
     }
   }
+  state.reviewQueue = pruneResolvedReviews(state.reviewQueue);
   return entry;
 }
 
 export function togglePinnedTopic(state, taskId) {
-  if (!ALL_TASK_IDS.includes(taskId)) {
+  if (!isValidTaskId(taskId)) {
     throw new RangeError(`Неизвестное задание: ${taskId}.`);
   }
   if (!state || typeof state !== 'object') {
@@ -420,7 +482,7 @@ function topicList(exam, config, part) {
       seed: task?.seed ?? generated?.seed ?? exam?.seed ?? 0,
       subType: task?.subType ?? generated?.subType ?? '',
     };
-  }).filter((topic) => ALL_TASK_IDS.includes(topic.taskId));
+  }).filter((topic) => isValidTaskId(topic.taskId));
   if (configuredTopics.length === 0) return descriptors;
   if (descriptors.length === 0) return configuredTopics;
   const descriptorsById = new Map(descriptors.map((topic) => [topic.taskId, topic]));

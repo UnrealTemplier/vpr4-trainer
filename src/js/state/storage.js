@@ -1,5 +1,4 @@
 import {
-  ALL_TASK_IDS,
   createGamificationState,
   normalizeGamificationState,
 } from './gamification.js';
@@ -14,9 +13,21 @@ import {
   createDefaultSettings,
   migrateState,
 } from './migrations.js';
+import { pruneResolvedReviews } from './parent-store.js';
+import {
+  getSubject,
+  getSubjectIds,
+  getSubjects,
+  hasSubject,
+  isValidTaskId,
+  parseTaskId,
+  subjectFromTaskId,
+} from '../engine/subject-registry.js';
 
 export const STORAGE_KEY = 'vpr4_state_v1';
-export const SCHEMA_VERSION = 2;
+export const CORRUPTED_BACKUP_KEY = 'vpr4_state_v1_corrupted_backup';
+export const SCRATCHPAD_STORAGE_PREFIX = 'vpr4_scratchpad_v1:';
+export const SCHEMA_VERSION = 3;
 export { DEFAULT_PIN_HASH };
 
 const memoryStorage = createMemoryStorage();
@@ -24,6 +35,16 @@ const memoryStorage = createMemoryStorage();
 export function createMemoryStorage() {
   const values = new Map();
   return {
+    get length() {
+      return values.size;
+    },
+    key(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= values.size) return null;
+      return [...values.keys()][index] ?? null;
+    },
+    keys() {
+      return [...values.keys()];
+    },
     getItem(key) {
       return values.has(key) ? values.get(key) : null;
     },
@@ -72,11 +93,21 @@ function isObject(value) {
 }
 
 function validSubject(value) {
-  return value === 'math' || value === 'russian' ? value : null;
+  return hasSubject(value) ? value : null;
 }
 
-function validPart(value) {
-  return value === 'part1' || value === 'part2' ? value : null;
+function validPart(value, subjectId = null) {
+  if (typeof value !== 'string' || !value) return null;
+  if (subjectId) {
+    const parts = getSubject(subjectId)?.parts;
+    return Array.isArray(parts) && parts.some((part) => part.id === value) ? value : null;
+  }
+  for (const subject of getSubjects()) {
+    if (Array.isArray(subject.parts) && subject.parts.some((part) => part.id === value)) {
+      return value;
+    }
+  }
+  return null;
 }
 
 function validStatus(value) {
@@ -100,11 +131,36 @@ function copyJsonValue(value) {
   return null;
 }
 
+export function createStateSnapshot(state) {
+  return copyJsonValue(state);
+}
+
+export function restoreStateSnapshot(target, snapshot) {
+  if (!isObject(target) || !isObject(snapshot)) {
+    throw new TypeError('Для восстановления снапшота нужны объекты состояния.');
+  }
+  for (const key of Object.keys(target)) {
+    if (!Object.prototype.hasOwnProperty.call(snapshot, key)) {
+      delete target[key];
+    }
+  }
+  for (const [key, value] of Object.entries(snapshot)) {
+    target[key] = copyJsonValue(value);
+  }
+  return target;
+}
+
 function dateString(value, fallback) {
   if (typeof value === 'string' && !Number.isNaN(new Date(value).getTime())) {
     return new Date(value).toISOString();
   }
   return fallback;
+}
+
+function normalizePinnedTopics(values) {
+  return Array.isArray(values)
+    ? [...new Set(values.filter((taskId) => isValidTaskId(taskId)))].slice(0, 3)
+    : [];
 }
 
 export function createProfile(name = 'Ученик', now = new Date()) {
@@ -121,13 +177,82 @@ export function createProfile(name = 'Ученик', now = new Date()) {
   };
 }
 
-export function createDefaultState(now = new Date(), profileName = 'Ученик') {
+function createProfileSlot(id, name = 'Ученик', now = new Date()) {
   const date = asDate(now);
   return {
-    schemaVersion: SCHEMA_VERSION,
-    profile: createProfile(profileName, date),
+    id,
+    profile: createProfile(name, date),
     gamification: createGamificationState(date),
     skills: createSkillsState(),
+    errorQueue: [],
+    examHistory: [],
+    reviewQueue: [],
+    pendingNotifications: [],
+    parentPinnedTopics: [],
+  };
+}
+
+function projectActiveProfileToRoot(state, slot) {
+  state.profile = copyJsonValue(slot.profile);
+  state.gamification = copyJsonValue(slot.gamification);
+  state.skills = copyJsonValue(slot.skills);
+  state.errorQueue = copyJsonValue(slot.errorQueue);
+  state.examHistory = copyJsonValue(slot.examHistory);
+  state.reviewQueue = copyJsonValue(slot.reviewQueue);
+  state.pendingNotifications = copyJsonValue(slot.pendingNotifications);
+  if (!isObject(state.parent)) {
+    state.parent = createDefaultParent();
+  }
+  state.parent.pinnedTopics = normalizePinnedTopics(slot.parentPinnedTopics);
+  if (Object.prototype.hasOwnProperty.call(slot, 'activeExam')) {
+    if (slot.activeExam === null || slot.activeExam === undefined) {
+      delete state.activeExam;
+    } else {
+      state.activeExam = copyJsonValue(slot.activeExam);
+    }
+  } else {
+    delete state.activeExam;
+  }
+  return state;
+}
+
+function syncRootProfileToSlot(state) {
+  if (!isObject(state)) return null;
+  if (!isObject(state.profiles)) {
+    state.profiles = {};
+  }
+  const activeId = typeof state.activeProfileId === 'string' && state.activeProfileId.trim()
+    ? state.activeProfileId
+    : 'default';
+  state.activeProfileId = activeId;
+  const slot = {
+    id: activeId,
+    profile: copyJsonValue(state.profile ?? createProfile()),
+    gamification: copyJsonValue(state.gamification ?? createGamificationState()),
+    skills: copyJsonValue(state.skills ?? createSkillsState()),
+    errorQueue: Array.isArray(state.errorQueue) ? copyJsonValue(state.errorQueue) : [],
+    examHistory: Array.isArray(state.examHistory) ? copyJsonValue(state.examHistory) : [],
+    reviewQueue: Array.isArray(state.reviewQueue) ? copyJsonValue(state.reviewQueue) : [],
+    pendingNotifications: Array.isArray(state.pendingNotifications) ? copyJsonValue(state.pendingNotifications) : [],
+    parentPinnedTopics: normalizePinnedTopics(state.parent?.pinnedTopics),
+  };
+  if (Object.prototype.hasOwnProperty.call(state, 'activeExam') && state.activeExam) {
+    slot.activeExam = copyJsonValue(state.activeExam);
+  }
+  state.profiles[activeId] = slot;
+  return slot;
+}
+
+export function createDefaultState(now = new Date(), profileName = 'Ученик') {
+  const date = asDate(now);
+  const slot = createProfileSlot('default', profileName, date);
+  const state = {
+    schemaVersion: SCHEMA_VERSION,
+    activeProfileId: 'default',
+    profiles: { default: slot },
+    profile: copyJsonValue(slot.profile),
+    gamification: copyJsonValue(slot.gamification),
+    skills: copyJsonValue(slot.skills),
     errorQueue: [],
     examHistory: [],
     settings: createDefaultSettings(),
@@ -135,11 +260,13 @@ export function createDefaultState(now = new Date(), profileName = 'Ученик
     reviewQueue: [],
     pendingNotifications: [],
   };
+  return state;
 }
 
 export function createProfileState(name = 'Ученик', now = new Date()) {
   const state = createDefaultState(now, name);
   state.profile = createProfile(name, now);
+  state.profiles.default.profile = copyJsonValue(state.profile);
   return state;
 }
 
@@ -163,12 +290,17 @@ function normalizeExamTaskDescriptor(entry) {
   if (!isObject(entry)) return null;
   const generated = isObject(entry.task) ? entry.task : entry;
   const taskId = entry.taskId ?? generated.id;
-  if (typeof taskId !== 'string' || !ALL_TASK_IDS.includes(taskId)) return null;
+  if (typeof taskId !== 'string' || !isValidTaskId(taskId)) return null;
+  const parsed = parseTaskId(taskId);
+  const subject = validSubject(entry.subject ?? generated.subject) ?? parsed?.subject ?? null;
   const number = Number.isInteger(entry.number)
     ? entry.number
-    : (Number.isInteger(generated.taskNumber) ? generated.taskNumber : Number(taskId.slice(-2)));
+    : (Number.isInteger(generated.taskNumber) ? generated.taskNumber : parsed?.number);
+  const maxTaskNumber = subject ? (getSubject(subject)?.maxTaskNumber ?? 0) : 0;
   const seed = Number.isFinite(entry.seed) ? entry.seed : generated.seed;
-  if (!Number.isInteger(number) || number < 1 || number > 15 || !Number.isFinite(seed)) return null;
+  if (!Number.isInteger(number) || number < 1 || (maxTaskNumber > 0 && number > maxTaskNumber) || !Number.isFinite(seed)) {
+    return null;
+  }
   const normalized = {
     taskId,
     number,
@@ -178,8 +310,7 @@ function normalizeExamTaskDescriptor(entry) {
     difficulty: [1, 2, 3].includes(entry.difficulty) ? entry.difficulty : 2,
     subType: typeof entry.subType === 'string' ? entry.subType : '',
   };
-  const subject = validSubject(entry.subject ?? generated.subject);
-  const part = validPart(entry.part ?? generated.part);
+  const part = validPart(entry.part ?? generated.part, subject);
   if (subject) normalized.subject = subject;
   if (part) normalized.part = part;
   if (typeof entry.variantId === 'string') normalized.variantId = entry.variantId;
@@ -194,6 +325,18 @@ function normalizeHighlights(value) {
     : [];
 }
 
+function inferSubject(entry) {
+  const perTask = isObject(entry?.perTask) ? Object.keys(entry.perTask) : [];
+  const tasks = Array.isArray(entry?.tasks)
+    ? entry.tasks.map((task) => task?.taskId ?? task?.task?.id).filter(Boolean)
+    : [];
+  for (const taskId of [...perTask, ...tasks]) {
+    const detected = subjectFromTaskId(taskId);
+    if (detected) return detected;
+  }
+  return getSubjectIds()[0] ?? 'math';
+}
+
 function normalizeActiveExam(raw) {
   if (raw === null || raw === undefined) return null;
   if (!isObject(raw)) return null;
@@ -204,9 +347,8 @@ function normalizeActiveExam(raw) {
   const startedAt = dateString(raw.startedAt, null);
   const endsAt = dateString(raw.endsAt, null);
   if (!startedAt || !endsAt) return null;
-  const subject = validSubject(raw.subject)
-    ?? (tasks.some((task) => task.taskId.startsWith('rus_')) ? 'russian' : 'math');
-  const part = validPart(raw.part);
+  const subject = validSubject(raw.subject) ?? inferSubject({ tasks });
+  const part = validPart(raw.part, subject);
   const maxScore = validScore(raw.maxScore)
     ?? tasks.reduce((sum, task) => sum + task.maxPoints, 0);
   const partThresholds = part ? raw.config?.parts?.[part]?.gradeThresholds : null;
@@ -240,27 +382,16 @@ function normalizeActiveExam(raw) {
   return normalized;
 }
 
-function inferSubject(entry) {
-  const perTask = isObject(entry?.perTask) ? Object.keys(entry.perTask) : [];
-  const tasks = Array.isArray(entry?.tasks)
-    ? entry.tasks.map((task) => task?.taskId ?? task?.task?.id).filter(Boolean)
-    : [];
-  return [...perTask, ...tasks].some((taskId) => String(taskId).startsWith('rus_')) ? 'russian' : 'math';
-}
-
 function normalizePerTask(perTask, allowNull) {
   if (!isObject(perTask)) return {};
   return Object.fromEntries(Object.entries(perTask)
-    .filter(([taskId, score]) => ALL_TASK_IDS.includes(taskId)
+    .filter(([taskId, score]) => isValidTaskId(taskId)
       && ((Number.isFinite(score) && score >= 0) || (allowNull && score === null)))
     .map(([taskId, score]) => [taskId, score === null ? null : score]));
 }
 
 function defaultMaxScore(subject, part) {
-  if (subject !== 'russian') return 18;
-  if (part === 'part1') return 12;
-  if (part === 'part2') return 26;
-  return 38;
+  return getSubject(subject)?.defaultMaxScore(part) ?? 0;
 }
 
 function normalizeExamHistoryEntry(entry, now = new Date()) {
@@ -268,7 +399,7 @@ function normalizeExamHistoryEntry(entry, now = new Date()) {
   const date = dateString(entry.date, asDate(now).toISOString());
   const status = validStatus(entry.status) ?? 'graded';
   const subject = validSubject(entry.subject) ?? inferSubject(entry);
-  const part = validPart(entry.part);
+  const part = validPart(entry.part, subject);
   const primaryScore = validScore(entry.primaryScore);
   const grade = [2, 3, 4, 5].includes(entry.grade) ? entry.grade : null;
   const normalized = {
@@ -304,14 +435,8 @@ function normalizeSettings(raw) {
   const source = isObject(raw) ? raw : {};
   const defaults = createDefaultSettings();
   const settings = { ...defaults, ...copyJsonValue(source) };
-  settings.activeSubject = validSubject(settings.activeSubject) ?? 'math';
-  const enabled = Array.isArray(source.enabledSubjects)
-    ? [...new Set(source.enabledSubjects.filter((subject) => validSubject(subject)))]
-    : [...defaults.enabledSubjects];
-  settings.enabledSubjects = enabled.length > 0 ? enabled : [...defaults.enabledSubjects];
-  if (!settings.enabledSubjects.includes(settings.activeSubject)) {
-    settings.enabledSubjects.push(settings.activeSubject);
-  }
+  delete settings.enabledSubjects;
+  settings.activeSubject = validSubject(settings.activeSubject) ?? defaults.activeSubject;
   settings.ttsVoice = typeof source.ttsVoice === 'string' ? source.ttsVoice : defaults.ttsVoice;
   settings.ttsRate = Number.isFinite(source.ttsRate) && source.ttsRate > 0 ? source.ttsRate : defaults.ttsRate;
   settings.ttsPauseSec = Number.isFinite(source.ttsPauseSec) && source.ttsPauseSec >= 0
@@ -333,9 +458,7 @@ function normalizeParent(raw) {
     || (source.pinConfigured === undefined && hasCustomHash)) && validHash;
   parent.pinHash = validHash ? source.pinHash.toLowerCase() : DEFAULT_PIN_HASH;
   if (!parent.pinConfigured) parent.pinHash = DEFAULT_PIN_HASH;
-  parent.pinnedTopics = Array.isArray(source.pinnedTopics)
-    ? [...new Set(source.pinnedTopics.filter((taskId) => ALL_TASK_IDS.includes(taskId)))].slice(0, 3)
-    : [];
+  parent.pinnedTopics = normalizePinnedTopics(source.pinnedTopics);
   return parent;
 }
 
@@ -343,8 +466,8 @@ function normalizeReviewQueue(raw, now) {
   if (!Array.isArray(raw)) return [];
   const createdAtFallback = asDate(now).toISOString();
   const ids = new Set();
-  return raw.map((entry, index) => {
-    if (!isObject(entry) || !ALL_TASK_IDS.includes(entry.taskId)) return null;
+  const normalized = raw.map((entry, index) => {
+    if (!isObject(entry) || !isValidTaskId(entry.taskId)) return null;
     const createdAt = dateString(entry.createdAt, createdAtFallback);
     let id = typeof entry.id === 'string' && entry.id ? entry.id : `rev_${Date.parse(createdAt)}_${index + 1}`;
     while (ids.has(id)) id = `${id}_${index + 1}`;
@@ -362,6 +485,7 @@ function normalizeReviewQueue(raw, now) {
       reviewResult: copyJsonValue(entry.reviewResult ?? null),
     };
   }).filter(Boolean);
+  return pruneResolvedReviews(normalized);
 }
 
 function normalizePendingNotifications(raw, now) {
@@ -377,41 +501,271 @@ function normalizePendingNotifications(raw, now) {
   });
 }
 
+function normalizeProfileSlot(rawSlot, id, now, legacyClearedCount = undefined) {
+  const source = isObject(rawSlot) ? rawSlot : {};
+  const defaults = createSkillsState();
+  const sourceQueue = Array.isArray(source.errorQueue) ? source.errorQueue : [];
+  const errorQueue = sourceQueue
+    .filter((entry) => entry && isValidTaskId(entry.taskId))
+    .map((entry) => normalizeErrorQueueEntry(entry));
+  const sourceHistory = Array.isArray(source.examHistory) ? source.examHistory : [];
+  const examHistory = sourceHistory.map((entry) => normalizeExamHistoryEntry(entry, now)).filter(Boolean);
+  const gamification = normalizeGamificationState(source.gamification, now);
+  const rawGame = isObject(source.gamification) ? source.gamification : {};
+  if (rawGame.errorQueueClearedCount === undefined
+    && Number.isInteger(legacyClearedCount) && legacyClearedCount >= 0) {
+    gamification.errorQueueClearedCount = legacyClearedCount;
+  }
+  const slot = {
+    id,
+    profile: normalizeProfile(source.profile, now),
+    gamification,
+    skills: normalizeSkillsState(source.skills ?? defaults),
+    errorQueue,
+    examHistory,
+    reviewQueue: normalizeReviewQueue(source.reviewQueue, now),
+    pendingNotifications: normalizePendingNotifications(source.pendingNotifications, now),
+    parentPinnedTopics: normalizePinnedTopics(source.parentPinnedTopics),
+  };
+  if (Object.prototype.hasOwnProperty.call(source, 'activeExam')) {
+    const normalizedExam = normalizeActiveExam(source.activeExam);
+    if (normalizedExam) {
+      slot.activeExam = normalizedExam;
+    } else if (source.activeExam === null) {
+      slot.activeExam = null;
+    }
+  }
+  return slot;
+}
+
 export function normalizeState(raw, now = new Date()) {
   if (!isObject(raw)) {
     throw new TypeError('Сохранение должно быть объектом.');
   }
   const migrated = migrateState(raw, now);
-  const defaults = createDefaultState(now);
-  const sourceQueue = Array.isArray(migrated.errorQueue) ? migrated.errorQueue : [];
-  const errorQueue = sourceQueue
-    .filter((entry) => entry && ALL_TASK_IDS.includes(entry.taskId))
-    .map((entry) => normalizeErrorQueueEntry(entry));
-  const sourceHistory = Array.isArray(migrated.examHistory) ? migrated.examHistory : [];
-  const examHistory = sourceHistory.map((entry) => normalizeExamHistoryEntry(entry, now)).filter(Boolean);
-  const gamification = normalizeGamificationState(migrated.gamification, now);
-  const rawGame = isObject(migrated.gamification) ? migrated.gamification : {};
-  if (rawGame.errorQueueClearedCount === undefined
-    && Number.isInteger(migrated.errorQueueClearedCount) && migrated.errorQueueClearedCount >= 0) {
-    gamification.errorQueueClearedCount = migrated.errorQueueClearedCount;
+  const parent = normalizeParent(migrated.parent);
+  const legacyClearedCount = migrated.errorQueueClearedCount;
+  const normalizedProfiles = {};
+
+  if (isObject(migrated.profiles)) {
+    for (const [profileId, slotRaw] of Object.entries(migrated.profiles)) {
+      if (typeof profileId !== 'string' || !profileId.trim()) continue;
+      normalizedProfiles[profileId] = normalizeProfileSlot(
+        slotRaw,
+        profileId,
+        now,
+        profileId === migrated.activeProfileId ? legacyClearedCount : undefined,
+      );
+    }
   }
+
+  let profileIds = Object.keys(normalizedProfiles);
+  if (profileIds.length === 0) {
+    normalizedProfiles.default = normalizeProfileSlot({
+      id: 'default',
+      profile: migrated.profile,
+      gamification: migrated.gamification,
+      skills: migrated.skills,
+      errorQueue: migrated.errorQueue,
+      examHistory: migrated.examHistory,
+      reviewQueue: migrated.reviewQueue,
+      pendingNotifications: migrated.pendingNotifications,
+      activeExam: migrated.activeExam,
+      parentPinnedTopics: parent.pinnedTopics,
+    }, 'default', now, legacyClearedCount);
+    profileIds = ['default'];
+  }
+
+  const activeProfileId = profileIds.includes(migrated.activeProfileId)
+    ? migrated.activeProfileId
+    : profileIds[0];
+  const activeSlot = normalizedProfiles[activeProfileId];
+
   const normalized = {
     ...migrated,
     schemaVersion: SCHEMA_VERSION,
-    profile: normalizeProfile(migrated.profile, now),
-    gamification,
-    skills: normalizeSkillsState(migrated.skills ?? defaults.skills),
-    errorQueue,
-    examHistory,
+    activeProfileId,
+    profiles: normalizedProfiles,
     settings: normalizeSettings(migrated.settings),
-    parent: normalizeParent(migrated.parent),
-    reviewQueue: normalizeReviewQueue(migrated.reviewQueue, now),
-    pendingNotifications: normalizePendingNotifications(migrated.pendingNotifications, now),
+    parent,
   };
-  if (Object.prototype.hasOwnProperty.call(migrated, 'activeExam')) {
-    normalized.activeExam = normalizeActiveExam(migrated.activeExam);
+  projectActiveProfileToRoot(normalized, activeSlot);
+  if (Object.prototype.hasOwnProperty.call(migrated, 'activeExam') && activeSlot.activeExam === null) {
+    normalized.activeExam = null;
   }
   return normalized;
+}
+
+export function listProfiles(state) {
+  if (!isObject(state)) return [];
+  const activeId = typeof state.activeProfileId === 'string' && state.activeProfileId
+    ? state.activeProfileId
+    : 'default';
+  const profiles = isObject(state.profiles) ? state.profiles : {};
+  const entries = Object.entries(profiles);
+  if (entries.length === 0) {
+    return [{
+      id: activeId,
+      name: state.profile?.name ?? 'Ученик',
+      createdAt: state.profile?.createdAt ?? null,
+      isActive: true,
+      avatar: copyJsonValue(state.profile?.avatar ?? createProfile().avatar),
+      xp: Number(state.gamification?.xp) || 0,
+      stars: Number(state.gamification?.stars) || 0,
+    }];
+  }
+  return entries.map(([id, slot]) => {
+    const isActive = id === activeId;
+    const profile = isActive && isObject(state.profile) ? state.profile : slot?.profile;
+    const gamification = isActive && isObject(state.gamification) ? state.gamification : slot?.gamification;
+    return {
+      id,
+      name: profile?.name ?? 'Ученик',
+      createdAt: profile?.createdAt ?? null,
+      isActive,
+      avatar: copyJsonValue(profile?.avatar ?? createProfile().avatar),
+      xp: Number(gamification?.xp) || 0,
+      stars: Number(gamification?.stars) || 0,
+    };
+  });
+}
+
+function nextProfileId(profiles) {
+  let index = 1;
+  while (Object.prototype.hasOwnProperty.call(profiles, `profile_${index}`)) {
+    index += 1;
+  }
+  return `profile_${index}`;
+}
+
+export function createAdditionalProfile(state, name, now = new Date()) {
+  if (!isObject(state)) {
+    throw new TypeError('Для создания профиля нужно состояние.');
+  }
+  const profileName = String(name ?? '').trim();
+  if (!profileName) {
+    throw new Error('Имя профиля не может быть пустым.');
+  }
+  syncRootProfileToSlot(state);
+  const id = nextProfileId(state.profiles);
+  const slot = createProfileSlot(id, profileName, now);
+  state.profiles[id] = slot;
+  return {
+    id,
+    name: slot.profile.name,
+    createdAt: slot.profile.createdAt,
+    isActive: false,
+    avatar: copyJsonValue(slot.profile.avatar),
+    xp: 0,
+    stars: 0,
+  };
+}
+
+export function switchProfile(state, profileId, now = new Date()) {
+  if (!isObject(state)) {
+    throw new TypeError('Для переключения профиля нужно состояние.');
+  }
+  syncRootProfileToSlot(state);
+  if (!isObject(state.profiles) || !Object.prototype.hasOwnProperty.call(state.profiles, profileId)) {
+    throw new Error(`Профиль «${profileId}» не найден.`);
+  }
+  const nextSlot = state.profiles[profileId];
+  state.activeProfileId = profileId;
+  const normalizedSlot = normalizeProfileSlot(nextSlot, profileId, now);
+  state.profiles[profileId] = normalizedSlot;
+  projectActiveProfileToRoot(state, normalizedSlot);
+  return state;
+}
+
+export function deleteProfile(state, profileId) {
+  if (!isObject(state)) {
+    throw new TypeError('Для удаления профиля нужно состояние.');
+  }
+  syncRootProfileToSlot(state);
+  const ids = Object.keys(state.profiles);
+  if (!Object.prototype.hasOwnProperty.call(state.profiles, profileId)) {
+    throw new Error(`Профиль «${profileId}» не найден.`);
+  }
+  if (ids.length <= 1) {
+    throw new Error('Нельзя удалить единственный профиль.');
+  }
+  if (state.activeProfileId === profileId) {
+    throw new Error('Нельзя удалить активный профиль. Сначала переключитесь на другой профиль.');
+  }
+  delete state.profiles[profileId];
+  return true;
+}
+
+function clearScratchpadKeys(storage) {
+  if (!storage || typeof storage.removeItem !== 'function') return;
+  try {
+    const keysToRemove = [];
+    if (typeof storage.keys === 'function') {
+      for (const key of storage.keys()) {
+        if (typeof key === 'string' && key.startsWith(SCRATCHPAD_STORAGE_PREFIX)) {
+          keysToRemove.push(key);
+        }
+      }
+    } else if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      for (let index = 0; index < storage.length; index += 1) {
+        const key = storage.key(index);
+        if (typeof key === 'string' && key.startsWith(SCRATCHPAD_STORAGE_PREFIX)) {
+          keysToRemove.push(key);
+        }
+      }
+    }
+    for (const key of keysToRemove) {
+      storage.removeItem(key);
+    }
+  } catch {
+    // Игнорируем недоступность storage при очистке черновиков.
+  }
+}
+
+export function resetActiveProfileProgress(state, now = new Date(), storage = getDefaultStorage()) {
+  if (!isObject(state)) {
+    throw new TypeError('Для сброса прогресса нужно состояние.');
+  }
+  const date = asDate(now);
+  const existingProfile = isObject(state.profile) ? state.profile : createProfile('Ученик', date);
+  const keptAvatar = createProfile(existingProfile.name, existingProfile.createdAt ?? date).avatar;
+  state.profile = {
+    name: String(existingProfile.name ?? '').trim() || 'Ученик',
+    createdAt: typeof existingProfile.createdAt === 'string' && !Number.isNaN(new Date(existingProfile.createdAt).getTime())
+      ? new Date(existingProfile.createdAt).toISOString()
+      : date.toISOString(),
+    avatar: keptAvatar,
+  };
+  state.gamification = createGamificationState(date);
+  state.skills = createSkillsState();
+  state.errorQueue = [];
+  state.examHistory = [];
+  state.reviewQueue = [];
+  state.pendingNotifications = [];
+  delete state.activeExam;
+  if (!isObject(state.parent)) {
+    state.parent = createDefaultParent();
+  }
+  state.parent.pinnedTopics = [];
+  syncRootProfileToSlot(state);
+  clearScratchpadKeys(storage);
+  return state;
+}
+
+export function getCorruptedBackup(storage = getDefaultStorage()) {
+  try {
+    return storage?.getItem?.(CORRUPTED_BACKUP_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearCorruptedBackup(storage = getDefaultStorage()) {
+  try {
+    storage?.removeItem?.(CORRUPTED_BACKUP_KEY);
+  } catch {
+    // Игнорируем ошибку очистки резервной копии.
+  }
 }
 
 export function parseState(json, now = new Date()) {
@@ -435,13 +789,50 @@ export function exportState(state) {
 
 export const stateToJSON = exportState;
 
-export function loadState(storage = getDefaultStorage()) {
+export function loadStateDetailed(storage = getDefaultStorage(), now = new Date()) {
+  let raw = null;
   try {
-    const raw = storage.getItem(STORAGE_KEY);
-    return raw ? parseState(raw) : createDefaultState();
+    raw = storage.getItem(STORAGE_KEY);
   } catch (error) {
-    return createDefaultState();
+    return {
+      state: createDefaultState(now),
+      recoveredFromError: true,
+      error,
+      corruptedRaw: null,
+    };
   }
+  if (!raw) {
+    return {
+      state: createDefaultState(now),
+      recoveredFromError: false,
+      error: null,
+      corruptedRaw: null,
+    };
+  }
+  try {
+    return {
+      state: parseState(raw, now),
+      recoveredFromError: false,
+      error: null,
+      corruptedRaw: null,
+    };
+  } catch (error) {
+    try {
+      storage.setItem(CORRUPTED_BACKUP_KEY, raw);
+    } catch {
+      // Не падаем, если хранилище переполнено.
+    }
+    return {
+      state: createDefaultState(now),
+      recoveredFromError: true,
+      error,
+      corruptedRaw: raw,
+    };
+  }
+}
+
+export function loadState(storage = getDefaultStorage(), now = new Date()) {
+  return loadStateDetailed(storage, now).state;
 }
 
 export function saveState(state, storage = getDefaultStorage()) {
@@ -488,6 +879,7 @@ export function renameProfile(state, name) {
   } else {
     state.profile.name = profileName;
   }
+  syncRootProfileToSlot(state);
   return state;
 }
 
@@ -504,5 +896,6 @@ export function updateAvatar(state, avatar = {}) {
     ? current.equipped
     : uniqueStrings(avatar.equipped).filter((item) => unlockedItems.includes(item));
   state.profile.avatar = { base, unlockedItems, equipped };
+  syncRootProfileToSlot(state);
   return state;
 }

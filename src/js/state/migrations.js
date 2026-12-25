@@ -1,13 +1,30 @@
-import { ALL_TASK_IDS } from './gamification.js';
 import { normalizeSkillsState } from './mastery.js';
 import { DEFAULT_PIN_HASH } from './parent-store.js';
+import {
+  getSubject,
+  getSubjectIds,
+  getSubjects,
+  hasSubject,
+  isValidTaskId,
+  subjectFromTaskId,
+} from '../engine/subject-registry.js';
 
 export { DEFAULT_PIN_HASH };
 
+const PROFILE_ROOT_FIELDS = [
+  'profile',
+  'gamification',
+  'skills',
+  'errorQueue',
+  'examHistory',
+  'reviewQueue',
+  'pendingNotifications',
+  'activeExam',
+];
+
 export function createDefaultSettings() {
   return {
-    activeSubject: 'math',
-    enabledSubjects: ['math', 'russian'],
+    activeSubject: getSubjectIds()[0] ?? 'math',
     ttsVoice: '',
     ttsRate: 0.85,
     ttsPauseSec: 5,
@@ -35,11 +52,21 @@ function isObject(value) {
 }
 
 function validSubject(value) {
-  return value === 'math' || value === 'russian' ? value : null;
+  return hasSubject(value) ? value : null;
 }
 
-function validPart(value) {
-  return value === 'part1' || value === 'part2' ? value : null;
+function validPart(value, subjectId = null) {
+  if (typeof value !== 'string' || !value) return null;
+  if (subjectId) {
+    const parts = getSubject(subjectId)?.parts;
+    return Array.isArray(parts) && parts.some((part) => part.id === value) ? value : null;
+  }
+  for (const subject of getSubjects()) {
+    if (Array.isArray(subject.parts) && subject.parts.some((part) => part.id === value)) {
+      return value;
+    }
+  }
+  return null;
 }
 
 function validStatus(value) {
@@ -51,16 +78,23 @@ function inferSubject(entry) {
     ...(entry?.perTask && typeof entry.perTask === 'object' && !Array.isArray(entry.perTask)
       ? Object.keys(entry.perTask)
       : []),
-    ...(Array.isArray(entry?.tasks) ? entry.tasks.map((task) => task?.taskId ?? task?.task?.id).filter(Boolean) : []),
+    ...(Array.isArray(entry?.tasks)
+      ? entry.tasks.map((task) => task?.taskId ?? task?.task?.id).filter(Boolean)
+      : []),
   ];
-  return taskIds.some((taskId) => String(taskId).startsWith('rus_')) ? 'russian' : 'math';
+  for (const taskId of taskIds) {
+    const detected = subjectFromTaskId(taskId);
+    if (detected) return detected;
+  }
+  return getSubjectIds()[0] ?? 'math';
 }
 
 function migrateExamEntry(entry, version) {
   if (!isObject(entry)) return cloneValue(entry);
   const migrated = cloneValue(entry);
-  migrated.subject = validSubject(migrated.subject) ?? (version === 1 ? 'math' : inferSubject(migrated));
-  migrated.part = validPart(migrated.part);
+  const fallbackSubject = version === 1 ? (getSubjectIds()[0] ?? 'math') : inferSubject(migrated);
+  migrated.subject = validSubject(migrated.subject) ?? fallbackSubject;
+  migrated.part = validPart(migrated.part, migrated.subject);
   migrated.status = validStatus(migrated.status) ?? 'graded';
   if (migrated.variantId === undefined) migrated.variantId = null;
   return migrated;
@@ -68,16 +102,17 @@ function migrateExamEntry(entry, version) {
 
 function migrateSettings(raw) {
   const source = isObject(raw) ? raw : {};
-  const settings = { ...createDefaultSettings(), ...cloneValue(source) };
-  settings.activeSubject = validSubject(settings.activeSubject) ?? 'math';
-  const enabled = Array.isArray(source.enabledSubjects)
-    ? [...new Set(source.enabledSubjects.filter((subject) => validSubject(subject)))]
-    : createDefaultSettings().enabledSubjects;
-  settings.enabledSubjects = enabled.length > 0 ? enabled : createDefaultSettings().enabledSubjects;
-  if (!settings.enabledSubjects.includes(settings.activeSubject)) {
-    settings.enabledSubjects.push(settings.activeSubject);
-  }
+  const defaults = createDefaultSettings();
+  const settings = { ...defaults, ...cloneValue(source) };
+  delete settings.enabledSubjects;
+  settings.activeSubject = validSubject(settings.activeSubject) ?? defaults.activeSubject;
   return settings;
+}
+
+function migratePinnedTopics(values) {
+  return Array.isArray(values)
+    ? [...new Set(values.filter((taskId) => isValidTaskId(taskId)))].slice(0, 3)
+    : [];
 }
 
 function migrateParent(raw) {
@@ -90,10 +125,47 @@ function migrateParent(raw) {
   if (!parent.pinConfigured) {
     parent.pinHash = DEFAULT_PIN_HASH;
   }
-  parent.pinnedTopics = Array.isArray(source.pinnedTopics)
-    ? [...new Set(source.pinnedTopics.filter((taskId) => ALL_TASK_IDS.includes(taskId)))].slice(0, 3)
-    : [];
+  parent.pinnedTopics = migratePinnedTopics(source.pinnedTopics);
   return parent;
+}
+
+function migrateProfileSlot(slotRaw, id, version) {
+  const source = isObject(slotRaw) ? slotRaw : {};
+  const slot = {
+    id,
+    profile: cloneValue(source.profile),
+    gamification: cloneValue(source.gamification),
+    skills: normalizeSkillsState(source.skills ?? {}),
+    errorQueue: Array.isArray(source.errorQueue) ? cloneValue(source.errorQueue) : [],
+    examHistory: Array.isArray(source.examHistory)
+      ? source.examHistory.map((entry) => migrateExamEntry(entry, version))
+      : [],
+    reviewQueue: Array.isArray(source.reviewQueue) ? cloneValue(source.reviewQueue) : [],
+    pendingNotifications: Array.isArray(source.pendingNotifications)
+      ? cloneValue(source.pendingNotifications)
+      : [],
+    parentPinnedTopics: migratePinnedTopics(source.parentPinnedTopics),
+  };
+  if (isObject(source.activeExam)) {
+    const activeExam = cloneValue(source.activeExam);
+    const subject = validSubject(activeExam.subject) ?? inferSubject(activeExam);
+    if (version !== 2 && version !== 3) {
+      activeExam.subject = subject;
+      activeExam.part = validPart(activeExam.part, subject);
+    } else if (activeExam.part !== undefined) {
+      activeExam.part = validPart(activeExam.part, validSubject(activeExam.subject));
+    }
+    slot.activeExam = activeExam;
+  } else if (Object.prototype.hasOwnProperty.call(source, 'activeExam')) {
+    slot.activeExam = null;
+  }
+  return slot;
+}
+
+function hasAnyRootProfileField(raw) {
+  if (!isObject(raw)) return false;
+  return PROFILE_ROOT_FIELDS.some((field) => Object.prototype.hasOwnProperty.call(raw, field))
+    || (isObject(raw.parent) && Object.prototype.hasOwnProperty.call(raw.parent, 'pinnedTopics'));
 }
 
 export function migrateState(raw, now = new Date()) {
@@ -101,28 +173,85 @@ export function migrateState(raw, now = new Date()) {
     throw new TypeError('Сохранение должно быть объектом.');
   }
   const version = raw.schemaVersion;
-  if (version !== undefined && version !== 1 && version !== 2) {
+  if (version !== undefined && version !== 1 && version !== 2 && version !== 3) {
     throw new Error('Неподдерживаемая версия сохранения.');
   }
+  const effectiveVersion = version ?? 1;
   const migrated = cloneValue(raw);
-  migrated.schemaVersion = 2;
+  migrated.schemaVersion = 3;
   migrated.settings = migrateSettings(raw.settings);
   migrated.parent = migrateParent(raw.parent);
-  migrated.reviewQueue = Array.isArray(raw.reviewQueue) ? cloneValue(raw.reviewQueue) : [];
-  migrated.pendingNotifications = Array.isArray(raw.pendingNotifications)
-    ? cloneValue(raw.pendingNotifications)
-    : [];
-  migrated.skills = normalizeSkillsState(raw.skills ?? {});
-  migrated.examHistory = Array.isArray(raw.examHistory)
-    ? raw.examHistory.map((entry) => migrateExamEntry(entry, version ?? 1))
-    : [];
 
-  if (isObject(raw.activeExam)) {
-    migrated.activeExam = cloneValue(raw.activeExam);
-    if (version !== 2) {
-      migrated.activeExam.subject = validSubject(migrated.activeExam.subject) ?? 'math';
-      migrated.activeExam.part = validPart(migrated.activeExam.part);
+  const hasProfilesMap = isObject(raw.profiles) && Object.keys(raw.profiles).length > 0;
+  const migratedProfiles = {};
+
+  if (hasProfilesMap) {
+    for (const [profileId, slotRaw] of Object.entries(raw.profiles)) {
+      if (typeof profileId !== 'string' || !profileId.trim()) continue;
+      migratedProfiles[profileId] = migrateProfileSlot(slotRaw, profileId, effectiveVersion);
     }
+  }
+
+  const profileIds = Object.keys(migratedProfiles);
+  let activeProfileId = typeof raw.activeProfileId === 'string' && profileIds.includes(raw.activeProfileId)
+    ? raw.activeProfileId
+    : (profileIds[0] ?? 'default');
+
+  if (profileIds.length === 0) {
+    activeProfileId = 'default';
+    migratedProfiles.default = migrateProfileSlot({
+      id: 'default',
+      profile: raw.profile,
+      gamification: raw.gamification,
+      skills: raw.skills,
+      errorQueue: raw.errorQueue,
+      examHistory: raw.examHistory,
+      reviewQueue: raw.reviewQueue,
+      pendingNotifications: raw.pendingNotifications,
+      activeExam: raw.activeExam,
+      parentPinnedTopics: migrated.parent.pinnedTopics,
+    }, 'default', effectiveVersion);
+  } else if (hasAnyRootProfileField(raw)) {
+    const existing = migratedProfiles[activeProfileId] ?? {};
+    const mergedRoot = {
+      id: activeProfileId,
+      profile: Object.prototype.hasOwnProperty.call(raw, 'profile') ? raw.profile : existing.profile,
+      gamification: Object.prototype.hasOwnProperty.call(raw, 'gamification') ? raw.gamification : existing.gamification,
+      skills: Object.prototype.hasOwnProperty.call(raw, 'skills') ? raw.skills : existing.skills,
+      errorQueue: Object.prototype.hasOwnProperty.call(raw, 'errorQueue') ? raw.errorQueue : existing.errorQueue,
+      examHistory: Object.prototype.hasOwnProperty.call(raw, 'examHistory') ? raw.examHistory : existing.examHistory,
+      reviewQueue: Object.prototype.hasOwnProperty.call(raw, 'reviewQueue') ? raw.reviewQueue : existing.reviewQueue,
+      pendingNotifications: Object.prototype.hasOwnProperty.call(raw, 'pendingNotifications')
+        ? raw.pendingNotifications
+        : existing.pendingNotifications,
+      parentPinnedTopics: isObject(raw.parent) && Object.prototype.hasOwnProperty.call(raw.parent, 'pinnedTopics')
+        ? migrated.parent.pinnedTopics
+        : existing.parentPinnedTopics,
+    };
+    if (Object.prototype.hasOwnProperty.call(raw, 'activeExam')) {
+      mergedRoot.activeExam = raw.activeExam;
+    } else if (Object.prototype.hasOwnProperty.call(existing, 'activeExam')) {
+      mergedRoot.activeExam = existing.activeExam;
+    }
+    migratedProfiles[activeProfileId] = migrateProfileSlot(mergedRoot, activeProfileId, effectiveVersion);
+  }
+
+  const activeSlot = migratedProfiles[activeProfileId];
+  migrated.activeProfileId = activeProfileId;
+  migrated.profiles = migratedProfiles;
+  migrated.profile = cloneValue(activeSlot.profile);
+  migrated.gamification = cloneValue(activeSlot.gamification);
+  migrated.skills = cloneValue(activeSlot.skills);
+  migrated.errorQueue = cloneValue(activeSlot.errorQueue);
+  migrated.examHistory = cloneValue(activeSlot.examHistory);
+  migrated.reviewQueue = cloneValue(activeSlot.reviewQueue);
+  migrated.pendingNotifications = cloneValue(activeSlot.pendingNotifications);
+  migrated.parent.pinnedTopics = cloneValue(activeSlot.parentPinnedTopics);
+
+  if (Object.prototype.hasOwnProperty.call(activeSlot, 'activeExam')) {
+    migrated.activeExam = cloneValue(activeSlot.activeExam);
+  } else {
+    delete migrated.activeExam;
   }
 
   return migrated;

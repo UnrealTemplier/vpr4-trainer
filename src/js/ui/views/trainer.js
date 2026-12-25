@@ -264,6 +264,16 @@ export function renderTrainer(container, context) {
     allowInlineHints: false,
     allowInlineReference: false,
     settings: context.state?.settings,
+    onSettingsChange: (nextSettings) => {
+      if (!context.state) return;
+      context.state.settings = {
+        ...(context.state.settings ?? {}),
+        ttsVoice: nextSettings.ttsVoice,
+        ttsRate: nextSettings.ttsRate,
+        ttsPauseSec: nextSettings.ttsPauseSec,
+      };
+      context.save?.();
+    },
     onChange: onDraftChange,
     ...(task.id === 'rus_01' ? {
       onComplete: (value) => {

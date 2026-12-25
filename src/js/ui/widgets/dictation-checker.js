@@ -213,10 +213,13 @@ export class DictationChecker {
     this.showRules = this.options.showRules !== false;
     this.menuTokenIndex = null;
     this.draftNote = '';
+    this.justOpenedMenu = false;
     this.comment = String(this.options.comment ?? '');
     this.handleClick = (event) => this.onClick(event);
     this.handleInput = (event) => this.onInput(event);
     this.handleChange = (event) => this.onChange(event);
+    this.handleDocumentKeydown = (event) => this.onDocumentKeydown(event);
+    this.handleDocumentClick = (event) => this.onDocumentClick(event);
     this.container.replaceChildren();
     this.root = this.document.createElement('div');
     this.root.className = 'dictation-checker widget';
@@ -224,6 +227,8 @@ export class DictationChecker {
     this.root.addEventListener('click', this.handleClick);
     this.root.addEventListener('input', this.handleInput);
     this.root.addEventListener('change', this.handleChange);
+    this.document.addEventListener?.('keydown', this.handleDocumentKeydown);
+    this.document.addEventListener?.('click', this.handleDocumentClick);
     this.render();
     if (Array.isArray(this.options.errors)) this.setErrors(this.options.errors, { silent: true });
   }
@@ -240,9 +245,11 @@ export class DictationChecker {
     const textPanel = this.document.createElement('div');
     textPanel.className = 'dictation-checker__text';
     textPanel.setAttribute('aria-label', 'Эталонный текст диктанта');
+    let activeMenuElement = null;
     for (const { sentence, tokens } of this.tokensBySentence) {
       const sentenceElement = this.document.createElement('section');
       sentenceElement.className = 'dictation-checker__sentence';
+      sentenceElement.dataset.sentenceIndex = String(sentence.index);
       const number = this.document.createElement('div');
       number.className = 'dictation-checker__sentence-number';
       number.textContent = `Предложение ${sentence.index}`;
@@ -260,13 +267,21 @@ export class DictationChecker {
         sentenceText.append(this.document.createTextNode(sentence.text.slice(cursor)));
       }
       sentenceElement.append(number, sentenceText);
+      if (this.menuTokenIndex !== null && tokens.some((token) => token.tokenIndex === this.menuTokenIndex)) {
+        activeMenuElement = this.renderMenu();
+        sentenceElement.append(activeMenuElement);
+      }
       textPanel.append(sentenceElement);
     }
 
     const rulesPanel = this.renderRules();
     const scorePanel = this.renderScore();
     this.root.replaceChildren(toolbar, textPanel, rulesPanel, scorePanel);
-    if (this.menuTokenIndex !== null) this.root.append(this.renderMenu());
+    if (activeMenuElement) {
+      const firstButton = activeMenuElement.querySelector?.('button:not(:disabled)')
+        ?? activeMenuElement.querySelector?.('button');
+      firstButton?.focus?.();
+    }
   }
 
   makeTokenButton(token) {
@@ -451,15 +466,48 @@ export class DictationChecker {
     }
     const close = event.target?.closest?.('[data-action="close-menu"]');
     if (close && this.root.contains(close)) {
-      this.menuTokenIndex = null;
-      this.draftNote = '';
-      this.render();
+      this.closeMenu({ restoreFocus: true });
       return;
     }
     const tokenButton = event.target?.closest?.('[data-token-index]');
     if (tokenButton && this.root.contains(tokenButton)) {
       this.openMenu(Number(tokenButton.dataset.tokenIndex));
     }
+  }
+
+  onDocumentKeydown(event) {
+    if (this.menuTokenIndex === null) return;
+    if (event?.key === 'Escape') {
+      event.preventDefault?.();
+      this.closeMenu({ restoreFocus: true });
+    }
+  }
+
+  onDocumentClick(event) {
+    if (this.menuTokenIndex === null) return;
+    if (this.justOpenedMenu) {
+      this.justOpenedMenu = false;
+      return;
+    }
+    const target = event?.target;
+    if (target?.closest?.('.dictation-checker__menu') || target?.closest?.('[data-token-index]')) return;
+    this.closeMenu({ restoreFocus: true });
+  }
+
+  focusToken(tokenIndex) {
+    if (!Number.isInteger(tokenIndex)) return;
+    const tokenButton = this.root.querySelector?.(`[data-token-index="${tokenIndex}"]`);
+    tokenButton?.focus?.();
+  }
+
+  closeMenu({ restoreFocus = false } = {}) {
+    if (this.menuTokenIndex === null) return;
+    const previousIndex = this.menuTokenIndex;
+    this.menuTokenIndex = null;
+    this.draftNote = '';
+    this.justOpenedMenu = false;
+    this.render();
+    if (restoreFocus) this.focusToken(previousIndex);
   }
 
   onInput(event) {
@@ -488,6 +536,7 @@ export class DictationChecker {
     if (!this.tokenByIndex.has(tokenIndex)) return;
     this.menuTokenIndex = tokenIndex;
     this.draftNote = this.errors.get(tokenIndex)?.note ?? '';
+    this.justOpenedMenu = true;
     this.render();
   }
 
@@ -499,7 +548,9 @@ export class DictationChecker {
       this.errors.delete(tokenIndex);
       this.menuTokenIndex = null;
       this.draftNote = '';
+      this.justOpenedMenu = false;
       this.render();
+      this.focusToken(tokenIndex);
       this.emitChange();
       return;
     }
@@ -513,6 +564,8 @@ export class DictationChecker {
     this.errors.set(tokenIndex, {
       id: existing?.id ?? `dictation-error-${tokenIndex}`,
       tokenIndex,
+      tokenText: token.text,
+      sentenceIndex: token.sentenceIndex,
       type,
       isRepeated: action === 'repeated',
       ruleKey: rule?.ruleKey ?? existing?.ruleKey ?? '',
@@ -520,18 +573,23 @@ export class DictationChecker {
     });
     this.menuTokenIndex = null;
     this.draftNote = '';
+    this.justOpenedMenu = false;
     this.render();
+    this.focusToken(tokenIndex);
     this.emitChange();
   }
 
   setError(tokenIndex, type, isRepeated = false, note = '') {
-    if (!this.tokenByIndex.has(tokenIndex)) throw new RangeError('Такого токена в тексте диктанта нет.');
+    const token = this.tokenByIndex.get(tokenIndex);
+    if (!token) throw new RangeError('Такого токена в тексте диктанта нет.');
     if (!Object.hasOwn(ERROR_LABELS, type)) throw new RangeError('Неизвестный тип ошибки диктанта.');
     const rule = this.ruleByToken.get(tokenIndex);
     const existing = this.errors.get(tokenIndex);
     this.errors.set(tokenIndex, {
       id: existing?.id ?? `dictation-error-${tokenIndex}`,
       tokenIndex,
+      tokenText: token.text,
+      sentenceIndex: token.sentenceIndex,
       type,
       isRepeated: isRepeated === true,
       ruleKey: rule?.ruleKey ?? existing?.ruleKey ?? '',
@@ -567,9 +625,12 @@ export class DictationChecker {
       if (!Object.hasOwn(ERROR_LABELS, error?.type)) {
         throw new RangeError('В отметках диктанта есть неизвестный тип ошибки.');
       }
+      const token = this.tokenByIndex.get(tokenIndex);
       next.set(tokenIndex, {
         id: String(error.id ?? `dictation-error-${tokenIndex}`),
         tokenIndex,
+        tokenText: typeof error.tokenText === 'string' && error.tokenText ? error.tokenText : token.text,
+        sentenceIndex: Number.isInteger(error.sentenceIndex) ? error.sentenceIndex : token.sentenceIndex,
         type: error.type,
         isRepeated: error.isRepeated === true,
         ruleKey: String(error.ruleKey ?? ''),
@@ -620,8 +681,11 @@ export class DictationChecker {
     this.root.removeEventListener('click', this.handleClick);
     this.root.removeEventListener('input', this.handleInput);
     this.root.removeEventListener('change', this.handleChange);
+    this.document.removeEventListener?.('keydown', this.handleDocumentKeydown);
+    this.document.removeEventListener?.('click', this.handleDocumentClick);
     this.root.remove();
     this.menuTokenIndex = null;
+    this.justOpenedMenu = false;
   }
 }
 

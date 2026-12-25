@@ -73,9 +73,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2.5 (Укрепление фундамента, закрытие всех замечаний аудита и подготовка к мультипредметности)
-- **Выполнено шагов:** 6 / 12
-- **Следующий шаг к выполнению:** Шаг 7
-- **Последний коммит этапа 2.5:** `stage-2.5/step-6` (методическая полировка банков русского языка и инфраструктура MP3 диктантов)
+- **Выполнено шагов:** 7 / 12
+- **Следующий шаг к выполнению:** Шаг 8
+- **Последний коммит этапа 2.5:** `stage-2.5/step-7` (доработка плеера диктанта, проверщика и отчёта)
 
 ---
 
@@ -357,7 +357,7 @@ bash src/scripts/build.sh
 
 ---
 
-### [ ] Шаг 7: Русский язык — плеер диктанта, проверщик диктанта и отчёт
+### [x] Шаг 7: Русский язык — плеер диктанта, проверщик диктанта и отчёт
 
 **Проблемы, которые решает шаг:**
 1. `src/js/ui/widgets/dictation-player.js:310-314, 588-602, 651-656`:
@@ -375,19 +375,19 @@ bash src/scripts/build.sh
 - Дополнить: `src/tests/stage2-widgets.test.mjs` или создать `src/tests/stage25-dictation.test.mjs`.
 
 **Подробный план действий:**
-- [ ] **Доработка `dictation-player.js`:**
+- [x] **Доработка `dictation-player.js`:**
   - Проверять наличие русского голоса (`hasRussianVoice()`): если `audioFile` не задан и русского голоса нет, скрывать всю обёртку поля голоса (включая `<label>`), показывать заметное предупреждение «В этом браузере не найден русский голос озвучки. Используй режим диктовки родителем или установи русский языковой пакет в системе» и выделять кнопку «Режим диктовки родителем». При нажатии «Слушать» без русского голоса и без MP3 не запускать молчаливый/английский `speechSynthesis`, а предлагать переключиться в режим родителя.
   - Убрать дублирующую кнопку `toggleButton` — оставить одну понятную кнопку «Слушать» / «Пауза» / «Продолжить» + «Повторить фразу» + «Назад».
   - В режиме диктовки родителем: разбивать отображаемый текст на чанки (`<span data-chunk-index="...">`), подсвечивать текущий произносимый отрезок классом `.dictation-player__chunk--active`, а после последнего чанка выдерживать настроенную паузу перед завершением фазы.
   - Рядом с неактивной кнопкой «Я дописал(а) диктант в тетради» на фазе 1 показывать краткую подсказку («Сначала прослушай весь текст на этапе знакомства»).
   - В `trainer.js` и `russian-exam.js` передавать `onSettingsChange`, который обновляет `state.settings.ttsVoice`, `ttsRate`, `ttsPauseSec` и вызывает `context.save()`.
-- [ ] **Доработка `dictation-checker.js`:**
+- [x] **Доработка `dictation-checker.js`:**
   - Рендерить меню отметки ошибки **прямо под абзацем/предложением выбранного токена** (или привязанным inline-блоком рядом с кликнутым словом), сразу переводить фокус на первую кнопку меню, закрывать по `Escape` и клику вне меню, и возвращать фокус на исходный токен при закрытии.
   - Сохранять в каждом объекте ошибки `tokenText` (текст слова/знака) и `sentenceIndex` для человекочитаемого отображения в отчётах!
-- [ ] **Доработка `russian-exam-report.js`:**
+- [x] **Доработка `russian-exam-report.js`:**
   - Выводить ошибки диктанта в человекочитаемом виде: например `«берёза» (предл. 2) — орфографическая` (с фолбэком реконструкции слова по `tokenIndex` из `variants-part1.json`, если это старая запись без `tokenText`).
   - Подключить `hasNumberedSteps()` из `shared.js` при рендеринге `solutionSteps` (соблюдение `docs/ui-style-guide.md` §4.7).
-- [ ] Написать модульные тесты `src/tests/stage25-dictation.test.mjs` на все сценарии (нет русского голоса, 1 кнопка паузы, `onSettingsChange`, подсветка чанка у родителя, inline-меню + `Escape`, слова в отчёте).
+- [x] Написать модульные тесты `src/tests/stage25-dictation.test.mjs` на все сценарии (нет русского голоса, 1 кнопка паузы, `onSettingsChange`, подсветка чанка у родителя, inline-меню + `Escape`, слова в отчёте).
 
 **Проверка Шага 7:**
 ```bash
@@ -709,3 +709,14 @@ git diff --check
 - **Тесты**: создан `src/tests/stage25-russian-banks.test.mjs` (5 новых тестов).
 - Проверки: `node --check src/qa-cli.mjs` — OK; `python3 src/scripts/generate-dictation-audio.py --dry-run` — OK (план для `dict_01.mp3`–`dict_10.mp3`); `node src/qa-cli.mjs russian` — 320 записей, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; `node --test src/tests/*.test.mjs` — **110/110 PASS**; `bash src/scripts/build.sh` — OK; `git diff --check` — OK.
 - **Заметка для Шага 7:** доработать `dictation-player.js` (проверка русского голоса, одна кнопка паузы, `onSettingsChange`, подсветка чанка у родителя, подсказка у кнопки завершения на фазе 1), `dictation-checker.js` (inline-меню с фокусом и `Escape`, сохранение `tokenText`/`sentenceIndex`) и `russian-exam-report.js` (слова вместо позиций и `hasNumberedSteps()`).
+
+### Шаг 7 — выполнен (25.12.2026)
+
+- **`src/js/ui/widgets/dictation-player.js`**: добавлен `hasRussianVoice()`; при отсутствии русского голоса скрывается вся обёртка `this.voiceField` (включая `<label>`), показывается предупреждение `this.voiceWarning` (`role="alert"`), подсвечивается `this.parentButton` (`.dictation-player__parent-button--highlight`), а `playCurrent()` / `speak()` не запускают англоязычный/молчаливый `speechSynthesis.speak()`. Удалена дублирующая кнопка `this.toggleButton` (метод `togglePlayback()` сохранён), оставлена одна кнопка «Слушать» / «Пауза» / «Продолжить» (с учётом `this.pendingNext`). На фазе 1 добавлена подсказка `this.finishHint` с привязкой через `aria-describedby`. В режиме диктовки родителем чанки получают `data-chunk-index` и класс `.dictation-player__chunk--active`, а на последнем чанке выдерживается финальная пауза `ttsPauseSec * 1000`.
+- **`src/js/ui/views/trainer.js` и `src/js/ui/views/russian-exam.js`**: прокинут `onSettingsChange` в `createInputRenderer()`, который обновляет `context.state.settings.ttsVoice`, `ttsRate`, `ttsPauseSec` и вызывает `context.save?.()`.
+- **`src/js/ui/widgets/dictation-checker.js`**: меню отметки ошибки теперь рендерится inline внутри `.dictation-checker__sentence` выбранного токена с переводом фокуса на первую доступную кнопку; добавлен `closeMenu({ restoreFocus })`, закрытие по `Escape`, клику вне меню и `[data-action="close-menu"]` с возвратом фокуса на исходный токен; отписка document-слушателей в `destroy()`. В `applyMark()`, `setError()` и `setErrors()` сохраняются `tokenText` и `sentenceIndex`.
+- **`src/js/ui/views/russian-exam-report.js`**: подключён `hasNumberedSteps()` для `solutionSteps`; добавлены и экспортированы `buildDictationTokenLookup(task, exam)` и `formatDictationErrorItem(error, tokenLookup)` — ошибки диктанта выводятся как `«слово» (предл. N) — тип` с реконструкцией по `variants-part1.json` для старых записей без `tokenText`.
+- **`src/css/widgets.css`**: добавлены стили для `.dictation-player__voice-warning`, `.dictation-player__parent-button--highlight`, `.dictation-player__chunk--active`, `.dictation-player__finish-hint` и inline-меню `.dictation-checker__sentence > .dictation-checker__menu`.
+- **Тесты**: создан `src/tests/stage25-dictation.test.mjs` (6 новых тестов).
+- Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **116/116 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
+- **Заметка для Шага 8:** исправить виджеты (`sentence-markup.js`, `morpheme-builder.js` + `drill-tasks.js`, `stress-picker.js`, `rubric-checker.js`, `text-reader.js`) и ввести расширяемый реестр виджетов и форматеров в `input-renderer.js` и `shared.js`.

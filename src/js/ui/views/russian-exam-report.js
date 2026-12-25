@@ -1,10 +1,12 @@
 import { calculateCombinedRussianScore } from '../../engine/exam-builder.js';
 import { formatExamTime } from '../../engine/exam-session.js';
-import { getRussianConfig } from '../../engine/russian-bank.js';
+import { getPart1Variants, getRussianConfig } from '../../engine/russian-bank.js';
 import { getRussianGenerator } from '../../generators/russian/index.js';
+import { tokenizeDictationSentence } from '../widgets/dictation-checker.js';
 import {
   createElement,
   formatAnswer,
+  hasNumberedSteps,
   makeTaskLink,
   resolveContainer,
 } from './shared.js';
@@ -168,6 +170,50 @@ function reviewScores(review) {
   return [];
 }
 
+export function buildDictationTokenLookup(task, exam) {
+  const map = new Map();
+  let sentences = Array.isArray(task?.dictation?.sentences) ? task.dictation.sentences : null;
+  if (!sentences && exam?.variantId) {
+    try {
+      const variants = getPart1Variants({ verifiedOnly: false });
+      const variant = variants.find((item) => item?.id === exam.variantId);
+      if (Array.isArray(variant?.dictation?.sentences)) {
+        sentences = variant.dictation.sentences;
+      }
+    } catch {
+      sentences = null;
+    }
+  }
+  if (!Array.isArray(sentences)) return map;
+  let tokenIndex = 0;
+  sentences.forEach((sentence, position) => {
+    const sentenceIndex = Number.isInteger(sentence?.index) ? sentence.index : position + 1;
+    for (const token of tokenizeDictationSentence(sentence?.text ?? '')) {
+      map.set(tokenIndex, { text: token.text, sentenceIndex });
+      tokenIndex += 1;
+    }
+  });
+  return map;
+}
+
+export function formatDictationErrorItem(error, tokenLookup = new Map()) {
+  const typeLabel = error?.type === 'punctuation' ? 'пунктуационная' : 'орфографическая';
+  const repeatedLabel = error?.isRepeated ? ' (повторяющаяся)' : '';
+  const noteText = error?.note ? ` — ${error.note}` : '';
+  const resolved = Number.isInteger(error?.tokenIndex) ? tokenLookup?.get?.(error.tokenIndex) : null;
+  const tokenText = (typeof error?.tokenText === 'string' && error.tokenText.trim())
+    ? error.tokenText.trim()
+    : (resolved?.text ?? '');
+  const sentenceIndex = Number.isInteger(error?.sentenceIndex)
+    ? error.sentenceIndex
+    : (Number.isInteger(resolved?.sentenceIndex) ? resolved.sentenceIndex : null);
+  if (tokenText) {
+    const sentencePart = sentenceIndex !== null ? ` (предл. ${sentenceIndex})` : '';
+    return `«${tokenText}»${sentencePart} — ${typeLabel}${repeatedLabel}${noteText}`;
+  }
+  return `Позиция ${Number.isInteger(error?.tokenIndex) ? error.tokenIndex + 1 : '—'}: ${typeLabel}${repeatedLabel}${noteText}`;
+}
+
 function renderTaskDetails(document, exam, descriptor, task) {
   const taskId = descriptor.taskId;
   const details = document.createElement('details');
@@ -220,9 +266,10 @@ function renderTaskDetails(document, exam, descriptor, task) {
     content.append(answersBox);
     if (exam.status === 'graded') {
       content.append(createElement(document, 'h4', '', 'Разбор решения'));
+      const solutionSteps = Array.isArray(task.solutionSteps) ? task.solutionSteps : [];
       const steps = document.createElement('ol');
-      steps.className = 'exam-report__solution';
-      for (const step of task.solutionSteps ?? []) {
+      steps.className = `exam-report__solution${hasNumberedSteps(solutionSteps) ? ' exam-report__solution--plain' : ''}`;
+      for (const step of solutionSteps) {
         const item = document.createElement('li');
         item.textContent = step;
         steps.append(item);
@@ -276,16 +323,14 @@ function renderTaskDetails(document, exam, descriptor, task) {
     }
     if (Array.isArray(review.errors) && review.errors.length > 0) {
       reviewBox.append(createElement(document, 'p', '', `Отмеченные ошибки диктанта (${review.errors.length}):`));
+      const tokenLookup = buildDictationTokenLookup(task, exam);
       const errorList = createElement(document, 'ul', 'exam-report__steps');
       for (const error of review.errors) {
-        const typeLabel = error.type === 'punctuation' ? 'пунктуационная' : 'орфографическая';
-        const repeatedLabel = error.isRepeated ? ' (повторяющаяся)' : '';
-        const noteText = error.note ? ` — ${error.note}` : '';
         errorList.append(createElement(
           document,
           'li',
           '',
-          `Позиция ${Number.isInteger(error.tokenIndex) ? error.tokenIndex + 1 : '—'}: ${typeLabel}${repeatedLabel}${noteText}`,
+          formatDictationErrorItem(error, tokenLookup),
         ));
       }
       reviewBox.append(errorList);

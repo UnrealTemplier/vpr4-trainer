@@ -7,7 +7,7 @@
 
 - **Этап 1 завершён:** по плану в `docs/stage-1-roadmap.md` выполнены все 8 шагов. Реализованы математика ВПР, тренажёр, боевой экзамен, отчёты, компаньон и консольные проверки.
 - **Этап 2 завершён по плану реализации:** в `docs/stage-2-roadmap.md` отмечены все 15 шагов из 15 + выполнен сквозной аудит (`a40ea6f`).
-- **Этап 2.5 в работе (`6 / 12` шагов):** выполнен **Шаг 6** — методически выверены банки русского языка (`stressWords` и `rus_04` без буквы `ё` и элементарных слов, обогащены `punctograms` до 4–5 в каждом диктанте Части 1), добавлены новые инварианты в `src/qa-cli.mjs` и создан скрипт генерации локальных MP3 `src/scripts/generate-dictation-audio.py`. Следующий шаг — **Шаг 7** в `docs/stage-2.5-roadmap.md`.
+- **Этап 2.5 в работе (`7 / 12` шагов):** выполнен **Шаг 7** — доработаны плеер диктанта (проверка русского голоса, одна кнопка «Слушать/Пауза/Продолжить», `onSettingsChange`, подсветка активного чанка и финальная пауза в режиме родителя, подсказка у кнопки завершения), проверщик диктанта (inline-меню с фокусом, `Escape` и кликом вне меню, сохранение `tokenText`/`sentenceIndex`) и отчёт по русскому ВПР (слова вместо позиций и `hasNumberedSteps()`). Следующий шаг — **Шаг 8** в `docs/stage-2.5-roadmap.md`.
 - В репозитории уже есть подготовительные материалы для Этапа 2: три JSON-банка в `src/data/russian/`, фонетический модуль `src/js/engine/phonetics-ru.js` и тест `src/tests/phonetics-ru.test.mjs`. Эти материалы используются как основа шагов: финальные объёмы пяти словарей достигнуты после Шага 4, банк Части 1 доведён до 10 вариантов в Шаге 5, а банк Части 2 расширен до 10 вариантов в Шаге 7. Шаги 2–7 добавили автоматические проверки текущего содержимого.
 - Документация находится в каталоге `docs/`. Файл `CLAUDE.md` остаётся в корне проекта.
 - Перенос документации не относится к шагам Этапа 2 и не меняет статусы `[ ]` в плане реализации.
@@ -316,6 +316,14 @@
 - В `src/qa-cli.mjs` добавлены инварианты без top-level `node:` импортов: запрет `ё` в `checkStressItem()`, проверка структуры и минимума `>= 3` пунктограмм в `checkPart1Variant()`, и `checkPart1AudioFiles()` (динамический `await import('node:fs/promises')`).
 - Создан `src/scripts/generate-dictation-audio.py` (поддержка `piper`, `rhvoice`, `edge-tts`, `--dry-run`, `--variants`, `--update-json`, моно MP3 24 кГц 48 кбит/с) и обновлён `src/audio/russian/README.txt`.
 - Создан `src/tests/stage25-russian-banks.test.mjs` (5 новых тестов). Проверки: `node --check src/qa-cli.mjs` — OK; `python3 src/scripts/generate-dictation-audio.py --dry-run` — OK; `node src/qa-cli.mjs russian` — 320 записей, **100% PASS**; `node src/qa-cli.mjs math` — 11 000 задач, **100% PASS**; `node --test src/tests/*.test.mjs` — **110/110 PASS**; `bash src/scripts/build.sh` — OK; `git diff --check` — OK. Коммит этапа: `stage-2.5/step-6`.
+
+### 3.24. Шаг 7 Этапа 2.5 — выполнен (25.12.2026)
+
+- В `src/js/ui/widgets/dictation-player.js` добавлен `hasRussianVoice()`: без русского голоса скрывается обёртка `this.voiceField`, показывается предупреждение `this.voiceWarning`, подсвечивается `this.parentButton` и блокируется запуск `speechSynthesis.speak()`. Убрана дублирующая кнопка `toggleButton` (оставлена одна кнопка «Слушать» / «Пауза» / «Продолжить»), добавлена подсказка `finishHint` для фазы 1 (`aria-describedby`), а в режиме диктовки родителем подсвечивается активный чанк (`data-chunk-index`, `.dictation-player__chunk--active`) и выдерживается финальная пауза.
+- В `src/js/ui/views/trainer.js` и `src/js/ui/views/russian-exam.js` подключён `onSettingsChange` для сохранения `ttsVoice`, `ttsRate` и `ttsPauseSec` в `state.settings`.
+- В `src/js/ui/widgets/dictation-checker.js` меню отметки перенесено inline в предложение выбранного токена с фокусом, закрытием по `Escape` и клику вне меню и возвратом фокуса; в объектах ошибок сохраняются `tokenText` и `sentenceIndex`.
+- В `src/js/ui/views/russian-exam-report.js` подключён `hasNumberedSteps()`, а ошибки диктанта выводятся со словами и номером предложения через `buildDictationTokenLookup()` и `formatDictationErrorItem()` (с реконструкцией по `variants-part1.json` для старых записей).
+- Обновлены стили в `src/css/widgets.css`, создан тест `src/tests/stage25-dictation.test.mjs` (6 новых тестов). Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **116/116 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK. Коммит этапа: `stage-2.5/step-7`.
 
 ### Повторная сверка документации — 22.12.2026
 

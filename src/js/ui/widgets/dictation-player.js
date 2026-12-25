@@ -213,6 +213,11 @@ export class DictationPlayer {
       'parent-mode',
       'Режим диктовки родителем',
     );
+    this.voiceWarning = this.document.createElement('div');
+    this.voiceWarning.className = 'dictation-player__voice-warning';
+    this.voiceWarning.setAttribute('role', 'alert');
+    this.voiceWarning.hidden = true;
+    this.voiceWarning.textContent = 'В этом браузере не найден русский голос озвучки. Используй режим диктовки родителем или установи русский языковой пакет в системе.';
     this.parentPanel = this.document.createElement('section');
     this.parentPanel.className = 'dictation-player__parent';
     this.parentPanel.hidden = true;
@@ -227,6 +232,7 @@ export class DictationPlayer {
     const voiceLabel = this.document.createElement('label');
     voiceLabel.className = 'dictation-player__setting';
     voiceLabel.textContent = 'Русский голос браузера';
+    this.voiceField = voiceLabel;
     this.voiceSelect = this.document.createElement('select');
     this.voiceSelect.className = 'text-input';
     this.voiceSelect.dataset.setting = 'ttsVoice';
@@ -261,8 +267,7 @@ export class DictationPlayer {
 
     this.controls = this.document.createElement('div');
     this.controls.className = 'dictation-player__controls';
-    this.playButton = makeButton(this.document, 'primary-button', 'play', 'Прослушать');
-    this.toggleButton = makeButton(this.document, 'secondary-button', 'toggle', 'Пауза / Продолжить');
+    this.playButton = makeButton(this.document, 'primary-button', 'play', 'Слушать');
     this.repeatButton = makeButton(this.document, 'secondary-button', 'repeat', 'Повторить фразу');
     this.backButton = makeButton(this.document, 'secondary-button', 'back', 'Назад на 1 предложение');
     this.nextButton = makeButton(this.document, 'secondary-button', 'next-phase', 'Перейти к диктовке');
@@ -272,9 +277,13 @@ export class DictationPlayer {
       'finish',
       'Я дописал(а) диктант в тетради',
     );
+    this.finishHint = this.document.createElement('p');
+    this.finishHint.className = 'dictation-player__finish-hint';
+    this.finishHint.id = `dictation-finish-hint-${Math.random().toString(36).slice(2, 8)}`;
+    this.finishHint.textContent = 'Сначала прослушай весь текст на этапе знакомства.';
+    this.finishHint.hidden = true;
     this.controls.append(
       this.playButton,
-      this.toggleButton,
       this.repeatButton,
       this.backButton,
       this.nextButton,
@@ -288,11 +297,13 @@ export class DictationPlayer {
       header,
       this.phaseList,
       this.status,
+      this.voiceWarning,
       this.audioHost,
       this.parentButton,
       this.parentPanel,
       this.settingsPanel,
       this.controls,
+      this.finishHint,
       this.checkerHost,
     );
     this.container.append(this.root);
@@ -337,6 +348,10 @@ export class DictationPlayer {
     return russian.find((voice) => String(voice.lang ?? '').toLocaleLowerCase('ru-RU') === 'ru-ru') ?? russian[0] ?? null;
   }
 
+  hasRussianVoice() {
+    return this.getRussianVoice() !== null;
+  }
+
   refreshVoices() {
     this.voices = this.getRussianVoices();
     this.updateVoiceSelect();
@@ -346,9 +361,11 @@ export class DictationPlayer {
   updateVoiceSelect() {
     if (!this.voiceSelect) return;
     this.voiceSelect.replaceChildren();
-    this.voiceSelect.hidden = this.voices.length === 0;
-    this.voiceSelect.disabled = this.voices.length === 0;
-    if (this.voices.length === 0) return;
+    const hasVoices = this.voices.length > 0;
+    if (this.voiceField) this.voiceField.hidden = !hasVoices;
+    this.voiceSelect.hidden = !hasVoices;
+    this.voiceSelect.disabled = !hasVoices;
+    if (!hasVoices) return;
     const automatic = this.document.createElement('option');
     automatic.value = '';
     automatic.textContent = 'Автоматический русский голос';
@@ -389,7 +406,7 @@ export class DictationPlayer {
     const button = event.target?.closest?.('[data-action]');
     if (!button || !this.root.contains(button)) return;
     const actions = {
-      play: () => (this.isPlaying || this.paused ? this.togglePlayback() : this.playCurrent()),
+      play: () => (this.isPlaying || this.paused || this.pendingNext ? this.togglePlayback() : this.playCurrent()),
       toggle: () => this.togglePlayback(),
       repeat: () => this.repeatPhrase(),
       back: () => this.backSentence(),
@@ -447,17 +464,30 @@ export class DictationPlayer {
       else button.removeAttribute('aria-current');
     }
     this.status.textContent = this.statusMessage || this.defaultStatus();
-    this.playButton.textContent = this.paused ? 'Продолжить' : (this.isPlaying ? 'Пауза' : 'Прослушать');
+    const showVoiceWarning = !this.completed
+      && !this.parentMode
+      && !this.hasRussianVoice()
+      && (!this.audioUrl || this.audioFailed || this.phase === 'dictation');
+    if (this.voiceWarning) this.voiceWarning.hidden = !showVoiceWarning;
+    this.playButton.textContent = this.paused
+      ? 'Продолжить'
+      : ((this.isPlaying || this.pendingNext) ? 'Пауза' : 'Слушать');
     this.playButton.disabled = this.completed;
-    this.toggleButton.textContent = this.paused ? 'Продолжить' : 'Пауза / Продолжить';
-    this.toggleButton.disabled = this.completed;
     this.repeatButton.hidden = this.phase !== 'dictation' || this.completed;
     this.backButton.hidden = this.phase !== 'dictation' || this.completed;
     this.nextButton.hidden = this.phase === 'review' || this.completed;
     this.nextButton.textContent = this.phase === 'familiarization' ? 'Перейти к диктовке' : 'Перейти к проверке';
-    this.finishButton.disabled = this.completed || this.phase === 'familiarization';
+    const finishBlocked = this.phase === 'familiarization';
+    this.finishButton.disabled = this.completed || finishBlocked;
+    const showFinishHint = !this.completed && finishBlocked;
+    if (this.finishHint) {
+      this.finishHint.hidden = !showFinishHint;
+      if (showFinishHint) this.finishButton.setAttribute('aria-describedby', this.finishHint.id);
+      else this.finishButton.removeAttribute('aria-describedby');
+    }
     this.parentButton.textContent = this.parentMode ? 'Вернуться к озвучке' : 'Режим диктовки родителем';
     this.parentButton.setAttribute('aria-pressed', String(this.parentMode));
+    this.parentButton.classList.toggle('dictation-player__parent-button--highlight', showVoiceWarning);
     this.parentButton.disabled = this.completed;
     this.parentPanel.hidden = !this.parentMode;
     if (this.parentMode) this.renderParentText();
@@ -479,6 +509,7 @@ export class DictationPlayer {
 
   renderParentText() {
     this.parentText.replaceChildren();
+    let unitIndex = 0;
     for (const sentence of this.sentences) {
       const block = this.document.createElement('div');
       block.className = 'dictation-player__parent-sentence';
@@ -489,6 +520,13 @@ export class DictationPlayer {
         sentence.chunks.forEach((chunk, index) => {
           const part = this.document.createElement('span');
           part.className = 'dictation-player__parent-chunk';
+          part.dataset.chunkIndex = String(unitIndex);
+          const isActive = unitIndex === this.currentUnitIndex;
+          if (isActive) {
+            part.classList.add('dictation-player__chunk--active');
+            part.setAttribute('aria-current', 'step');
+          }
+          unitIndex += 1;
           part.textContent = `${chunk}${index < sentence.chunks.length - 1 ? ' ' : ''}`;
           block.append(part);
           if (index < sentence.chunks.length - 1) {
@@ -502,6 +540,7 @@ export class DictationPlayer {
         const text = this.document.createElement('span');
         text.textContent = sentence.text;
         block.append(text);
+        unitIndex += sentence.chunks.length;
       }
       this.parentText.append(block);
     }
@@ -601,6 +640,13 @@ export class DictationPlayer {
     }
     const text = this.getPlaybackText();
     if (this.synthesis && this.Utterance && text) {
+      if (!this.hasRussianVoice()) {
+        this.isPlaying = false;
+        this.playbackKind = null;
+        this.setStatus('В браузере не найден русский голос озвучки. Переключись в «Режим диктовки родителем».');
+        this.update();
+        return;
+      }
       this.speak(text);
       return;
     }
@@ -638,6 +684,13 @@ export class DictationPlayer {
     if (!this.synthesis || !this.Utterance || !text) {
       this.parentMode = true;
       this.setStatus('Синтез речи браузера недоступен. Используйте режим диктовки родителем.');
+      this.update();
+      return;
+    }
+    if (!this.hasRussianVoice()) {
+      this.isPlaying = false;
+      this.playbackKind = null;
+      this.setStatus('В браузере не найден русский голос озвучки. Переключись в «Режим диктовки родителем».');
       this.update();
       return;
     }
@@ -763,6 +816,14 @@ export class DictationPlayer {
     this.resumeAction = null;
     this.paused = false;
     if (action === 'next') {
+      if (this.parentMode && this.currentUnitIndex >= this.units.length - 1) {
+        this.playbackKind = null;
+        this.isPlaying = false;
+        this.pendingNext = false;
+        this.setStatus('Родитель прочитал все фразы. Можно перейти к проверке.');
+        this.update();
+        return;
+      }
       if (this.currentUnitIndex < this.units.length - 1) this.currentUnitIndex += 1;
       this.playCurrent();
       return;
@@ -805,24 +866,41 @@ export class DictationPlayer {
     this.playbackKind = 'parent';
     if (this.phase !== 'dictation') {
       this.playbackKind = null;
+      this.isPlaying = false;
+      this.pendingNext = false;
       this.setStatus('Родитель читает текст целиком без пауз для записи.');
       this.update();
       return;
     }
     const unit = this.getCurrentUnit();
-    if (!unit || this.currentUnitIndex >= this.units.length - 1) {
+    if (!unit) {
       this.playbackKind = null;
+      this.isPlaying = false;
+      this.pendingNext = false;
       this.setStatus('Родитель прочитал все фразы. Можно перейти к проверке.');
       this.update();
       return;
     }
-    this.setStatus(`Родитель читает фразу ${this.currentUnitIndex + 1} из ${this.units.length}. После неё пауза ${this.settings.ttsPauseSec} сек.`);
+    const isLast = this.currentUnitIndex >= this.units.length - 1;
+    this.isPlaying = true;
     this.pendingNext = true;
-    this.schedule(() => {
-      this.pendingNext = false;
-      this.currentUnitIndex += 1;
-      this.startParentSequence();
-    }, this.settings.ttsPauseSec * 1000);
+    if (isLast) {
+      this.setStatus(`Родитель читает последнюю фразу ${this.units.length} из ${this.units.length}. Финальная пауза для записи: ${this.settings.ttsPauseSec} сек.`);
+      this.schedule(() => {
+        this.pendingNext = false;
+        this.isPlaying = false;
+        this.playbackKind = null;
+        this.setStatus('Родитель прочитал все фразы. Можно перейти к проверке.');
+        this.update();
+      }, this.settings.ttsPauseSec * 1000);
+    } else {
+      this.setStatus(`Родитель читает фразу ${this.currentUnitIndex + 1} из ${this.units.length}. После неё пауза ${this.settings.ttsPauseSec} сек.`);
+      this.schedule(() => {
+        this.pendingNext = false;
+        this.currentUnitIndex += 1;
+        this.startParentSequence();
+      }, this.settings.ttsPauseSec * 1000);
+    }
     this.update();
   }
 

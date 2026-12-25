@@ -665,6 +665,16 @@ export function renderRussianExam(container, context) {
       allowInlineReference: false,
       selfCheck: false,
       settings: context.state?.settings,
+      onSettingsChange: (nextSettings) => {
+        if (!context.state) return;
+        context.state.settings = {
+          ...(context.state.settings ?? {}),
+          ttsVoice: nextSettings.ttsVoice,
+          ttsRate: nextSettings.ttsRate,
+          ttsPauseSec: nextSettings.ttsPauseSec,
+        };
+        context.save?.();
+      },
       onChange: () => {
         saveCurrentAnswer();
         updateNavigation();

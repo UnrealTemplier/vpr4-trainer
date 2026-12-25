@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Автономная проверка генераторов и предпросмотр варианта ВПР">
   <title>QA тренажёра ВПР</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23356396'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-size='16' font-weight='700' fill='%23ffffff'%3E4%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/layout.css">
   <link rel="stylesheet" href="./css/widgets.css">
@@ -134,7 +135,7 @@
   </main>
   <noscript>Для запуска проверок включите JavaScript в браузере.</noscript>
   <script type="module">
-    import { runQa } from './qa-cli.mjs';
+    import { runQa, runRussianQa } from './qa-cli.mjs';
     import { buildExam } from './js/engine/exam-builder.js';
     import {
       getDrillsBank,
@@ -206,9 +207,9 @@
       return (Date.now() % 2147483646) + 1;
     }
 
-    function renderTestResult(result) {
+    function renderTestResult(mathResult, russianResult) {
       summary.replaceChildren();
-      for (const item of result.summaries) {
+      for (const item of mathResult.summaries) {
         const row = document.createElement('tr');
         const values = [
           `№${item.taskNumber} · ${item.taskId}`,
@@ -225,25 +226,46 @@
         });
         summary.append(row);
       }
-      const lines = result.failures.map((failure) => (
+      if (russianResult) {
+        const row = document.createElement('tr');
+        const values = [
+          'Русский язык · банки и 15 адаптеров',
+          russianResult.passed ? 'PASS' : 'FAIL',
+          String(russianResult.totalItems ?? 0),
+          '—',
+          String(russianResult.failures.length),
+        ];
+        values.forEach((value, index) => {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          if (index === 1) cell.className = russianResult.passed ? 'qa-pass' : 'qa-fail';
+          row.append(cell);
+        });
+        summary.append(row);
+      }
+      const allFailures = [...mathResult.failures, ...(russianResult?.failures ?? [])];
+      const passed = mathResult.passed && (!russianResult || russianResult.passed);
+      const lines = allFailures.map((failure) => (
         `FAIL ${failure.taskId}; seed=${failure.seed ?? '—'}; сложность=${failure.difficulty ?? '—'}; ${failure.invariant}: ${failure.reason}`
       ));
-      if (lines.length === 0) lines.push('Ошибок нет. Все проверки пройдены.');
+      if (lines.length === 0) lines.push('Ошибок нет. Все проверки математики и русского языка пройдены.');
       log.textContent = lines.join('\n');
-      status.className = `qa-status ${result.passed ? '' : 'qa-status--error'}`.trim();
-      status.textContent = result.passed
-        ? '100% PASS: все 11 генераторов прошли проверку.'
-        : `FAIL: найдено ошибок — ${result.failures.length}.`;
+      status.className = `qa-status ${passed ? '' : 'qa-status--error'}`.trim();
+      status.textContent = passed
+        ? '100% PASS: 11 генераторов математики и все банки/адаптеры русского языка прошли проверку.'
+        : `FAIL: найдено ошибок — ${allFailures.length}.`;
     }
 
     runButton.addEventListener('click', async () => {
       runButton.disabled = true;
       status.className = 'qa-status';
-      status.textContent = 'Выполняется 11 000 генераций и проверка разнообразия…';
+      status.textContent = 'Выполняется 11 000 генераций математики и полная проверка русского языка…';
       log.textContent = 'Проверка запущена.';
       await new Promise((resolve) => setTimeout(resolve, 40));
       try {
-        renderTestResult(runQa({ iterations: 1000, entropyIterations: 100 }));
+        const mathResult = runQa({ iterations: 1000, entropyIterations: 100 });
+        const russianResult = await runRussianQa();
+        renderTestResult(mathResult, russianResult);
       } catch (error) {
         status.className = 'qa-status qa-status--error';
         status.textContent = `Не удалось запустить проверку: ${error.message}`;
@@ -373,13 +395,15 @@
     function appendHighlightedText(parent, sentence) {
       const text = String(sentence.text ?? '');
       const ranges = [];
+      const lowerText = text.toLowerCase();
       const addRanges = (items, key, className) => {
         for (const item of items ?? []) {
           const fragment = String(item?.[key] ?? '');
           if (!fragment) continue;
+          const lowerFragment = fragment.toLowerCase();
           let from = 0;
           while (from <= text.length) {
-            const start = text.indexOf(fragment, from);
+            const start = lowerText.indexOf(lowerFragment, from);
             if (start < 0) break;
             ranges.push({ start, end: start + fragment.length, className, rule: item.rule ?? '' });
             from = start + fragment.length;

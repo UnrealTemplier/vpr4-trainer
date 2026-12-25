@@ -243,7 +243,7 @@ export class MorphemeBuilder {
     const header = makeElement(this.document, 'div', 'morpheme-builder__header');
     header.append(
       makeElement(this.document, 'h2', 'morpheme-builder__title', `Разбери слово «${this.word}» по составу`),
-      makeElement(this.document, 'p', 'morpheme-builder__instruction', 'Выбери инструмент и нажми первую и последнюю буквы либо протяни указатель по словам.'),
+      makeElement(this.document, 'p', 'morpheme-builder__instruction', 'Выбери инструмент и нажми первую и последнюю буквы либо протяни указатель по буквам.'),
     );
     const toolbar = makeElement(this.document, 'div', 'morpheme-builder__toolbar');
     toolbar.setAttribute('aria-label', 'Инструменты морфем');
@@ -304,7 +304,9 @@ export class MorphemeBuilder {
 
   renderWordArea() {
     const area = makeElement(this.document, 'div', 'morpheme-builder__word-area');
-    area.style.width = `${this.word.length * LETTER_WIDTH}px`;
+    const hasZero = this.ranges.some((range) => range.zero);
+    const totalWidth = this.word.length * LETTER_WIDTH + (hasZero ? 40 : 0);
+    area.style.width = `${totalWidth}px`;
     const letters = makeElement(this.document, 'div', 'morpheme-builder__letters');
     for (let index = 0; index < this.word.length; index += 1) {
       const letter = makeElement(this.document, 'button', 'morpheme-builder__letter', this.word[index]);
@@ -321,9 +323,11 @@ export class MorphemeBuilder {
   }
 
   renderSvg(ranges, reference) {
+    const hasZero = ranges.some((range) => range.zero);
+    const svgWidth = this.word.length * LETTER_WIDTH + (hasZero ? 40 : 0);
     const svg = svgElement(this.document, 'svg', {
-      viewBox: `0 0 ${this.word.length * LETTER_WIDTH} ${WORD_HEIGHT}`,
-      width: this.word.length * LETTER_WIDTH,
+      viewBox: `0 0 ${svgWidth} ${WORD_HEIGHT}`,
+      width: svgWidth,
       height: WORD_HEIGHT,
       class: `morpheme-builder__svg${reference ? ' morpheme-builder__svg--reference' : ''}`,
       'aria-hidden': 'true',
@@ -331,9 +335,9 @@ export class MorphemeBuilder {
     for (const range of ranges) {
       if (range.zero) {
         const zero = svgElement(this.document, 'text', {
-          x: this.word.length * LETTER_WIDTH - 4,
-          y: 54,
-          'text-anchor': 'end',
+          x: this.word.length * LETTER_WIDTH + 20,
+          y: 66,
+          'text-anchor': 'middle',
           class: 'morpheme-builder__zero-mark',
         });
         zero.textContent = '∅';
@@ -379,6 +383,7 @@ export class MorphemeBuilder {
   }
 
   canShowReference() {
+    if (this.options.allowInlineReference === false && !this.referenceVisible) return false;
     return this.options.showCorrectAnswers === true || this.referenceVisible
       || (this.options.mode ?? this.task?.mode) !== 'exam';
   }
@@ -436,8 +441,14 @@ export class MorphemeBuilder {
     const index = this.letterFromEvent(event);
     if (index === null || index < 0 || index >= this.word.length) return;
     this.drag = { start: index, end: index, moved: false, pointerId: event.pointerId };
-    this.anchor = null;
-    this.preview = { type: this.activeTool, start: index, end: index, zero: false };
+    this.preview = this.anchor !== null
+      ? {
+        type: this.activeTool,
+        start: Math.min(this.anchor, index),
+        end: Math.max(this.anchor, index),
+        zero: false,
+      }
+      : { type: this.activeTool, start: index, end: index, zero: false };
     this.updatePreview();
     try {
       event.target?.setPointerCapture?.(event.pointerId);
@@ -450,7 +461,10 @@ export class MorphemeBuilder {
     if (!this.drag || this.disabled) return;
     const index = this.letterFromEvent(event);
     if (index === null || index < 0 || index >= this.word.length) return;
-    if (index !== this.drag.end) this.drag.moved = true;
+    if (index !== this.drag.end) {
+      this.drag.moved = true;
+      this.anchor = null;
+    }
     this.drag.end = index;
     this.preview = {
       type: this.activeTool,
@@ -505,7 +519,11 @@ export class MorphemeBuilder {
 
   commitRange(type, start, end) {
     if (!MORPHEME_TYPE_SET.has(type) || start < 0 || end >= this.word.length || end < start) return;
-    this.ranges = this.ranges.filter((range) => range.zero || range.end < start || range.start > end);
+    this.ranges = this.ranges.filter((range) => {
+      if (range.zero) return type !== 'ending';
+      if (type === 'ending' && range.type === 'ending') return false;
+      return range.end < start || range.start > end;
+    });
     this.ranges.push({ type, start, end, zero: false });
     this.ranges.sort((first, second) => first.start - second.start || first.end - second.end);
     this.anchor = null;

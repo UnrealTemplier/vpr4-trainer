@@ -121,7 +121,7 @@ export class StressPicker {
     const header = makeElement(this.document, 'div', 'stress-picker__header');
     header.append(
       makeElement(this.document, 'h2', 'stress-picker__title', 'Расставь ударения'),
-      makeElement(this.document, 'p', 'stress-picker__instruction', 'Нажми на ударную гласную в каждом из четырёх слов. Буква «ё» тоже можно выбрать.'),
+      makeElement(this.document, 'p', 'stress-picker__instruction', 'Нажми на ударную гласную в каждом из четырёх слов. Букву «ё» тоже можно выбрать.'),
     );
 
     const grid = makeElement(this.document, 'div', 'stress-picker__grid');
@@ -131,11 +131,15 @@ export class StressPicker {
     if (this.options.showCheckButton !== false) {
       actions.append(this.makeButton('check', 'Проверить', 'primary-button'));
     }
-    actions.append(
-      this.makeButton('reset', 'Сбросить', 'secondary-button'),
-      this.makeButton('toggle-hints', this.hintsVisible ? 'Скрыть подсказки' : 'Показать подсказки', 'secondary-button'),
-    );
-    if (this.revealed || this.mode !== 'exam' || this.options.showCorrectAnswers === true) {
+    actions.append(this.makeButton('reset', 'Сбросить', 'secondary-button'));
+    if (this.canShowHints()) {
+      actions.append(this.makeButton(
+        'toggle-hints',
+        this.hintsVisible ? 'Скрыть подсказки' : 'Показать подсказки',
+        'secondary-button',
+      ));
+    }
+    if (this.canShowReference()) {
       actions.append(this.makeButton(
         'toggle-reference',
         this.referenceVisible ? 'Скрыть правильные ответы' : 'Показать правильные ответы',
@@ -193,7 +197,7 @@ export class StressPicker {
       button.setAttribute('aria-pressed', String(selected));
       button.setAttribute('aria-label', `Буква «${letter}» в слове «${entry.word}»`);
       if (selected) button.classList.add('stress-picker__letter--selected');
-      if (correct && (this.referenceVisible || selected)) button.classList.add('stress-picker__letter--correct');
+      if (correct && (this.referenceVisible || (this.result && selected))) button.classList.add('stress-picker__letter--correct');
       if (selected && !correct && this.result) button.classList.add('stress-picker__letter--wrong');
       if (selected || (correct && this.referenceVisible)) {
         button.append(makeElement(this.document, 'span', 'stress-picker__accent', '´'));
@@ -202,6 +206,18 @@ export class StressPicker {
     }
     card.append(letters);
     return card;
+  }
+
+  canShowHints() {
+    if (this.mode === 'exam' && !this.revealed) return false;
+    if (this.options.allowInlineHints === false && !this.hintsVisible && !this.revealed) return false;
+    return true;
+  }
+
+  canShowReference() {
+    if (this.mode === 'exam' && !this.revealed && this.options.showCorrectAnswers !== true) return false;
+    if (this.options.allowInlineReference === false && !this.referenceVisible && !this.revealed) return false;
+    return this.revealed || this.mode !== 'exam' || this.options.showCorrectAnswers === true;
   }
 
   makeButton(action, label, className) {
@@ -233,10 +249,11 @@ export class StressPicker {
     if (action === 'check') this.check();
     else if (action === 'reset') this.reset();
     else if (action === 'toggle-hints') {
+      if (!this.canShowHints()) return;
       this.hintsVisible = !this.hintsVisible;
       this.render();
     } else if (action === 'toggle-reference') {
-      if (this.mode === 'exam' && !this.revealed) return;
+      if (!this.canShowReference()) return;
       this.referenceVisible = !this.referenceVisible;
       this.render();
     }

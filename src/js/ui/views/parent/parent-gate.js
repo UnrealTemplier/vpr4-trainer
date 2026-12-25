@@ -1,6 +1,5 @@
 import {
   DEFAULT_PIN_HASH,
-  resetPin,
   setPin,
   unlockParent,
   verifyPin,
@@ -198,19 +197,18 @@ export class ParentGate {
         this.document,
         'p',
         '',
-        'Сбросить PIN на стандартный 0000? Прогресс ученика и результаты работ не изменятся.',
+        'Чтобы сбросить забытый PIN-код без потери прогресса ученика:',
       ),
       createElement(
         this.document,
         'p',
         '',
-        'Запасной способ: откройте экспортированный JSON-бэкап, установите поле "pinConfigured" в false и загрузите файл обратно. При нормализации состояние вернётся к стандартному PIN.',
+        '1. Нажмите «Сохранить прогресс» в верхней панели и скачайте файл JSON. 2. Откройте файл в текстовом редакторе и замените "pinConfigured": true на "pinConfigured": false. 3. Загрузите изменённый файл кнопкой «Загрузить прогресс» — после нормализации PIN автоматически сбросится на стандартный 0000.',
       ),
     );
     const actions = createElement(this.document, 'div', 'parent-gate__actions');
     actions.append(
-      makeButton(this.document, 'danger-button', 'Подтвердить сброс PIN', 'confirm-reset'),
-      makeButton(this.document, 'secondary-button', 'Отмена', 'cancel-reset'),
+      makeButton(this.document, 'secondary-button', 'Понятно', 'cancel-reset'),
     );
     confirmation.append(actions);
     panel.append(confirmation);
@@ -312,28 +310,6 @@ export class ParentGate {
       this.confirmReset = false;
       this.render();
       return;
-    }
-    if (action === 'confirm-reset') {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        const state = this.getState();
-        if (!state) throw new Error('Состояние приложения недоступно.');
-        resetPin(state);
-        if (!(await this.persist())) {
-          this.setFeedback('Не удалось сохранить сброс PIN-кода. Проверьте доступность хранилища.', 'error');
-        } else {
-          this.setFeedback('PIN-код сброшен на стандартный 0000.', 'info');
-        }
-        this.mode = 'login';
-        this.confirmReset = false;
-        this.render();
-      } catch (error) {
-        this.setFeedback(error.message ?? 'Не удалось сбросить PIN-код.', 'error');
-        this.render();
-      } finally {
-        this.busy = false;
-      }
     }
   }
 

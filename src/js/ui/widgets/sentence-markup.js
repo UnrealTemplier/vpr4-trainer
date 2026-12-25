@@ -306,7 +306,7 @@ export class SentenceMarkup {
         'toggle-reference',
       ));
     }
-    if ((this.task?.hints?.length ?? 0) > 0) {
+    if (this.canShowHints()) {
       actions.append(makeButton(
         this.document,
         'secondary-button button--compact',
@@ -362,7 +362,15 @@ export class SentenceMarkup {
     return panel;
   }
 
+  canShowHints() {
+    if ((this.task?.hints?.length ?? 0) === 0) return false;
+    if ((this.options.mode ?? this.task?.mode) === 'exam') return false;
+    if (this.options.allowInlineHints === false && !this.hintsVisible) return false;
+    return true;
+  }
+
   canShowReference() {
+    if (this.options.allowInlineReference === false && !this.referenceVisible) return false;
     return this.options.showCorrectAnswers === true || this.referenceVisible
       || (this.options.mode ?? this.task?.mode) !== 'exam';
   }
@@ -417,9 +425,11 @@ export class SentenceMarkup {
     const action = target?.closest?.('[data-action]')?.dataset.action;
     if (action === 'reset') this.reset();
     else if (action === 'toggle-reference') {
+      if (!this.canShowReference()) return;
       this.referenceVisible = !this.referenceVisible;
       this.render();
     } else if (action === 'toggle-hints') {
+      if (!this.canShowHints()) return;
       this.hintsVisible = !this.hintsVisible;
       this.render();
     } else if (action === 'clear-pos' && this.activeWordIndex !== null) {

@@ -32,7 +32,7 @@ if [[ -e "$SRC_DIR/audio" ]]; then
   cp -R "$SRC_DIR/audio" "$BUILD_DIR/"
 fi
 
-for name in index.html js/app.js config/math-vpr2027.json; do
+for name in index.html js/app.js config/math-vpr2027.json config/russian-vpr2027.json data/russian/variants-part1.json data/russian/variants-part2.json data/russian/drills-bank.json; do
   if [[ ! -f "$BUILD_DIR/$name" ]]; then
     printf 'Сборка не создала файл: %s\n' "$name" >&2
     exit 1

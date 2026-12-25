@@ -289,7 +289,9 @@ function problemTaskFromAttempts(attempts) {
  * Сводные карточки аналитики. Средний балл считается по трём последним проверенным работам.
  */
 export function calculateAnalyticsSummary(attempts) {
-  const list = Array.isArray(attempts) ? attempts : [];
+  const rawList = Array.isArray(attempts) ? attempts : [];
+  const hasRegular = rawList.some((attempt) => attempt?.part !== 'combined');
+  const list = hasRegular ? rawList.filter((attempt) => attempt?.part !== 'combined') : rawList;
   const scored = list
     .filter((attempt) => attempt?.status === 'graded' && validScore(attempt.score) !== null)
     .sort((first, second) => first.timestamp - second.timestamp || first.id.localeCompare(second.id));
@@ -322,10 +324,10 @@ export function getAttemptReportLinks(attempt) {
       { exam: attempt.part2, label: 'Отчёт Части 2' },
     ].filter((item) => item.exam?.id).map((item) => ({
       label: item.label,
-      href: `#/report/${item.exam.id}`,
+      href: `#/report/${encodeURIComponent(item.exam.id)}`,
     }));
   }
-  return attempt.examId ? [{ label: 'Открыть отчёт', href: `#/report/${attempt.examId}` }] : [];
+  return attempt.examId ? [{ label: 'Открыть отчёт', href: `#/report/${encodeURIComponent(attempt.examId)}` }] : [];
 }
 
 function formatDate(value, withTime = false) {
@@ -526,9 +528,10 @@ function appendTaskDetails(document, cell, attempt) {
     const number = descriptor?.number ?? descriptor?.task?.taskNumber ?? meta?.taskNumber ?? taskId;
     const title = descriptor?.title ?? descriptor?.task?.title ?? meta?.title ?? taskId;
     const scoreText = Number.isFinite(score) ? `${score} из ${descriptor?.maxPoints ?? descriptor?.task?.maxPoints ?? meta?.maxPoints ?? '—'}` : 'Ожидает проверки';
-    const extra = comment || errorCount > 0
-      ? ` ${comment || `Отметок ошибок: ${errorCount}.`}`
-      : '';
+    const extraParts = [];
+    if (errorCount > 0) extraParts.push(`Отметок ошибок: ${errorCount}.`);
+    if (comment) extraParts.push(comment);
+    const extra = extraParts.length > 0 ? ` ${extraParts.join(' ')}` : '';
     list.append(createElement(document, 'li', '', `№${number}. ${title}: ${scoreText}.${extra}`));
   }
   details.append(summary, list);
@@ -616,7 +619,7 @@ export class Analytics {
       : `${formatDecimal(summary.averagePercent, 0)}% от максимума за последние 3 работы`;
     const problem = summary.problemTask;
     const cardsData = [
-      ['Среднее время решения', summary.averageDurationSec === null ? 'Нет данных' : formatDuration(summary.averageDurationSec), 'По работам со сохранённым временем'],
+      ['Среднее время решения', summary.averageDurationSec === null ? 'Нет данных' : formatDuration(summary.averageDurationSec), 'По работам с сохранённым временем'],
       ['Средний балл за последние 3', averageScore, averageDetail],
       ['Чаще всего проблемный номер', problem ? `№${problem.number}` : 'Проблем не найдено', problem ? `${problem.title} · ${worksLabel(problem.count)}` : 'Ошибок в проверенных работах нет'],
     ];
@@ -658,8 +661,8 @@ export class Analytics {
     section.append(createElement(this.document, 'h3', '', 'Все попытки'));
     const scroll = createElement(this.document, 'div', 'table-scroll analytics__table-scroll');
     const table = createElement(this.document, 'table', 'report-table analytics__table');
-    const thead = document.createElement('thead');
-    const headerRow = document.createElement('tr');
+    const thead = this.document.createElement('thead');
+    const headerRow = this.document.createElement('tr');
     for (const label of ['Дата', 'Предмет', 'Статус', 'Баллы', 'Оценка', 'Время', 'Задания и отчёт']) {
       const th = createElement(this.document, 'th', '', label);
       th.scope = 'col';
@@ -667,16 +670,16 @@ export class Analytics {
     }
     thead.append(headerRow);
     table.append(thead);
-    const tbody = document.createElement('tbody');
+    const tbody = this.document.createElement('tbody');
     if (attempts.length === 0) {
-      const row = document.createElement('tr');
+      const row = this.document.createElement('tr');
       const cell = createElement(this.document, 'td', 'analytics__empty-row', 'Для выбранного фильтра пока нет попыток.');
       cell.colSpan = 7;
       row.append(cell);
       tbody.append(row);
     } else {
       for (const attempt of attempts) {
-        const row = document.createElement('tr');
+        const row = this.document.createElement('tr');
         row.dataset.examId = attempt.id;
         row.append(
           createElement(this.document, 'td', '', formatDate(attempt.date, true)),

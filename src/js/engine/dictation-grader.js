@@ -76,11 +76,13 @@ export function gradeDictation(errors, scoringConfig) {
   const punctuation = countTypeErrors(errors, 'punctuation');
   const k1 = pointsForErrorCount(spelling.count, config.k1, 'К1');
   const k2 = pointsForErrorCount(punctuation.count, config.k2, 'К2');
+  const maxK1 = Number.isInteger(config.k1.maxPoints) ? config.k1.maxPoints : 4;
+  const maxK2 = Number.isInteger(config.k2.maxPoints) ? config.k2.maxPoints : 3;
   return {
     k1,
     k2,
     total: k1 + k2,
-    maxTotal: 7,
+    maxTotal: maxK1 + maxK2,
     spellingErrors: spelling.count,
     punctuationErrors: punctuation.count,
     repeatedIgnored: spelling.ignored + punctuation.ignored,

@@ -113,7 +113,13 @@ function formatRussianAnswer(value, widgetType, task) {
   }
   if (widgetType === 'sentence_homogeneous') {
     const indices = Array.isArray(value?.wordIndices) ? value.wordIndices : [];
-    const words = Array.isArray(task?.words) ? task.words : [];
+    const sentences = Array.isArray(task?.dictation?.sentences) ? task.dictation.sentences : [];
+    const chosenSentence = Number.isInteger(value?.sentenceIndex)
+      ? sentences.find((sentence) => sentence?.index === value.sentenceIndex)
+      : null;
+    const words = chosenSentence?.text
+      ? (chosenSentence.text.match(/[А-ЯЁа-яё]+(?:-[А-ЯЁа-яё]+)*/g) ?? [])
+      : (Array.isArray(task?.words) ? task.words : []);
     const selected = indices.map((index) => words[index]).filter(Boolean);
     return `Предложение №${value?.sentenceIndex ?? 'не указано'}; однородные слова: ${selected.length > 0 ? selected.join(', ') : 'не указаны'}`;
   }

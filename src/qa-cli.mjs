@@ -849,6 +849,11 @@ function checkStressItem(item, path, taskId, failures) {
   }
   requireRussianString(item.word, `${path}.word`, taskId, failures);
   if (typeof item.word !== 'string') return;
+  const vowelCount = [...item.word.toLowerCase()].filter((char) => RUSSIAN_VOWELS.has(char)).length;
+  if (vowelCount < 2) {
+    russianFailure(failures, taskId, '4. Индекс ударения',
+      `${path}: слово «${item.word}» содержит меньше двух гласных (непригодно для проверки ударения).`);
+  }
   if (!Number.isInteger(item.stressIndex)
     || item.stressIndex < 0
     || item.stressIndex >= item.word.length
@@ -885,6 +890,9 @@ function checkMorphemeArray(morphemes, targetWord, path, taskId, failures) {
     if (!isObject(morpheme) || !ALLOWED_MORPHEMES.has(morpheme.type) || typeof morpheme.text !== 'string') {
       russianFailure(failures, taskId, '6. Целостность морфем', `${path}[${index}]: неверный тип или текст морфемы.`);
       continue;
+    }
+    if (morpheme.type !== 'ending' && morpheme.text.length === 0) {
+      russianFailure(failures, taskId, '6. Целостность морфем', `${path}[${index}]: морфема типа «${morpheme.type}» не может быть пустой.`);
     }
     if (morpheme.type === 'root') roots += 1;
     joined += morpheme.text;
@@ -1144,6 +1152,9 @@ function checkPart2Variant(variant, config, failures) {
   const stressWords = tasks.rus_04?.words;
   requireRussianArray(stressWords, `${taskId}.rus_04.words`, taskId, failures);
   if (Array.isArray(stressWords)) {
+    if (stressWords.length !== 4) {
+      russianFailure(failures, taskId, '4. Индекс ударения', `${taskId}.rus_04.words: должно быть ровно 4 слова, найдено ${stressWords.length}.`);
+    }
     stressWords.forEach((item, index) => checkStressItem(item, `${taskId}.rus_04.words[${index}]`, taskId, failures));
   }
   checkPhoneticItem(tasks.rus_05, `${taskId}.rus_05`, taskId, failures);
@@ -1225,6 +1236,18 @@ function checkDrillsBank(drills, thresholds, failures) {
     requireRussianString(item.sentence, `${path}.sentence`, item.taskType ?? 'russian_banks', failures);
     requireRussianString(item.prompt, `${path}.prompt`, item.taskType ?? 'russian_banks', failures);
     checkMorphologyFields(item, item.taskType, path, failures);
+    if (typeof item.sentence === 'string') {
+      let targets = [];
+      if (item.taskType === 'rus_12') targets = [item.targetNoun?.word, ...(Array.isArray(item.allNouns) ? item.allNouns : [])];
+      if (item.taskType === 'rus_13') targets = [item.phrase, item.adjective];
+      if (item.taskType === 'rus_14' && Array.isArray(item.verbs)) targets = item.verbs.map((verb) => verb?.word);
+      for (const target of targets) {
+        if (typeof target === 'string' && !containsRussianSequence(item.sentence, target)) {
+          russianFailure(failures, item.taskType ?? 'russian_banks', '1. Схема и метаданные',
+            `${path}: «${target}» отсутствует в предложении.`);
+        }
+      }
+    }
   });
   checkUniqueRussian(arrays.stressWords, (item) => item?.word, 'stressWords', 'rus_04', failures);
   checkUniqueRussian(arrays.phoneticSentences, (item) => item?.sentence, 'phoneticSentences', 'rus_05', failures);
@@ -1482,9 +1505,20 @@ async function checkRussianAdapters(variants1, variants2, failures) {
       russianFailure(failures, taskId, '8. Логика оценивания', `generate() вызвал исключение: ${errorMessage(error)}`);
       continue;
     }
-    if (!isObject(task) || task.id !== taskId || task.seed !== seed || !('correctAnswer' in task)) {
-      russianFailure(failures, taskId, '8. Логика оценивания', 'generate() нарушил контракт id, seed или correctAnswer.');
+    if (!isObject(task) || task.id !== taskId || task.seed !== seed || task.mode !== 'exam' || !('correctAnswer' in task)) {
+      russianFailure(failures, taskId, '8. Логика оценивания', 'generate() нарушил контракт id, seed, mode или correctAnswer.');
       continue;
+    }
+    try {
+      const trainingTask = await generator.generate(seed + 100, 2, { mode: 'training' });
+      if (!isObject(trainingTask) || trainingTask.id !== taskId || trainingTask.mode !== 'training') {
+        russianFailure(failures, taskId, '8. Логика оценивания', 'generate() в режиме training нарушил контракт.');
+      }
+      if (taskId === 'rus_15' && trainingTask.readingText) {
+        russianFailure(failures, taskId, '8. Логика оценивания', 'rus_15 в режиме training не должен прикреплять readingText.');
+      }
+    } catch (error) {
+      russianFailure(failures, taskId, '8. Логика оценивания', `generate(training) вызвал исключение: ${errorMessage(error)}`);
     }
     const maxPoints = generator.meta.maxPoints;
     const evaluate = (answer) => {

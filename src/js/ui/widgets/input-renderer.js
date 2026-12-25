@@ -241,6 +241,12 @@ export class InputRenderer {
       input.min = field.name === 'hours' ? '0' : '0';
       input.max = field.name === 'hours' ? '23' : '59';
     }
+    input.addEventListener('input', () => {
+      if (typeof this.options.onChange === 'function') this.options.onChange(this.getValue());
+    });
+    input.addEventListener('change', () => {
+      if (typeof this.options.onChange === 'function') this.options.onChange(this.getValue());
+    });
     wrapper.append(label, input);
     this.root.append(wrapper);
     this.inputs.set(input.name, { input, field });

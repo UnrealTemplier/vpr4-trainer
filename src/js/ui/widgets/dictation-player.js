@@ -389,7 +389,7 @@ export class DictationPlayer {
     const button = event.target?.closest?.('[data-action]');
     if (!button || !this.root.contains(button)) return;
     const actions = {
-      play: () => this.playCurrent(),
+      play: () => (this.isPlaying || this.paused ? this.togglePlayback() : this.playCurrent()),
       toggle: () => this.togglePlayback(),
       repeat: () => this.repeatPhrase(),
       back: () => this.backSentence(),

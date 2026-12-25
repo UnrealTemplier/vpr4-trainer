@@ -51,6 +51,10 @@ if exist "%SRC_DIR%\audio\" (
 if not exist "%BUILD_DIR%\index.html" goto error
 if not exist "%BUILD_DIR%\js\app.js" goto error
 if not exist "%BUILD_DIR%\config\math-vpr2027.json" goto error
+if not exist "%BUILD_DIR%\config\russian-vpr2027.json" goto error
+if not exist "%BUILD_DIR%\data\russian\variants-part1.json" goto error
+if not exist "%BUILD_DIR%\data\russian\variants-part2.json" goto error
+if not exist "%BUILD_DIR%\data\russian\drills-bank.json" goto error
 
 echo Сборка завершена: %BUILD_DIR%
 exit /b 0

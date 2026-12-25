@@ -216,7 +216,7 @@ export function awardXp(target, amount, options = {}) {
   }
   game.level = getLevelFromXp(game.xp);
   if (options.context) {
-    checkBadges(game, options.context);
+    checkBadges(target, options.context);
   }
   return game;
 }

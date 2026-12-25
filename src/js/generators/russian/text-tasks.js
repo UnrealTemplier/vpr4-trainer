@@ -2,6 +2,7 @@ import {
   clone,
   createTask,
   getDrillOrExamSource,
+  getMode,
   getTextSource,
   makeEvaluation,
   makeManualEvaluation,
@@ -51,7 +52,7 @@ function rubricScoresForCriteria(scores, criteria) {
   if (scores === undefined || scores === null) {
     return null;
   }
-  if (!Array.isArray(scores) && (typeof scores !== 'object' || Array.isArray(scores))) {
+  if (!Array.isArray(scores) && typeof scores !== 'object') {
     return null;
   }
   return criteria.map((criterion, index) => {
@@ -111,12 +112,15 @@ function makeRubricGenerator(taskId, taskNumber, title, maxPoints, widgetType, s
         correctAnswer.items = parsePlanItems(sampleAnswer);
       }
       const criteria = clone(source.rubricCriteria ?? []);
+      const includeVariantReading = !(taskId === 'rus_15' && getMode(options) === 'training');
       const extra = {
         subType: variant.id,
         rubricCriteria: criteria,
         sampleAnswer,
         ...optionalFields(source),
-        ...variantFields(variant),
+        ...(includeVariantReading
+          ? variantFields(variant)
+          : (variant?.id ? { variantId: variant.id } : {})),
       };
       return createTask({
         id: taskId,
@@ -250,7 +254,11 @@ function evaluateVerbs(userAnswer, task) {
         + (verb.number === expectedVerb.number ? 0 : 1)));
     partial = sameWords && featureErrors <= 1;
   } else if (expected.length >= 2) {
-    partial = sameWords || fullyCorrectVerbCount(actual, expected) >= Math.ceil(expected.length / 2);
+    const expectedWords = verbWords(expected);
+    const actualWords = verbWords(actual);
+    const extraWrongWords = [...actualWords].filter((word) => !expectedWords.has(word)).length;
+    partial = sameWords
+      || (extraWrongWords === 0 && fullyCorrectVerbCount(actual, expected) >= Math.ceil(expected.length / 2));
   }
   return makeEvaluation(partial ? 1 : 0, 2, partial
     ? 'Частично верно: глаголы найдены, но время или число нужно проверить.'

@@ -187,11 +187,40 @@ export class ParentSettings {
     this.handleClick = (event) => this.onClick(event);
     this.handleSubmit = (event) => this.onSubmit(event);
     this.handleChange = (event) => this.onChange(event);
+    this.handleVoicesChanged = () => this.refreshVoiceSelect();
     this.root.addEventListener('click', this.handleClick);
     this.root.addEventListener('submit', this.handleSubmit);
     this.root.addEventListener('change', this.handleChange);
+    const synthesis = this.getSpeechSynthesis();
+    if (typeof synthesis?.addEventListener === 'function') {
+      synthesis.addEventListener('voiceschanged', this.handleVoicesChanged);
+    }
     this.render();
     this.loadBanks();
+  }
+
+  refreshVoiceSelect() {
+    if (this.destroyed) return;
+    const select = this.root.querySelector('form[data-form="tts"] select[name="ttsVoice"]');
+    if (!select) return;
+    const currentValue = select.value || (this.getState()?.settings?.ttsVoice ?? '');
+    const voices = this.getVoiceOptions();
+    select.replaceChildren();
+    if (voices.length === 0) {
+      const option = this.document.createElement('option');
+      option.value = currentValue;
+      option.textContent = currentValue || 'Системные русские голоса не найдены';
+      select.append(option);
+      return;
+    }
+    for (const item of voices) {
+      const option = this.document.createElement('option');
+      option.value = item.value;
+      option.textContent = item.label;
+      option.selected = item.value === currentValue;
+      select.append(option);
+    }
+    if (!voices.some((item) => item.value === currentValue)) select.selectedIndex = 0;
   }
 
   getState() {
@@ -603,6 +632,7 @@ export class ParentSettings {
       replaceStateData(state, imported);
       if (!(await this.persist())) throw new Error('Не удалось сохранить восстановленное состояние.');
       this.context?.refreshHeader?.();
+      this.options.onChanged?.();
       this.setMessage('Полный бэкап восстановлен. Прогресс и настройки загружены из файла.', 'success');
     } catch (error) {
       if (before) {
@@ -625,7 +655,16 @@ export class ParentSettings {
     if (!synthesis || typeof Utterance !== 'function') {
       throw new Error('Этот браузер не поддерживает проверку озвучки через Web Speech API.');
     }
-    const settings = normalizeTtsSettings(this.getState()?.settings);
+    const ttsForm = this.root.querySelector('form[data-form="tts"]');
+    const formData = ttsForm ? new FormData(ttsForm) : null;
+    const saved = normalizeTtsSettings(this.getState()?.settings);
+    const liveVoice = formData ? String(formData.get('ttsVoice') ?? saved.ttsVoice) : saved.ttsVoice;
+    const liveRateRaw = formData ? Number(formData.get('ttsRate')) : saved.ttsRate;
+    const settings = normalizeTtsSettings({
+      ...saved,
+      ttsVoice: liveVoice,
+      ttsRate: Number.isFinite(liveRateRaw) ? liveRateRaw : saved.ttsRate,
+    });
     const voices = this.getVoiceOptions();
     synthesis.cancel();
     const utterance = new Utterance('Это проверка озвучки диктанта. Говорите медленно и чётко.');
@@ -640,7 +679,11 @@ export class ParentSettings {
     this.soundActive = true;
     synthesis.speak(utterance);
     this.setMessage('Проверка озвучки запущена.', 'success');
-    this.render();
+    const existing = this.root.querySelector('.parent-settings__message');
+    const banner = createElement(this.document, 'div', 'message message--success parent-settings__message', this.message.text);
+    banner.setAttribute('role', 'status');
+    if (existing) existing.replaceWith(banner);
+    else this.root.prepend(banner);
   }
 
   async confirmReset(taskId) {
@@ -673,8 +716,10 @@ export class ParentSettings {
     try {
       if (action === 'backup') await this.createBackup();
       else if (action === 'import-backup') this.fileInput?.click();
-      else if (action === 'test-sound') await this.testSound();
-      else if (action === 'request-reset') {
+      else if (action === 'test-sound') {
+        await this.testSound();
+        return;
+      } else if (action === 'request-reset') {
         const form = button.closest('form');
         const taskId = new FormData(form).get('taskId');
         if (!validTaskId(taskId)) throw new Error('Выберите тему для сброса.');
@@ -740,7 +785,11 @@ export class ParentSettings {
     this.root.removeEventListener('click', this.handleClick);
     this.root.removeEventListener('submit', this.handleSubmit);
     this.root.removeEventListener('change', this.handleChange);
-    if (this.soundActive) this.getSpeechSynthesis()?.cancel();
+    const synthesis = this.getSpeechSynthesis();
+    if (typeof synthesis?.removeEventListener === 'function') {
+      synthesis.removeEventListener('voiceschanged', this.handleVoicesChanged);
+    }
+    if (this.soundActive) synthesis?.cancel();
     this.root.remove();
   }
 }

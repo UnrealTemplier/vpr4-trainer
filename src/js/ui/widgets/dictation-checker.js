@@ -464,7 +464,10 @@ export class DictationChecker {
 
   onInput(event) {
     if (event.target?.dataset?.action === 'note') this.draftNote = event.target.value;
-    if (event.target?.dataset?.action === 'comment') this.comment = event.target.value;
+    if (event.target?.dataset?.action === 'comment') {
+      this.comment = event.target.value;
+      this.emitChange();
+    }
   }
 
   onChange(event) {
@@ -475,7 +478,10 @@ export class DictationChecker {
       return;
     }
     if (event.target?.dataset?.action === 'note') this.draftNote = event.target.value;
-    if (event.target?.dataset?.action === 'comment') this.comment = event.target.value;
+    if (event.target?.dataset?.action === 'comment') {
+      this.comment = event.target.value;
+      this.emitChange();
+    }
   }
 
   openMenu(tokenIndex) {

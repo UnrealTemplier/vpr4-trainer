@@ -264,6 +264,7 @@ function makeBadgeContext(state, taskId, correct) {
     Object.entries(state.skills ?? {}).map(([id, skill]) => [id, skill?.masteryLevel ?? 0]),
   );
   return {
+    subject: String(taskId).startsWith('rus_') ? 'russian' : 'math',
     tasksSolved: correct ? 1 : 0,
     correctWithoutHintsStreak: Math.max(
       Number(state.gamification?.noHintStreak) || 0,
@@ -368,10 +369,13 @@ export function resolveGenerator(generatorOrNumber, options = {}) {
   if (subject && !['math', 'russian'].includes(subject)) {
     throw new Error(`Предмет «${subject}» не поддерживается.`);
   }
-  if (subject === 'russian' || (typeof value === 'string' && /^rus_\d+$/.test(value))) {
+  if (subject === 'russian' || (!subject && typeof value === 'string' && /^rus_\d+$/.test(value))) {
     const generator = getRussianGenerator(value);
     if (generator) return generator;
   } else {
+    if (subject === 'math' && typeof value === 'string' && /^rus_\d+$/.test(value)) {
+      throw new Error(`Генератор «${value}» не зарегистрирован для предмета math.`);
+    }
     const generator = getGenerator(value);
     if (generator) return generator;
     if (!subject) {

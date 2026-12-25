@@ -210,9 +210,9 @@ function normalizeActiveExam(raw) {
   const maxScore = validScore(raw.maxScore)
     ?? tasks.reduce((sum, task) => sum + task.maxPoints, 0);
   const partThresholds = part ? raw.config?.parts?.[part]?.gradeThresholds : null;
-  const gradeThresholds = Array.isArray(raw.gradeThresholds)
+  const gradeThresholds = Array.isArray(raw.gradeThresholds) && raw.gradeThresholds.length > 0
     ? copyJsonValue(raw.gradeThresholds)
-    : (Array.isArray(partThresholds)
+    : (Array.isArray(partThresholds) && partThresholds.length > 0
       ? copyJsonValue(partThresholds)
       : (Array.isArray(raw.config?.gradeThresholds) ? copyJsonValue(raw.config.gradeThresholds) : []));
   const normalized = {
@@ -328,7 +328,7 @@ function normalizeParent(raw) {
   const source = isObject(raw) ? raw : {};
   const parent = { ...createDefaultParent(), ...copyJsonValue(source) };
   const validHash = typeof source.pinHash === 'string' && /^[a-f0-9]{64}$/i.test(source.pinHash);
-  const hasCustomHash = validHash && source.pinHash !== DEFAULT_PIN_HASH;
+  const hasCustomHash = validHash && source.pinHash.toLowerCase() !== DEFAULT_PIN_HASH;
   parent.pinConfigured = (source.pinConfigured === true
     || (source.pinConfigured === undefined && hasCustomHash)) && validHash;
   parent.pinHash = validHash ? source.pinHash.toLowerCase() : DEFAULT_PIN_HASH;

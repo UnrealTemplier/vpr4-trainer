@@ -302,6 +302,7 @@ export function renderRussianExam(container, context) {
     try {
       const loaded = await (context.examConfig ?? context.config ?? loadExamConfig('russian'));
       const config = loaded?.subject === 'russian' ? loaded : await loadExamConfig('russian');
+      if (disposed) return;
       const variant = buildRussianExamPart(config, part, randomExamSeed(), { requireAll: true });
       const nextSession = createExamSession(variant, new Date(), {
         id: uniqueExamId(variant, context.state?.examHistory),
@@ -358,11 +359,16 @@ export function renderRussianExam(container, context) {
   async function finishExam() {
     if (finishing || !session) return;
     finishing = true;
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
     try {
       saveCurrentAnswer();
       if (taskWrappers.length === 0) taskWrappers = generateSessionTasks(session);
       const loaded = await (context.examConfig ?? context.config ?? loadExamConfig('russian'));
       const config = loaded?.subject === 'russian' ? loaded : await loadExamConfig('russian');
+      if (disposed || !session) return;
       const evaluation = evaluateRussianExamSession(session, taskWrappers, session.answers);
       const now = new Date();
       const entry = createRussianExamHistoryEntry(session, evaluation, now);
@@ -591,7 +597,10 @@ export function renderRussianExam(container, context) {
       mode: 'exam',
       showParentButton: false,
       showCheckButton: false,
+      allowInlineHints: false,
+      allowInlineReference: false,
       selfCheck: false,
+      settings: context.state?.settings,
       onChange: () => {
         saveCurrentAnswer();
         updateNavigation();

@@ -80,7 +80,13 @@ export function parseHash(hash = '') {
     return parts.length === 1 ? { name, params } : { name: 'not-found', params };
   }
   if (name === 'report') {
-    return { name, examId: parts[1] ?? '', params };
+    let examId = parts[1] ?? '';
+    try {
+      examId = decodeURIComponent(examId);
+    } catch {
+      // Оставляем исходное значение, если строка не декодируется.
+    }
+    return { name, examId, params };
   }
   if (['home', 'errors', 'exam', 'avatar'].includes(name)) return { name, params };
   return { name: 'not-found', params };
@@ -132,7 +138,7 @@ function renderExamConflict(root, exam) {
       document,
       'p',
       '',
-      'Ответы незавершённой работы сохранены. Сначала вернись к ней или заверш её, чтобы не потерять прогресс.',
+      'Ответы незавершённой работы сохранены. Сначала вернись к ней или заверши её, чтобы не потерять прогресс.',
     ),
   );
   const actions = createElement(document, 'div', 'exam-intro__actions');
@@ -329,7 +335,8 @@ export function startApp() {
     currentCleanup = null;
     const route = parseHash(window.location.hash);
     main.replaceChildren();
-    main.className = route.name === 'train' || (route.name === 'exam' && route.subject === 'russian')
+    main.className = (route.name === 'train' && !(route.subject === 'russian' && route.taskNumber >= 6 && route.taskNumber <= 9))
+      || (route.name === 'exam' && route.subject === 'russian' && route.part === 'part1')
       ? 'main-content main-content--trainer'
       : (route.name === 'parent' ? 'main-content main-content--parent' : 'main-content');
     if (routeNeedsRussianBanks(route) && !isRussianBanksLoaded()) {

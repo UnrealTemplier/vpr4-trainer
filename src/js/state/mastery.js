@@ -67,7 +67,7 @@ function normalizeRecentDetails(rawDetails, history) {
       fullAnswerShown: Boolean(detail?.fullAnswerShown),
     }));
   }
-  return history.map((correct) => ({
+  return history.slice(-5).map((correct) => ({
     correct: Boolean(correct),
     hintsUsed: 0,
     fullAnswerShown: false,

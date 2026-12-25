@@ -119,18 +119,27 @@ function singleRoot(morphemes) {
   return roots.length === 1 ? roots[0] : null;
 }
 
-function nonRootDifference(first, second) {
-  const firstRest = first.filter((morpheme) => morpheme.type !== 'root');
-  const secondRest = second.filter((morpheme) => morpheme.type !== 'root');
-  let difference = Math.abs(firstRest.length - secondRest.length);
-  const commonLength = Math.min(firstRest.length, secondRest.length);
-  for (let index = 0; index < commonLength; index += 1) {
-    if (firstRest[index].type !== secondRest[index].type
-      || firstRest[index].text !== secondRest[index].text) {
-      difference += 1;
+function morphemeEqual(first, second) {
+  return first.type === second.type && first.text === second.text;
+}
+
+function morphemeEditDistance(first, second) {
+  const rows = first.length + 1;
+  const cols = second.length + 1;
+  const dp = Array.from({ length: rows }, () => new Array(cols).fill(0));
+  for (let i = 0; i < rows; i += 1) dp[i][0] = i;
+  for (let j = 0; j < cols; j += 1) dp[0][j] = j;
+  for (let i = 1; i < rows; i += 1) {
+    for (let j = 1; j < cols; j += 1) {
+      const cost = morphemeEqual(first[i - 1], second[j - 1]) ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost,
+      );
     }
   }
-  return difference;
+  return dp[first.length][second.length];
 }
 
 function evaluateMorphemes(userAnswer, task) {
@@ -149,7 +158,7 @@ function evaluateMorphemes(userAnswer, task) {
     const expectedRoot = singleRoot(expected);
     return expectedRoot !== null
       && actualRoot.text === expectedRoot.text
-      && nonRootDifference(actual, expected) <= 1;
+      && morphemeEditDistance(actual, expected) <= 1;
   });
   return makeEvaluation(partial ? 1 : 0, 2, partial
     ? 'Частично верно: корень совпадает, но одна морфема требует исправления.'
@@ -281,7 +290,7 @@ export const rus10Generator = {
       extra: {
         subType: variant?.id ?? `${mode}:${targetWord}`,
         targetWord,
-        mode,
+        lexicalMode: mode,
         ...(source.context !== undefined ? { context: source.context } : {}),
         ...(source.sentenceNum !== undefined ? { sentenceNum: source.sentenceNum } : {}),
         acceptedAnswers,

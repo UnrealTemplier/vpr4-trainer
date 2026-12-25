@@ -1746,16 +1746,17 @@
 
 .morphology-input__features {
   display: grid;
-  grid-template-columns: repeat(4, minmax(180px, 240px));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: var(--spacing-md);
 }
 
 .morphology-input--adj .morphology-input__features {
-  grid-template-columns: repeat(3, minmax(180px, 240px));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
 .morphology-input__select {
-  min-width: 180px;
+  min-width: 0;
+  width: 100%;
 }
 
 .morphology-input__verbs {
@@ -1765,7 +1766,7 @@
 
 .morphology-input__verb-row {
   display: grid;
-  grid-template-columns: minmax(160px, 220px) minmax(180px, 240px) minmax(180px, 240px);
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   align-items: end;
   gap: var(--spacing-md);
   padding: 14px 16px;

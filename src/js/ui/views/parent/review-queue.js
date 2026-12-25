@@ -296,7 +296,7 @@ export class ReviewQueue {
       message.setAttribute('role', this.message.type === 'error' ? 'alert' : 'status');
       if (this.message.examId) {
         const report = createElement(this.document, 'a', 'secondary-button button--compact', 'Открыть отчёт');
-        report.href = `#/report/${this.message.examId}`;
+        report.href = `#/report/${encodeURIComponent(this.message.examId)}`;
         message.append(report);
       }
       this.root.append(message);
@@ -410,7 +410,6 @@ export class ReviewQueue {
       createElement(this.document, 'p', 'review-queue__answer', studentAnswer(entry, task)),
     );
     const checkerHost = createElement(this.document, 'section', 'panel review-queue__checker');
-    checkerHost.append(createElement(this.document, 'h3', '', 'Проверка родителя'));
     workspace.append(student, checkerHost);
     this.root.append(workspace);
 
@@ -510,8 +509,10 @@ export class ReviewQueue {
       return;
     }
     this.saving = true;
+    const state = this.getState();
+    let snapshot = null;
     try {
-      const state = this.getState();
+      snapshot = JSON.parse(JSON.stringify(state));
       const result = normalizeReviewResult(value, this.currentTask);
       const now = new Date();
       if (!entry.examId) this.applyTrainingReview(entry, result);
@@ -523,6 +524,10 @@ export class ReviewQueue {
         finalized = finalizeRussianExamIfReady(state, entry.examId, config, now);
       }
       if (!(await this.persist())) {
+        if (snapshot && state && typeof state === 'object') {
+          for (const key of Object.keys(state)) delete state[key];
+          Object.assign(state, snapshot);
+        }
         this.message = {
           type: 'error',
           text: 'Не удалось сохранить проверку в хранилище. Проверьте доступность браузерного хранилища.',

@@ -101,6 +101,8 @@ export function evaluateExamSession(session, tasks = generateSessionTasks(sessio
       maxPoints,
       isFullCorrect: evaluation?.isFullCorrect === true,
       feedback: typeof evaluation?.feedback === 'string' ? evaluation.feedback : '',
+      ...(evaluation?.needsManualReview === true ? { needsManualReview: true } : {}),
+      ...(evaluation?.canEscalate === true ? { canEscalate: true } : {}),
     };
   }
   return { perTask, results };
@@ -259,6 +261,7 @@ export function renderExam(container, context) {
     if (button) button.disabled = true;
     try {
       const config = await (context.examConfig ?? context.config ?? loadExamConfig());
+      if (disposed) return;
       const variant = buildExam(config, randomExamSeed(), { requireAll: true });
       const nextSession = createExamSession(variant, new Date(), {
         id: uniqueExamId(variant, context.state?.examHistory),
@@ -315,6 +318,10 @@ export function renderExam(container, context) {
   function finishExam() {
     if (finishing || !session) return;
     finishing = true;
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
     try {
       saveCurrentAnswer();
       if (taskWrappers.length === 0) taskWrappers = generateSessionTasks(session);

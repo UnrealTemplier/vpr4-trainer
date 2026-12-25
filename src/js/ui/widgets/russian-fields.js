@@ -203,6 +203,7 @@ export class WordPicker {
   }
 
   canShowReference() {
+    if (this.options.allowInlineReference === false && !this.referenceVisible) return false;
     return this.options.showCorrectAnswers === true || this.referenceVisible
       || (this.options.mode ?? this.task?.mode) !== 'exam';
   }
@@ -466,6 +467,7 @@ export class MorphologyInput {
   }
 
   canShowReference() {
+    if (this.options.allowInlineReference === false && !this.referenceVisible) return false;
     return this.options.showCorrectAnswers === true || this.referenceVisible
       || (this.options.mode ?? this.task?.mode) !== 'exam';
   }
@@ -511,6 +513,10 @@ export class MorphologyInput {
     this.phraseDraft = String(event.target.value ?? '');
     this.phraseManual = true;
     this.phraseIndices = [];
+    for (const button of this.root.querySelectorAll('.morphology-input__word--selected')) {
+      button.classList.remove('morphology-input__word--selected');
+      button.setAttribute('aria-pressed', 'false');
+    }
     this.emitChange();
   }
 

@@ -71,8 +71,11 @@ function latestGradedPart(state, part) {
   return (Array.isArray(state?.examHistory) ? state.examHistory : [])
     .filter((exam) => exam?.subject === 'russian' && exam?.part === part
       && exam?.status === 'graded' && Number.isInteger(exam?.primaryScore))
-    .sort((first, second) => new Date(second.reviewedAt ?? second.date ?? 0).getTime()
-      - new Date(first.reviewedAt ?? first.date ?? 0).getTime())[0] ?? null;
+    .sort((first, second) => {
+      const dateDiff = new Date(second.date ?? 0).getTime() - new Date(first.date ?? 0).getTime();
+      if (dateDiff !== 0) return dateDiff;
+      return new Date(second.reviewedAt ?? 0).getTime() - new Date(first.reviewedAt ?? 0).getTime();
+    })[0] ?? null;
 }
 
 function combinedResult(state) {
@@ -270,6 +273,22 @@ function renderTaskDetails(document, exam, descriptor, task) {
     const scores = reviewScores(review);
     if (scores.length > 0) {
       reviewBox.append(createElement(document, 'p', '', `Баллы по критериям: ${scores.join('; ')}`));
+    }
+    if (Array.isArray(review.errors) && review.errors.length > 0) {
+      reviewBox.append(createElement(document, 'p', '', `Отмеченные ошибки диктанта (${review.errors.length}):`));
+      const errorList = createElement(document, 'ul', 'exam-report__steps');
+      for (const error of review.errors) {
+        const typeLabel = error.type === 'punctuation' ? 'пунктуационная' : 'орфографическая';
+        const repeatedLabel = error.isRepeated ? ' (повторяющаяся)' : '';
+        const noteText = error.note ? ` — ${error.note}` : '';
+        errorList.append(createElement(
+          document,
+          'li',
+          '',
+          `Позиция ${Number.isInteger(error.tokenIndex) ? error.tokenIndex + 1 : '—'}: ${typeLabel}${repeatedLabel}${noteText}`,
+        ));
+      }
+      reviewBox.append(errorList);
     }
     if (typeof review.comment === 'string' && review.comment.trim()) {
       reviewBox.append(createElement(document, 'p', '', `Комментарий родителя: ${review.comment}`));

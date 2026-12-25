@@ -2,7 +2,8 @@ import { runTask } from '../../engine/task-runner.js';
 import { getGenerator } from '../../generators/math/index.js';
 import { getRussianGenerator } from '../../generators/russian/index.js';
 import { pluralize } from '../../generators/math/validators.js';
-import { getBadgeDefinition } from '../../state/gamification.js';
+import { getBadgeDefinition, XP_REWARDS, awardXp } from '../../state/gamification.js';
+import { recordTrainingResult } from '../../state/mastery.js';
 import { enqueueReviewItem } from '../../state/parent-store.js';
 import { createInputRenderer, isEmptyAnswer } from '../widgets/input-renderer.js';
 import { createScratchpad } from '../widgets/scratchpad.js';
@@ -180,6 +181,9 @@ export function renderTrainer(container, context) {
 
   const condition = createElement(document, 'div', 'task-card__condition');
   condition.innerHTML = task.promptHtml ?? '';
+  if (task.id === 'rus_10' && typeof task.context === 'string' && task.context.trim()) {
+    condition.append(createElement(document, 'p', 'task-card__context', `Предложение: «${task.context.trim()}»`));
+  }
   taskCard.append(taskHeader, condition);
   if (task.visualSvg && taskNumber !== 5) {
     const visual = createElement(document, 'div', 'task-card__visual');
@@ -214,6 +218,12 @@ export function renderTrainer(container, context) {
   parentButton.dataset.trainerAction = 'parent';
   parentButton.textContent = 'Отправить на проверку родителю';
   parentButton.hidden = task.id === 'rus_01' || isHybrid || !isManual;
+  const dictationSelfCheckButton = document.createElement('button');
+  dictationSelfCheckButton.type = 'button';
+  dictationSelfCheckButton.className = 'primary-button';
+  dictationSelfCheckButton.dataset.trainerAction = 'finish-dictation-selfcheck';
+  dictationSelfCheckButton.textContent = 'Завершить самопроверку';
+  dictationSelfCheckButton.hidden = true;
   const nextLink = createElement(document, 'a', 'primary-button trainer-next-link', 'Следующая задача →');
   nextLink.hidden = true;
   nextLink.href = makeTaskLink(
@@ -221,7 +231,7 @@ export function renderTrainer(container, context) {
     taskLinkParams(params, nextSeed(task.seed), task.difficulty),
     subject,
   );
-  actions.append(checkButton, hintButton, parentButton, nextLink);
+  actions.append(checkButton, dictationSelfCheckButton, hintButton, parentButton, nextLink);
   answerPanel.append(actions);
 
   const hintsHost = createElement(document, 'div', 'trainer-hints');
@@ -251,15 +261,20 @@ export function renderTrainer(container, context) {
     mode: 'training',
     showParentButton: false,
     showCheckButton: false,
+    allowInlineHints: false,
+    allowInlineReference: false,
+    settings: context.state?.settings,
     onChange: onDraftChange,
     ...(task.id === 'rus_01' ? {
       onComplete: (value) => {
         draftAnswer = value;
-        if (!parentSubmitted) {
+        if (!parentSubmitted && !result) {
+          dictationSelfCheckButton.hidden = false;
+          dictationSelfCheckButton.disabled = false;
           parentButton.hidden = false;
           parentButton.disabled = false;
           feedback.className = 'trainer-feedback trainer-feedback--partial';
-          feedback.textContent = 'Диктант записан в тетради. Отправь работу на проверку родителю.';
+          feedback.textContent = 'Диктант записан в тетради. Сверь ошибки выше и нажми «Завершить самопроверку» либо отправь работу родителю.';
           feedback.hidden = false;
         }
       },
@@ -288,9 +303,6 @@ export function renderTrainer(container, context) {
       onHighlightsChange: (next) => {
         highlights = [...next];
         highlightStore[task.id] = highlights;
-        if (context.state?.activeExam?.subject === 'russian') {
-          context.state.activeExam.highlights = highlights;
-        }
       },
       renderTask: (host) => {
         host.append(taskCard, inputHost);
@@ -505,6 +517,66 @@ export function renderTrainer(container, context) {
     }
   }
 
+  function completeDictationSelfCheck() {
+    if (result || parentSubmitted || task.id !== 'rus_01') return;
+    const checkerResult = inputRenderer.specialWidget?.getState?.()?.checkerResult;
+    if (!checkerResult) return;
+    const starsBefore = Number(context.state?.gamification?.stars) || 0;
+    const maxPoints = generator.meta.maxPoints;
+    const points = Math.max(0, Math.min(maxPoints, Number(checkerResult.total) || 0));
+    const fullCorrect = points === maxPoints;
+    const canSave = Boolean(context.state && typeof context.save === 'function');
+    let xpAwarded = 0;
+    let badgesAwarded = [];
+    if (canSave) {
+      const now = new Date();
+      const previousBadges = new Set(context.state.gamification?.badges ?? []);
+      recordTrainingResult(context.state, 'rus_01', {
+        correct: fullCorrect,
+        score: points,
+        maxPoints,
+        hintsUsed,
+        fullAnswerShown: false,
+        date: now,
+        seed: task.seed,
+        subType: task.subType ?? '',
+        sessionId,
+      });
+      xpAwarded = fullCorrect ? XP_REWARDS.correctWithoutHints : XP_REWARDS.incorrectWithReview;
+      awardXp(context.state, xpAwarded, {
+        now,
+        context: {
+          subject: 'russian',
+          tasksSolved: fullCorrect ? 1 : 0,
+          masteryLevels: Object.fromEntries(
+            Object.entries(context.state.skills ?? {}).map(([id, skill]) => [id, skill?.masteryLevel ?? 0]),
+          ),
+        },
+      });
+      badgesAwarded = (context.state.gamification?.badges ?? []).filter((badge) => !previousBadges.has(badge));
+      context.save();
+      context.refreshHeader?.();
+    }
+    result = {
+      points,
+      isFullCorrect: fullCorrect,
+      needsManualReview: false,
+      feedback: `Самопроверка диктанта завершена (К1: ${checkerResult.k1} из 4, К2: ${checkerResult.k2} из 3).`,
+      stateUpdate: { xpAwarded, badgesAwarded },
+    };
+    dictationSelfCheckButton.hidden = true;
+    parentButton.hidden = true;
+    inputRenderer.setDisabled(true);
+    hintButton.disabled = true;
+    difficultySelect.disabled = true;
+    feedback.className = `trainer-feedback trainer-feedback--${fullCorrect ? 'success' : (points > 0 ? 'partial' : 'error')}`;
+    feedback.textContent = `${result.feedback} Баллы: ${pointsText(points, maxPoints)}.`;
+    feedback.hidden = false;
+    nextLink.hidden = false;
+    updateHintButton();
+    showRewards(starsBefore);
+  }
+
   function submitToParent() {
     if (parentSubmitted) return;
     const answer = inputRenderer.getValue();
@@ -555,6 +627,7 @@ export function renderTrainer(container, context) {
       pendingReview = null;
       inputRenderer.setDisabled(true);
       checkButton.disabled = true;
+      dictationSelfCheckButton.hidden = true;
       hintButton.disabled = true;
       difficultySelect.disabled = true;
       parentButton.disabled = true;
@@ -587,6 +660,7 @@ export function renderTrainer(container, context) {
       }
     }
     if (button.dataset.trainerAction === 'check') checkAnswer();
+    if (button.dataset.trainerAction === 'finish-dictation-selfcheck') completeDictationSelfCheck();
     if (button.dataset.trainerAction === 'parent') submitToParent();
   }
 

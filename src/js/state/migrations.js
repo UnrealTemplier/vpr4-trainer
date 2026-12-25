@@ -84,7 +84,7 @@ function migrateParent(raw) {
   const source = isObject(raw) ? raw : {};
   const parent = { ...createDefaultParent(), ...cloneValue(source) };
   const validHash = typeof source.pinHash === 'string' && /^[a-f0-9]{64}$/i.test(source.pinHash);
-  const hasCustomHash = validHash && source.pinHash !== DEFAULT_PIN_HASH;
+  const hasCustomHash = validHash && source.pinHash.toLowerCase() !== DEFAULT_PIN_HASH;
   parent.pinConfigured = (source.pinConfigured === true || (source.pinConfigured === undefined && hasCustomHash)) && validHash;
   parent.pinHash = validHash ? source.pinHash.toLowerCase() : DEFAULT_PIN_HASH;
   if (!parent.pinConfigured) {

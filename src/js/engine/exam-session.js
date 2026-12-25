@@ -67,7 +67,9 @@ export function createExamSession(variant, now = new Date(), options = {}) {
   const variantId = variant.variantId
     ?? tasks.find((task) => typeof task.variantId === 'string')?.variantId
     ?? null;
-  const answers = options.answers ?? {};
+  const answers = options.answers && typeof options.answers === 'object' && !Array.isArray(options.answers)
+    ? { ...options.answers }
+    : {};
   const dictationDone = variant.dictationDone === true
     || options.dictationDone === true
     || (subject === 'russian' && part === 'part1' && answers.rus_01?.completed === true);

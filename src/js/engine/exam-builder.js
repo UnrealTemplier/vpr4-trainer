@@ -369,7 +369,7 @@ export function calculateCombinedRussianScore(part1Entry, part2Entry, config) {
     return null;
   }
   const combinedScore = part1Score + part2Score;
-  if (combinedScore > maxScore) return null;
+  if (combinedScore > maxScore || !Array.isArray(config?.gradeThresholds)) return null;
   const combinedGrade = calculateGrade(combinedScore, config);
   return {
     combinedScore,

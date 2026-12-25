@@ -51,7 +51,7 @@ test('русские ответы форматируются по типу ви�
   const stressTask = getRussianGenerator(4).generate(1, 2, { mode: 'training' });
   const formatted = formatAnswer([0, 1, 2, 3], stressTask);
   assert.match(formatted, /Ударения:/);
-  assert.match(formatted, /искра/);
+  assert.ok(formatted.includes(stressTask.words[0].word));
   const rubricTask = getRussianGenerator(6).generate(1, 2, { mode: 'training' });
   const rubric = formatAnswer({ mode: 'text', text: 'Мой ответ' }, rubricTask);
   assert.equal(rubric, 'Мой ответ');

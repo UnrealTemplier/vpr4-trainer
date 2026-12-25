@@ -254,6 +254,13 @@ export function startApp() {
   });
 
   const main = root.querySelector('#main-content');
+  const skipLink = document.querySelector?.('.skip-link');
+  if (skipLink) {
+    skipLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      main.focus();
+    });
+  }
   const headerStats = root.querySelector('#header-stats');
   const headerProfile = root.querySelector('#header-profile');
   const headerActions = root.querySelector('#header-actions');

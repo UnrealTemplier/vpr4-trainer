@@ -7,7 +7,12 @@ import {
   hasSubject,
   subjectFromTaskId,
 } from '../../../engine/subject-registry.js';
-import { createElement, getTaskMeta, resolveContainer } from '../shared.js';
+import {
+  createElement,
+  getTaskMeta,
+  printWithExpandedDetails,
+  resolveContainer,
+} from '../shared.js';
 
 export function getAnalyticsFilters() {
   const filters = [{ id: 'all', label: 'Все' }];
@@ -645,9 +650,20 @@ export class Analytics {
     const summary = calculateAnalyticsSummary(attempts);
     const panel = createElement(this.document, 'section', 'panel analytics__panel');
     const header = createElement(this.document, 'div', 'panel-header');
+    const headerActions = createElement(this.document, 'div', 'panel-header__actions');
+    const printButton = makeButton(
+      this.document,
+      'secondary-button button--compact',
+      'Печать / PDF',
+      'analytics-print',
+    );
+    headerActions.append(
+      createElement(this.document, 'span', 'count-badge', attemptsLabel(attempts.length)),
+      printButton,
+    );
     header.append(
       createElement(this.document, 'h2', '', 'История пробных ВПР и аналитика'),
-      createElement(this.document, 'span', 'count-badge', attemptsLabel(attempts.length)),
+      headerActions,
     );
     panel.append(header);
     const filters = createElement(this.document, 'div', 'analytics__filters');
@@ -776,6 +792,11 @@ export class Analytics {
   }
 
   onClick(event) {
+    const printButton = event.target.closest?.('button[data-action="analytics-print"]');
+    if (printButton && this.root.contains(printButton)) {
+      printWithExpandedDetails(this.root);
+      return;
+    }
     const button = event.target.closest?.('button[data-action="analytics-filter"]');
     if (!button || !this.root.contains(button)) return;
     this.filter = normalizeAnalyticsFilter(button.dataset.filter);

@@ -7,6 +7,7 @@ import {
   formatAnswer,
   hasNumberedSteps,
   makeTaskLink,
+  printWithExpandedDetails,
   resolveContainer,
 } from './shared.js';
 
@@ -248,11 +249,17 @@ export function renderExamReport(container, context, route) {
     parentLink.href = '#/parent';
     headerActions.append(parentLink);
   }
+  const printButton = createElement(document, 'button', 'secondary-button', 'Печать / PDF');
+  printButton.type = 'button';
+  printButton.dataset.action = 'print-report';
+  printButton.addEventListener('click', () => {
+    printWithExpandedDetails(root);
+  });
   const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
   homeLink.href = '#/home';
   const newExamLink = createElement(document, 'a', 'primary-button', 'Пройти ещё один пробник');
   newExamLink.href = '#/exam';
-  headerActions.append(homeLink, newExamLink);
+  headerActions.append(printButton, homeLink, newExamLink);
   pageHeader.append(headerText, headerActions);
   root.append(pageHeader);
 

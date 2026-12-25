@@ -73,9 +73,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2.5 (Укрепление фундамента, закрытие всех замечаний аудита и подготовка к мультипредметности)
-- **Выполнено шагов:** 10 / 12
-- **Следующий шаг к выполнению:** Шаг 11
-- **Последний коммит этапа 2.5:** `stage-2.5/step-10` (кабинет родителя — обобщённая финализация, очередь, аналитика, профили и полный сброс)
+- **Выполнено шагов:** 11 / 12
+- **Следующий шаг к выполнению:** Шаг 12
+- **Последний коммит этапа 2.5:** `stage-2.5/step-11` (адаптивность, соответствие Style Guide, печать отчётов и доступность)
 
 ---
 
@@ -547,7 +547,7 @@ node src/qa-cli.mjs
 
 ---
 
-### [ ] Шаг 11: Адаптивность (1280/1366px и планшеты), соответствие Style Guide, печать отчётов и доступность
+### [x] Шаг 11: Адаптивность (1280/1366px и планшеты), соответствие Style Guide, печать отчётов и доступность
 
 **Проблемы, которые решает шаг:**
 1. Переполнение верхней шапки `.app-header__bar-inner` (`src/css/app.css:243-250`) на экранах `1280px` и `1366px` при масштабе 125% (~1093 CSS px).
@@ -565,26 +565,26 @@ node src/qa-cli.mjs
 - Создать: `src/tests/stage25-ui.test.mjs`.
 
 **Подробный план действий:**
-- [ ] **Адаптивность под ноутбуки (`1280px` / `1366px`) и планшеты (`768px`–`1024px`):**
+- [x] **Адаптивность под ноутбуки (`1280px` / `1366px`) и планшеты (`768px`–`1024px`):**
   - В `.app-header__bar-inner` добавить `flex-wrap: wrap` и компактные брейкпоинты на `<= 1360px` и `<= 1024px` (уменьшение `gap` и `padding` кнопок/ссылок, перенос второстепенного ряда без горизонтального переполнения).
   - Добавить брейкпоинты (`<= 1200px`, `<= 960px`, `<= 768px`) для:
     - `.review-queue__workspace` → 1 колонка ниже `1024px`;
     - `.stress-picker__grid` → `2×2` ниже `1100px`, `1` колонка ниже `600px`;
     - `.dictation-player__settings` → `repeat(auto-fit, minmax(200px, 1fr))`;
     - `.home-welcome`, `.home-overview`, `.summary-grid`, `.skill-tree`, `.exam-report-summary`, `.avatar-panel`, `.parent-gate__form[data-form="setup"]` → плавная перестройка колонок без обрезания и горизонтального скролла.
-- [ ] **Приведение стилей в соответствие с `docs/ui-style-guide.md`:**
+- [x] **Приведение стилей в соответствие с `docs/ui-style-guide.md`:**
   - Убрать `opacity: 0.8` у `.exam-nav__button:disabled` — использовать явные светло-серые токены фона/текста/рамки.
   - Починить `.exam-save-status--warning` (янтарный фон, янтарная рамка и тёмно-янтарный текст).
   - Добавить `.main-content--parent` в `app.css` (комфортная ширина для кабинета родителя).
   - Перевести цвет линии и маркеров аналитики в `app.css` на `--color-primary` (`#356396`).
-- [ ] **Печать отчётов (`@media print`):**
+- [x] **Печать отчётов (`@media print`):**
   - Добавить в `src/css/app.css` секцию `@media print`: скрывать `.app-header`, `.server-status-banner`, кнопки действий, навигацию, фоны-тени; делать таблицы и отчёты на 100% ширины, `break-inside: avoid` для карточек заданий.
   - Добавить кнопку «Печать / PDF» (`window.print()`) на экранах `exam-report.js`, `russian-exam-report.js` и `analytics.js` (перед печатью раскрывать свёрнутые `<details>` разборов и восстанавливать после `afterprint`).
-- [ ] **Доступность:**
+- [x] **Доступность:**
   - Добавить skip-link `<a class="skip-link" href="#app">Перейти к содержимому</a>` в `src/index.html` (видимый при фокусе с клавиатуры).
   - В `scratchpad.js`: закрывать открытый черновик по `Escape` и возвращать фокус на кнопку открытия.
   - Проверить `exam-shared.js` (`role="alertdialog"`, `aria-labelledby`, focus trap по `Tab`/`Shift+Tab`, закрытие по `Escape`).
-- [ ] Добавить проверки CSS/DOM и доступности в `src/tests/stage25-ui.test.mjs`.
+- [x] Добавить проверки CSS/DOM и доступности в `src/tests/stage25-ui.test.mjs`.
 
 **Проверка Шага 11:**
 ```bash
@@ -754,3 +754,13 @@ git diff --check
 - **Тесты**: обновлён `src/tests/stage2-audit.test.mjs` и создан `src/tests/stage25-parent.test.mjs` (7 новых тестов).
 - Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **137/137 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
 - **Заметка для Шага 11:** адаптивность шапки и многоколоночных сеток под 1280/1366px и планшеты (768–1024px), соответствие `docs/ui-style-guide.md`, `@media print` и кнопки печати отчётов, доступность (`skip-link`, `Escape` в `scratchpad.js`).
+
+### Шаг 11 — выполнен (26.12.2026)
+
+- **Адаптивность (`src/css/app.css`, `src/css/layout.css`, `src/css/widgets.css`)**: добавлен `flex-wrap: wrap` в `.app-header__bar-inner`, брейкпоинты `<= 1360px`, `<= 1200px`, `<= 1024px`, `<= 960px`, `<= 768px` (и `<= 1100px` / `<= 600px` для `.stress-picker__grid`), `repeat(auto-fit, minmax(200px, 1fr))` для `.dictation-player__settings`; перестройка `.review-queue__workspace`, `.home-overview`, `.home-welcome`, `.summary-grid`, `.skill-tree`, `.exam-report-summary`, `.avatar-panel`, `.parent-gate__form[data-form="setup"]` и `.page-header`.
+- **Соответствие `docs/ui-style-guide.md` (`src/css/app.css`, `src/css/layout.css`)**: убрано `opacity: 0.8` у `.exam-nav__button:disabled` (явные светло-серые токены), починен `.exam-save-status--warning` (янтарный фон, рамка и текст), добавлен `.main-content--parent`, цвет линии и маркеров аналитики переведён на `--color-primary`.
+- **Печать отчётов (`src/js/ui/views/shared.js`, `exam-report.js`, `russian-exam-report.js`, `analytics.js`, `src/css/app.css`)**: экспортирован `printWithExpandedDetails(root, { win })` с раскрытием закрытых `<details>` и восстановлением после `afterprint`; добавлены кнопки «Печать / PDF» на обоих отчётах и в аналитике; добавлен блок `@media print` (скрытие шапки/навигации/фильтров/кнопок, белый фон, `break-inside: avoid`, таблицы на 100% ширины).
+- **Доступность (`src/index.html`, `src/js/app.js`, `src/js/ui/widgets/scratchpad.js`)**: добавлен `.skip-link` «Перейти к содержимому» (с `event.preventDefault()` и фокусом на `#main-content` без сброса маршрута); в `Scratchpad` добавлено закрытие по `Escape` с возвратом фокуса на кнопку открытия и отпиской в `destroy()`; проверен `openSubmitConfirmation()` (`role="alertdialog"`, `aria-labelledby`, focus trap `Tab`/`Shift+Tab`, `Escape`).
+- **Тесты**: создан `src/tests/stage25-ui.test.mjs` (5 новых тестов).
+- Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **142/142 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
+- **Заметка для Шага 12:** актуализация `README.md`, `CLAUDE.md`, `docs/overall-task.md`, `docs/ui-style-guide.md`, финальная пересборка `build/` + `src/server/web/`, Go-проверки, проверка битых импортов и E2E-приёмка на 1920×1080, 1280×720 и 820×1024.

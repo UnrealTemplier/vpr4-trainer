@@ -48,6 +48,30 @@ summary:focus-visible {
   box-shadow: var(--focus-ring);
 }
 
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 1000;
+  padding: 10px 18px;
+  border: 2px solid var(--color-primary-dark);
+  border-radius: var(--radius-small);
+  color: #ffffff;
+  background: var(--color-primary);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 140ms ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .app-shell {
   display: flex;
   min-height: 100vh;
@@ -68,6 +92,10 @@ summary:focus-visible {
 .main-content--trainer {
   width: min(100% - 48px, 1080px);
   padding: 18px 0 32px;
+}
+
+.main-content--parent {
+  width: min(100% - 48px, 1280px);
 }
 
 .main-content:focus {
@@ -359,4 +387,37 @@ summary:focus-visible {
 
 .text-reader__text-panel[hidden] {
   display: none;
+}
+
+@media (max-width: 960px) {
+  .main-content,
+  .main-content--narrow,
+  .main-content--trainer,
+  .main-content--parent {
+    width: min(100% - 32px, var(--content-width));
+  }
+
+  .skill-tree {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .main-content,
+  .main-content--narrow,
+  .main-content--trainer,
+  .main-content--parent {
+    width: min(100% - 24px, var(--content-width));
+    padding: 18px 0 32px;
+  }
+
+  .task-card,
+  .panel {
+    padding: 18px 16px;
+  }
+
+  .task-card__condition table {
+    min-width: 0;
+    max-width: 100%;
+  }
 }

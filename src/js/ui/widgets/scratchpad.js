@@ -44,8 +44,10 @@ export class Scratchpad {
     this.isOpen = this.options.open === true;
     this.handleClick = (event) => this.onClick(event);
     this.handleInput = (event) => this.onInput(event);
+    this.handleKeyDown = (event) => this.onKeyDown(event);
     this.container.addEventListener('click', this.handleClick);
     this.container.addEventListener('input', this.handleInput);
+    this.document.addEventListener?.('keydown', this.handleKeyDown);
     this.render();
   }
 
@@ -119,6 +121,13 @@ export class Scratchpad {
     this.status.textContent = 'Черновик сохранён.';
   }
 
+  onKeyDown(event) {
+    if (!this.isOpen || event.key !== 'Escape') return;
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    this.close();
+  }
+
   open() {
     this.isOpen = true;
     this.panel.classList.remove('scratchpad--closed');
@@ -161,6 +170,7 @@ export class Scratchpad {
   destroy() {
     this.container.removeEventListener('click', this.handleClick);
     this.container.removeEventListener('input', this.handleInput);
+    this.document.removeEventListener?.('keydown', this.handleKeyDown);
     this.container.replaceChildren();
   }
 }

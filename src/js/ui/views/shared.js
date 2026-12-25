@@ -298,3 +298,42 @@ export function showMessage(container, message, type = 'info') {
   container.append(element);
   return element;
 }
+
+export function printWithExpandedDetails(root, { win } = {}) {
+  const targetWindow = win ?? root?.ownerDocument?.defaultView ?? globalThis.window;
+  const closedDetails = [];
+  if (root && typeof root.querySelectorAll === 'function') {
+    for (const details of root.querySelectorAll('details')) {
+      if (!details.open) {
+        closedDetails.push(details);
+        details.open = true;
+      }
+    }
+  }
+  const restore = () => {
+    for (const details of closedDetails) {
+      details.open = false;
+    }
+  };
+  if (targetWindow && typeof targetWindow.addEventListener === 'function') {
+    const onAfterPrint = () => {
+      targetWindow.removeEventListener?.('afterprint', onAfterPrint);
+      restore();
+    };
+    targetWindow.addEventListener('afterprint', onAfterPrint);
+    try {
+      targetWindow.print?.();
+    } catch (error) {
+      targetWindow.removeEventListener?.('afterprint', onAfterPrint);
+      restore();
+      throw error;
+    }
+    return restore;
+  }
+  try {
+    targetWindow?.print?.();
+  } finally {
+    restore();
+  }
+  return restore;
+}

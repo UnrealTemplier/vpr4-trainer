@@ -7,7 +7,7 @@
 
 - **Этап 1 завершён:** по плану в `docs/stage-1-roadmap.md` выполнены все 8 шагов. Реализованы математика ВПР, тренажёр, боевой экзамен, отчёты, компаньон и консольные проверки.
 - **Этап 2 завершён по плану реализации:** в `docs/stage-2-roadmap.md` отмечены все 15 шагов из 15 + выполнен сквозной аудит (`a40ea6f`).
-- **Этап 2.5 в работе (`10 / 12` шагов):** выполнен **Шаг 10** — обобщена финализация экзаменов (`finalizeExamIfReady`), добавлены перепроверка и удаление записей в очереди проверки, уведомления ученику с комментарием родителя, сохранение PIN при `?from=parent`, динамические `heatmap.js` и `analytics.js` (средний `%`), защита `resetTopicProgress()` при `pending_review`, управление профилями и двухшаговый полный сброс прогресса с подтверждением `СБРОС`. Следующий шаг — **Шаг 11** в `docs/stage-2.5-roadmap.md`.
+- **Этап 2.5 в работе (`11 / 12` шагов):** выполнен **Шаг 11** — добавлена адаптивность шапки и многоколоночных сеток под ноутбуки (1280/1366px) и планшеты (768–1024px), приведены стили в соответствие с `docs/ui-style-guide.md` (убрано `opacity: 0.8` на disabled-навигации, янтарный `.exam-save-status--warning`, `.main-content--parent`, `--color-primary` в графиках аналитики), добавлены `@media print` и кнопки «Печать / PDF» с раскрытием `<details>`, а также `.skip-link` и закрытие `Scratchpad` по `Escape`. Следующий шаг — **Шаг 12** в `docs/stage-2.5-roadmap.md`.
 - В репозитории уже есть подготовительные материалы для Этапа 2: три JSON-банка в `src/data/russian/`, фонетический модуль `src/js/engine/phonetics-ru.js` и тест `src/tests/phonetics-ru.test.mjs`. Эти материалы используются как основа шагов: финальные объёмы пяти словарей достигнуты после Шага 4, банк Части 1 доведён до 10 вариантов в Шаге 5, а банк Части 2 расширен до 10 вариантов в Шаге 7. Шаги 2–7 добавили автоматические проверки текущего содержимого.
 - Документация находится в каталоге `docs/`. Файл `CLAUDE.md` остаётся в корне проекта.
 - Перенос документации не относится к шагам Этапа 2 и не меняет статусы `[ ]` в плане реализации.
@@ -342,6 +342,14 @@
 - В `src/js/ui/views/trainer.js` переведён выбор генераторов на `SubjectRegistry`, добавлены декларативные флаги `hasReadingText`/`hasScratchpad`, скрытие сложности для предметов без `supportsDifficulty`, антиповтор `getTaskContentKey()`/`pickNextSeed()`, единый конвейер `completeDictationSelfCheck()`, откат при сбое `save()` и разблокировка `rus_10` при `needsManualReview`.
 - В `src/js/app.js` обобщены `parseHash()` и экспортируемый `activeExamHash()` через `SubjectRegistry`, добавлены умная кнопка «Пробный ВПР» с бейджем «Продолжить» и кнопка «Повторить загрузку» для банков русского языка.
 - Обновлён `src/tests/stage2-integration.test.mjs`, создан `src/tests/stage25-flow.test.mjs` (8 новых тестов). Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **130/130 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK. Коммит этапа: `stage-2.5/step-9`.
+
+### 3.27. Шаг 11 Этапа 2.5 — выполнен (26.12.2026)
+
+- В `src/css/app.css`, `src/css/layout.css` и `src/css/widgets.css` добавлены `flex-wrap: wrap` для `.app-header__bar-inner` и адаптивные брейкпоинты (`<= 1360px`, `<= 1200px`, `<= 1024px`, `<= 960px`, `<= 768px`, `<= 1100px`, `<= 600px`) для шапки и многоколоночных сеток; `.dictation-player__settings` переведён на `repeat(auto-fit, minmax(200px, 1fr))`.
+- Стили приведены к `docs/ui-style-guide.md`: убрано `opacity: 0.8` у `.exam-nav__button:disabled`, добавлены янтарные токены для `.exam-save-status--warning`, добавлен `.main-content--parent`, графики аналитики переведены на `--color-primary`.
+- В `src/js/ui/views/shared.js` добавлен `printWithExpandedDetails()`; на экранах `exam-report.js`, `russian-exam-report.js` и `analytics.js` добавлены кнопки «Печать / PDF»; в `src/css/app.css` добавлен блок `@media print`.
+- В `src/index.html` и `src/js/app.js` добавлен `.skip-link` «Перейти к содержимому» (с переводом фокуса на `#main-content` без изменения hash); в `src/js/ui/widgets/scratchpad.js` добавлено закрытие по `Escape` с возвратом фокуса на кнопку открытия и отпиской в `destroy()`.
+- Создан тест `src/tests/stage25-ui.test.mjs` (5 новых тестов). Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **142/142 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK. Коммит этапа: `stage-2.5/step-11`.
 
 ### Повторная сверка документации — 22.12.2026
 

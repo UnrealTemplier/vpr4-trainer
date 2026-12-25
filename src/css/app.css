@@ -276,10 +276,13 @@
 
 .app-header__bar-inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+  row-gap: 10px;
   min-height: 66px;
+  padding: 8px 0;
 }
 
 .app-header__brand {
@@ -1620,9 +1623,8 @@
 .exam-nav__button:disabled {
   border: 1.5px dashed var(--color-border-strong);
   color: var(--color-text-muted);
-  background: #f8fafc;
+  background: var(--color-surface-muted);
   cursor: not-allowed;
-  opacity: 0.8;
 }
 
 .exam-nav__button--answered {
@@ -1765,6 +1767,8 @@
 
 .exam-save-status--warning {
   color: var(--color-warning);
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
 }
 
 .exam-reading {
@@ -2793,14 +2797,14 @@
 
 .analytics-chart__line {
   fill: none;
-  stroke: var(--color-mastery-1);
+  stroke: var(--color-primary);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .analytics-chart__marker {
-  fill: var(--color-mastery-1);
+  fill: var(--color-primary);
   stroke: var(--color-surface);
   stroke-width: 2;
 }
@@ -3058,8 +3062,174 @@
   font-weight: 700;
 }
 
+.panel-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 @media (max-width: 900px) {
   .russian-exam-chooser__grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Адаптивность для ноутбуков (1280/1366px) и планшетов (768–1024px) ---------- */
+
+@media (max-width: 1360px) {
+  .app-header__bar-inner {
+    gap: 12px;
+  }
+
+  .app-header__nav a {
+    padding: 0 12px;
+  }
+
+  .header-xp {
+    width: 130px;
+  }
+
+  .app-header__actions .secondary-button,
+  .app-header__actions .primary-button {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .app-header__bar-inner,
+  .app-header__strip-inner {
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+
+  .app-header__stats {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .review-queue__workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .home-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .parent-gate__form[data-form="setup"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .home-welcome {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .exam-report-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .avatar-panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-header__inner,
+  .storage-status-host {
+    width: min(100% - 24px, var(--content-width));
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .page-header__actions {
+    flex-wrap: wrap;
+  }
+
+  .parent-gate__form,
+  .parent-gate__form[data-form="setup"] {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Печать отчётов ---------- */
+
+@media print {
+  html,
+  body {
+    background: #ffffff;
+  }
+
+  .skip-link,
+  .app-header,
+  .app-footer,
+  .server-status-banner,
+  .storage-status-host,
+  .page-header__actions,
+  .parent-dashboard__tabs,
+  .analytics__filters,
+  .exam-report-history,
+  .scratchpad-widget,
+  .exam-report-table th:last-child,
+  .exam-report-table td:last-child,
+  [data-action="print-report"],
+  [data-action="analytics-print"] {
+    display: none !important;
+  }
+
+  .main-content,
+  .main-content--parent,
+  .main-content--narrow,
+  .main-content--trainer {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .panel,
+  .task-card,
+  .exam-report-summary,
+  .analytics__card,
+  .analytics-chart {
+    box-shadow: none;
+    background: #ffffff;
+  }
+
+  .table-scroll,
+  .analytics__table-scroll {
+    overflow: visible;
+  }
+
+  .analytics__table {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .panel,
+  .exam-report-summary,
+  .exam-report__details,
+  .analytics__card,
+  .analytics-chart,
+  .report-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

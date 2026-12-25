@@ -1,6 +1,7 @@
 import { formatExamTime } from '../../engine/exam-session.js';
 import { getGenerator } from '../../generators/math/index.js';
 import { createGridDraw } from '../widgets/grid-draw.js';
+import { renderRussianExamReport } from './russian-exam-report.js';
 import {
   createElement,
   formatAnswer,
@@ -56,18 +57,20 @@ function renderHistory(container, exams, currentId = '') {
   const section = createElement(document, 'section', 'panel exam-report-history');
   const header = createElement(document, 'div', 'panel-header');
   header.append(
-    createElement(document, 'h2', '', 'История пробников'),
+    createElement(document, 'h2', '', 'История работ'),
     createElement(document, 'span', 'count-badge', String(Array.isArray(exams) ? exams.length : 0)),
   );
   section.append(header);
   if (!Array.isArray(exams) || exams.length === 0) {
-    section.append(createElement(document, 'p', 'exam-report-history__empty', 'Пока нет завершённых пробных ВПР.'));
+    section.append(createElement(document, 'p', 'exam-report-history__empty', 'Пока нет сохранённых работ.'));
     container.append(section);
     return;
   }
   const list = createElement(document, 'ul', 'exam-report-history__list');
   for (const exam of exams) {
     const isCurrent = exam.id === currentId;
+    const pending = exam.status === 'pending_review';
+    const russian = exam.subject === 'russian';
     const item = createElement(
       document,
       'li',
@@ -75,12 +78,29 @@ function renderHistory(container, exams, currentId = '') {
     );
     const link = createElement(document, 'a', 'exam-report-history__link');
     link.href = `#/report/${encodeURIComponent(exam.id)}`;
-    const gradeBadge = createElement(document, 'span', 'grade-badge', `Оценка «${exam.grade}»`);
-    gradeBadge.dataset.grade = String(exam.grade);
+    const gradeBadge = createElement(
+      document,
+      'span',
+      'grade-badge',
+      pending
+        ? 'Ожидает проверки'
+        : (russian
+          ? `${exam.part === 'part1' ? 'Ч.1' : 'Ч.2'} · «${exam.grade ?? '—'}»`
+          : `Оценка «${exam.grade ?? '—'}»`),
+    );
+    gradeBadge.dataset.grade = pending ? 'pending' : String(exam.grade ?? '');
     const meta = createElement(document, 'span', 'exam-report-history__meta');
+    const scoreText = pending
+      ? `автоматически ${exam.autoScore ?? 0} б.`
+      : `${exam.primaryScore ?? 0} из ${exam.maxScore ?? '—'} б.`;
     meta.append(
       createElement(document, 'strong', '', formatExamDate(exam.date)),
-      createElement(document, 'span', '', `${exam.primaryScore} из ${exam.maxScore} баллов · ${formatExamTime(exam.durationSec)}`),
+      createElement(
+        document,
+        'span',
+        '',
+        `${russian ? 'Русский язык' : 'Математика'} · ${scoreText} · ${formatExamTime(exam.durationSec)}`,
+      ),
     );
     const label = createElement(
       document,
@@ -192,6 +212,9 @@ export function renderExamReport(container, context, route) {
   const exams = Array.isArray(context.state?.examHistory) ? context.state.examHistory : [];
   const examId = reportExamId(route);
   const exam = exams.find((item) => item.id === examId);
+  if (exam?.subject === 'russian') {
+    return renderRussianExamReport(container, context, route);
+  }
   if (!exam) {
     const panel = createElement(document, 'section', 'panel');
     panel.append(

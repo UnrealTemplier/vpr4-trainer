@@ -1,4 +1,10 @@
 import { getGenerator } from '../generators/math/index.js';
+import { getRussianGenerator } from '../generators/russian/index.js';
+import {
+  getPart1Variants,
+  getPart2Variants,
+  sampleUnique,
+} from './russian-bank.js';
 import { createRng, hashSeed } from './rng.js';
 
 function validateExamConfig(config) {
@@ -134,6 +140,10 @@ export function calculateExamScore(perTask = {}, config) {
 function findGenerator(topic, options) {
   const source = options.generators ?? options.registry;
   if (source === undefined || source === null) {
+    const russian = options.subject === 'russian' || String(topic.taskId).startsWith('rus_');
+    if (russian) {
+      return getRussianGenerator(topic.taskId) ?? getRussianGenerator(topic.number);
+    }
     return getGenerator(topic.number) ?? getGenerator(topic.taskId);
   }
   if (source instanceof Map) {
@@ -199,7 +209,7 @@ export function buildExam(configOrOptions, seed = 1, options = {}) {
       });
       continue;
     }
-    const generated = generator.generate(taskSeed, difficulty);
+    const generated = generator.generate(taskSeed, difficulty, args.options);
     if (!generated || generated.id !== topic.taskId) {
       throw new Error(`Генератор ${topic.taskId} вернул задачу с неверным идентификатором.`);
     }
@@ -220,6 +230,7 @@ export function buildExam(configOrOptions, seed = 1, options = {}) {
   return {
     id: `exam_${normalizedSeed}`,
     seed: normalizedSeed,
+    subject: config.subject === 'russian' ? 'russian' : 'math',
     title: config.exam.title ?? 'ВПР по математике',
     durationMinutes: config.exam.durationMinutes ?? 45,
     tasks,
@@ -247,6 +258,126 @@ export function finalizeExam(variant, perTask = {}, config = variant?.config, op
     durationSec: Number.isInteger(options.durationSec) && options.durationSec >= 0
       ? options.durationSec
       : (Number.isInteger(variant.durationSec) ? variant.durationSec : 0),
+  };
+}
+
+export function getRussianPartConfig(config, part) {
+  if (!['part1', 'part2'].includes(part)) {
+    throw new RangeError('Часть русского экзамена должна быть part1 или part2.');
+  }
+  if (config?.subject !== 'russian') {
+    throw new TypeError('Для сборки части нужна конфигурация русского языка.');
+  }
+  const partConfig = config.parts?.[part];
+  if (!partConfig || typeof partConfig !== 'object') {
+    throw new TypeError(`В конфигурации нет настроек ${part}.`);
+  }
+  const topics = config.topics.filter((topic) => topic.part === part);
+  const totalMaxPoints = partConfig.totalMaxPoints
+    ?? topics.reduce((sum, topic) => sum + topic.maxPoints, 0);
+  return validateExamConfig({
+    ...config,
+    topics,
+    exam: {
+      ...config.exam,
+      totalMaxPoints,
+      durationMinutes: partConfig.durationMinutes ?? config.exam.durationMinutes,
+    },
+    gradeThresholds: partConfig.gradeThresholds,
+  });
+}
+
+export function buildRussianExamPart(config, part, seed = 1, options = {}) {
+  const partConfig = getRussianPartConfig(config, part);
+  const normalizedSeed = typeof seed === 'number' && Number.isFinite(seed)
+    ? seed
+    : hashSeed(seed);
+  const available = (part === 'part1' ? getPart1Variants : getPart2Variants)({ verifiedOnly: true });
+  if (available.length === 0) {
+    throw new Error(`В банке нет верифицированных вариантов для ${part}.`);
+  }
+  const supplied = options.variant;
+  const suppliedId = typeof supplied === 'string'
+    ? supplied
+    : (supplied && typeof supplied === 'object' ? supplied.id : null);
+  if (supplied && typeof supplied === 'object' && supplied.verified !== true) {
+    throw new Error('В боевом режиме можно использовать только верифицированный вариант.');
+  }
+  let selected = null;
+  if (suppliedId) {
+    selected = available.find((item) => item?.id === suppliedId) ?? null;
+    if (!selected) {
+      throw new Error(`Верифицированный вариант ${suppliedId} не найден в банке.`);
+    }
+  } else {
+    selected = sampleUnique(available, 1, normalizedSeed, `exam-variant-${part}`)[0];
+  }
+  const built = buildExam(partConfig, normalizedSeed, {
+    ...options,
+    subject: 'russian',
+    mode: 'exam',
+    variant: selected.id,
+    requireAll: true,
+  });
+  const topicsById = new Map(partConfig.topics.map((topic) => [topic.taskId, topic]));
+  const partLabel = part === 'part1' ? 'Часть 1' : 'Часть 2';
+  return {
+    ...built,
+    id: `exam_russian_${part}_${selected.id}_${built.seed}`,
+    subject: 'russian',
+    part,
+    variantId: selected.id,
+    title: `Боевой ВПР по русскому языку · ${partLabel}`,
+    durationMinutes: partConfig.exam.durationMinutes,
+    tasks: built.tasks.map((task) => {
+      const topic = topicsById.get(task.taskId);
+      return {
+        ...task,
+        subject: 'russian',
+        part,
+        variantId: selected.id,
+        checkType: task.checkType ?? topic.checkType,
+        widgetType: task.widgetType ?? topic.widgetType,
+      };
+    }),
+    totalTasks: partConfig.topics.length,
+    maxScore: partConfig.exam.totalMaxPoints,
+    primaryScore: 0,
+    grade: calculateGrade(0, partConfig),
+    config,
+  };
+}
+
+export function calculateCombinedRussianScore(part1Entry, part2Entry, config) {
+  if (!part1Entry || !part2Entry
+    || part1Entry.status !== 'graded' || part2Entry.status !== 'graded'
+    || part1Entry.part !== 'part1' || part2Entry.part !== 'part2'
+    || (part1Entry.subject && part1Entry.subject !== 'russian')
+    || (part2Entry.subject && part2Entry.subject !== 'russian')) {
+    return null;
+  }
+  const part1Score = part1Entry.primaryScore;
+  const part2Score = part2Entry.primaryScore;
+  const maxPart1 = config?.parts?.part1?.totalMaxPoints;
+  const maxPart2 = config?.parts?.part2?.totalMaxPoints;
+  const maxScore = config?.exam?.totalMaxPoints;
+  if (!Number.isInteger(part1Score) || !Number.isInteger(part2Score)
+    || part1Score < 0 || part2Score < 0
+    || !Number.isInteger(maxPart1) || !Number.isInteger(maxPart2)
+    || !Number.isInteger(maxScore)
+    || part1Score > maxPart1 || part2Score > maxPart2) {
+    return null;
+  }
+  const combinedScore = part1Score + part2Score;
+  if (combinedScore > maxScore) return null;
+  const combinedGrade = calculateGrade(combinedScore, config);
+  return {
+    combinedScore,
+    combinedGrade,
+    grade: combinedGrade,
+    maxScore,
+    part1Score,
+    part2Score,
   };
 }
 

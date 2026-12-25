@@ -13,6 +13,7 @@ import { renderTrainer } from './ui/views/trainer.js';
 import { renderErrors } from './ui/views/errors.js';
 import { renderAvatar } from './ui/views/avatar.js';
 import { renderExam } from './ui/views/exam.js';
+import { renderRussianExam } from './ui/views/russian-exam.js';
 import { renderExamReport } from './ui/views/exam-report.js';
 import { createElement } from './ui/views/shared.js';
 import { startServerStatusMonitor } from './ui/server-status.js';
@@ -59,7 +60,13 @@ export function parseHash(hash = '') {
     }
     return { name, taskNumber: Number(rawTaskNumber), params };
   }
-  if (name === 'exam' && parts.length > 1) return { name: 'not-found', params };
+  if (name === 'exam') {
+    if (parts.length === 1) return { name, params };
+    if (parts.length === 3 && parts[1] === 'russian' && ['part1', 'part2'].includes(parts[2])) {
+      return { name, subject: 'russian', part: parts[2], params };
+    }
+    return { name: 'not-found', params };
+  }
   if (name === 'report') {
     return { name, examId: parts[1] ?? '', params };
   }
@@ -93,6 +100,37 @@ function renderNotFound(root, route) {
   link.href = '#/home';
   panel.append(link);
   root.append(panel);
+}
+
+function activeExamHash(exam) {
+  if (exam?.subject === 'russian' && ['part1', 'part2'].includes(exam?.part)) {
+    return `#/exam/russian/${exam.part}`;
+  }
+  return '#/exam';
+}
+
+function renderExamConflict(root, exam) {
+  const document = root.ownerDocument;
+  root.replaceChildren();
+  const panel = createElement(document, 'section', 'panel exam-conflict');
+  panel.append(
+    createElement(document, 'h1', '', 'Другая работа ещё не сдана'),
+    createElement(
+      document,
+      'p',
+      '',
+      'Ответы незавершённой работы сохранены. Сначала вернись к ней или заверш её, чтобы не потерять прогресс.',
+    ),
+  );
+  const actions = createElement(document, 'div', 'exam-intro__actions');
+  const resumeLink = createElement(document, 'a', 'primary-button', 'Продолжить незавершённую работу');
+  resumeLink.href = activeExamHash(exam);
+  const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
+  homeLink.href = '#/home';
+  actions.append(resumeLink, homeLink);
+  panel.append(actions);
+  root.append(panel);
+  return null;
 }
 
 export function startApp() {
@@ -242,8 +280,12 @@ export function startApp() {
   };
 
   function routeNeedsRussianBanks(route) {
+    const russianReport = route.name === 'report'
+      && (Array.isArray(state.examHistory) ? state.examHistory : [])
+        .some((exam) => exam?.id === route.examId && exam?.subject === 'russian');
     return route.subject === 'russian'
       || route.params?.subject === 'russian'
+      || russianReport
       || (route.name === 'train' && Number(route.taskNumber) > 11)
       || (route.name === 'home' && state.settings?.activeSubject === 'russian');
   }
@@ -253,7 +295,9 @@ export function startApp() {
     currentCleanup = null;
     const route = parseHash(window.location.hash);
     main.replaceChildren();
-    main.className = route.name === 'train' ? 'main-content main-content--trainer' : 'main-content';
+    main.className = route.name === 'train' || (route.name === 'exam' && route.subject === 'russian')
+      ? 'main-content main-content--trainer'
+      : 'main-content';
     if (routeNeedsRussianBanks(route) && !isRussianBanksLoaded()) {
       if (russianBanksError) {
         const panel = createElement(document, 'section', 'panel');
@@ -302,7 +346,24 @@ export function startApp() {
       }
       else if (route.name === 'errors') currentCleanup = renderErrors(main, context);
       else if (route.name === 'avatar') currentCleanup = renderAvatar(main, context);
-      else if (route.name === 'exam') currentCleanup = renderExam(main, context);
+      else if (route.name === 'exam') {
+        const active = state.activeExam;
+        const expectedSubject = route.subject === 'russian' ? 'russian' : 'math';
+        const expectedPart = route.subject === 'russian' ? route.part : null;
+        const activeSubject = active?.subject ?? 'math';
+        const activePart = active?.part ?? null;
+        if (active && (activeSubject !== expectedSubject || activePart !== expectedPart)) {
+          currentCleanup = renderExamConflict(main, active);
+        } else if (route.subject === 'russian') {
+          const examContext = Object.create(context);
+          examContext.subject = 'russian';
+          examContext.part = route.part;
+          examContext.params = route.params;
+          currentCleanup = renderRussianExam(main, examContext);
+        } else {
+          currentCleanup = renderExam(main, context);
+        }
+      }
       else if (route.name === 'report') currentCleanup = renderExamReport(main, context, route);
       else renderNotFound(main, route);
     } catch (error) {

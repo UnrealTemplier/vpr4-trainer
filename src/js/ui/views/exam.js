@@ -9,30 +9,36 @@ import {
 } from '../../engine/exam-session.js';
 import { runTask } from '../../engine/task-runner.js';
 import { getGenerator } from '../../generators/math/index.js';
+import { getRussianGenerator } from '../../generators/russian/index.js';
 import { awardXp, createGamificationState, XP_REWARDS } from '../../state/gamification.js';
 import { recordExamResult } from '../../state/mastery.js';
 import { createInputRenderer, isEmptyAnswer } from '../widgets/input-renderer.js';
 import { createElement, resolveContainer } from './shared.js';
 
-let configPromise = null;
+const configPromises = new Map();
 
-export function loadExamConfig() {
-  if (configPromise) return configPromise;
-  configPromise = (async () => {
+export function loadExamConfig(subject = 'math') {
+  if (!['math', 'russian'].includes(subject)) {
+    return Promise.reject(new Error(`Предмет ${subject} не поддерживается.`));
+  }
+  if (configPromises.has(subject)) return configPromises.get(subject);
+  const promise = (async () => {
     if (typeof globalThis.fetch !== 'function') {
       throw new Error('Браузер не может прочитать конфигурацию экзамена.');
     }
-    const url = new URL('../../../config/math-vpr2027.json', import.meta.url);
+    const fileName = subject === 'russian' ? 'russian-vpr2027.json' : 'math-vpr2027.json';
+    const url = new URL(`../../../config/${fileName}`, import.meta.url);
     const response = await globalThis.fetch(url);
     if (!response.ok) {
       throw new Error(`Не удалось прочитать конфигурацию экзамена: HTTP ${response.status}.`);
     }
     return response.json();
   })().catch((error) => {
-    configPromise = null;
+    configPromises.delete(subject);
     throw error;
   });
-  return configPromise;
+  configPromises.set(subject, promise);
+  return promise;
 }
 
 export function randomExamSeed() {
@@ -65,7 +71,10 @@ export function evaluateExamSession(session, tasks = generateSessionTasks(sessio
   const perTask = {};
   const results = {};
   for (const wrapper of tasks) {
-    const generator = getGenerator(wrapper.number) ?? getGenerator(wrapper.taskId);
+    const russian = wrapper.subject === 'russian' || String(wrapper.taskId).startsWith('rus_');
+    const generator = russian
+      ? (getRussianGenerator(wrapper.taskId) ?? getRussianGenerator(wrapper.number))
+      : (getGenerator(wrapper.number) ?? getGenerator(wrapper.taskId));
     if (!generator) throw new Error(`Генератор ${wrapper.taskId} не найден.`);
     const task = wrapper.task ?? wrapper;
     const maxPoints = wrapper.maxPoints ?? generator.meta.maxPoints;
@@ -80,6 +89,8 @@ export function evaluateExamSession(session, tasks = generateSessionTasks(sessio
         userAnswer: answer,
         updateState: false,
         normalize: false,
+        subject: russian ? 'russian' : 'math',
+        mode: 'exam',
       });
     }
     const rawPoints = Number.isInteger(evaluation?.points) ? evaluation.points : 0;
@@ -95,7 +106,7 @@ export function evaluateExamSession(session, tasks = generateSessionTasks(sessio
   return { perTask, results };
 }
 
-function uniqueExamId(variant, history) {
+export function uniqueExamId(variant, history) {
   const ids = new Set((Array.isArray(history) ? history : []).map((item) => item.id));
   if (!ids.has(variant.id)) return variant.id;
   let suffix = Date.now();

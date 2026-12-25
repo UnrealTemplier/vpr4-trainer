@@ -986,6 +986,8 @@
 .home-actions__buttons {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   flex-shrink: 0;
 }
@@ -1647,6 +1649,38 @@
   border-radius: var(--radius-medium);
   color: var(--color-text);
   background: var(--color-surface-muted);
+}
+
+.exam-report__grade-card--pending {
+  color: var(--color-warning);
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
+  text-align: center;
+}
+
+.exam-report__grade-card--pending .exam-report__grade {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.exam-report__pending-note {
+  max-width: 280px;
+  margin: 6px 0 0;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.exam-save-status--success {
+  color: var(--color-success);
+}
+
+.exam-save-status--warning {
+  color: var(--color-warning);
+}
+
+.exam-reading {
+  margin-bottom: 20px;
 }
 
 .exam-report__grade-card[data-grade="5"] {

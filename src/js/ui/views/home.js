@@ -4,7 +4,7 @@ import { getRecommendationDetails, getMasteryLabel, MASTERY_LEVELS } from '../..
 import { getLevelProgress } from '../../state/gamification.js';
 import { pluralize } from '../../generators/math/validators.js';
 import { getRussianConfig } from '../../engine/russian-bank.js';
-import { calculateGrade } from '../../engine/exam-builder.js';
+import { calculateCombinedRussianScore } from '../../engine/exam-builder.js';
 import { dismissNotification } from '../../state/parent-store.js';
 import { AVATAR_BASES, createAvatarSvg } from '../widgets/avatar-svg.js';
 import {
@@ -65,18 +65,9 @@ function latestGradedPart(state, part) {
 function combinedRussianResult(state) {
   const part1 = latestGradedPart(state, 'part1');
   const part2 = latestGradedPart(state, 'part2');
-  if (!part1 || !part2) return null;
-  const combinedScore = part1.primaryScore + part2.primaryScore;
-  if (combinedScore > 38) return null;
-  let combinedGrade = part1.combinedGrade ?? part2.combinedGrade ?? null;
-  if (!Number.isInteger(combinedGrade)) {
-    try {
-      combinedGrade = calculateGrade(combinedScore, getRussianConfig());
-    } catch {
-      combinedGrade = null;
-    }
-  }
-  return { combinedScore, combinedGrade, part1, part2 };
+  const combined = calculateCombinedRussianScore(part1, part2, getRussianConfig());
+  if (!combined) return null;
+  return { ...combined, part1, part2 };
 }
 
 function renderSubjectSwitch(container, context, activeSubject) {
@@ -281,14 +272,18 @@ function renderActions(container, context, subject) {
   const actionsButtons = createElement(document, 'div', 'home-actions__buttons');
   if (subject === 'russian') {
     actionsText.append(
-      createElement(document, 'h2', '', 'Тренируй русский язык по заданиям'),
-      createElement(document, 'p', '', 'Выбери номер в дереве навыков или начни с первого задания.'),
+      createElement(document, 'h2', '', 'Боевой ВПР и тренировки'),
+      createElement(document, 'p', '', 'Выбери часть работы или тренируй отдельные задания из дерева навыков.'),
     );
-    const firstTaskLink = createElement(document, 'a', 'primary-button', 'Открыть задание №1');
+    const part1Link = createElement(document, 'a', 'primary-button home-exam-button', 'Боевой ВПР — Часть 1 (45 мин)');
+    part1Link.href = '#/exam/russian/part1';
+    const part2Link = createElement(document, 'a', 'primary-button home-exam-button', 'Боевой ВПР — Часть 2 (45 мин)');
+    part2Link.href = '#/exam/russian/part2';
+    const firstTaskLink = createElement(document, 'a', 'secondary-button', 'Открыть задание №1');
     firstTaskLink.href = '#/train/russian/1';
     const errorsLink = createElement(document, 'a', 'secondary-button', 'Работа над ошибками');
     errorsLink.href = '#/errors';
-    actionsButtons.append(firstTaskLink, errorsLink);
+    actionsButtons.append(part1Link, part2Link, firstTaskLink, errorsLink);
   } else {
     actionsText.append(
       createElement(document, 'h2', '', 'Готов проверить себя целиком?'),

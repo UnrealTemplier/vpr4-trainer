@@ -25,7 +25,14 @@ test('маршруты сохраняют старые адреса и разб�
   assert.equal(parseHash('#/train/unknown/3').name, 'not-found');
   assert.equal(parseHash('#/train/russian').name, 'not-found');
   assert.equal(parseHash('#/train/russian/3/extra').name, 'not-found');
-  assert.equal(parseHash('#/exam/russian/part1').name, 'not-found');
+  assert.deepEqual(parseHash('#/exam/russian/part1'), {
+    name: 'exam', subject: 'russian', part: 'part1', params: {},
+  });
+  assert.deepEqual(parseHash('#/exam/russian/part2'), {
+    name: 'exam', subject: 'russian', part: 'part2', params: {},
+  });
+  assert.equal(parseHash('#/exam/russian').name, 'not-found');
+  assert.equal(parseHash('#/exam/russian/part1/extra').name, 'not-found');
   assert.equal(parseHash('#/parent').name, 'not-found');
 });
 

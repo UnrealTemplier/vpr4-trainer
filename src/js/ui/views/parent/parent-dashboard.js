@@ -7,16 +7,17 @@ import { createElement, resolveContainer } from '../shared.js';
 import { createParentGate } from './parent-gate.js';
 import { createReviewQueue } from './review-queue.js';
 import { createHeatmap } from './heatmap.js';
+import { createAnalytics } from './analytics.js';
+import { createParentSettings } from './parent-settings.js';
 
 /**
- * Описание вкладок оболочки. Модули аналитики и настроек подключаются
- * отдельным шагом вместе со своими рабочими экранами.
+ * Описание всех четырёх рабочих вкладок оболочки.
  */
 export const PARENT_TAB_DEFINITIONS = Object.freeze([
   { id: 'reviews', label: 'Очередь проверки', create: createReviewQueue },
   { id: 'heatmap', label: 'Тепловая карта', create: createHeatmap },
-  { id: 'analytics', label: 'Аналитика', create: null },
-  { id: 'settings', label: 'Настройки', create: null },
+  { id: 'analytics', label: 'Аналитика', create: createAnalytics },
+  { id: 'settings', label: 'Настройки', create: createParentSettings },
 ]);
 
 function availableTabs() {

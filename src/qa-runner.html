@@ -37,6 +37,28 @@
     .qa-preview-card__solution { margin: 0; padding-left: 24px; }
     .qa-preview-card__solution--plain { list-style: none; padding-left: 0; }
     .qa-seed { max-width: 220px; padding: 8px; border: 1px solid var(--color-border); border-radius: 6px; font-size: 16px; }
+    .qa-russian-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+    .qa-russian-controls label { display: grid; gap: 6px; font-weight: 600; }
+    .qa-russian-controls select { min-width: 220px; padding: 8px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text); font: inherit; }
+    .qa-russian-text { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-medium); background: var(--color-surface); }
+    .qa-russian-text p { margin: 0; line-height: 1.8; }
+    .qa-russian-sentence { display: block; margin-bottom: 10px; }
+    .qa-russian-sentence mark { padding: 1px 2px; border-radius: 3px; }
+    .qa-russian-sentence mark.qa-orthogram { background: var(--color-warning-soft); border-bottom: 2px solid var(--color-warning-border); }
+    .qa-russian-sentence mark.qa-punctogram { background: var(--color-primary-soft); border-bottom: 2px solid var(--color-primary-border); }
+    .qa-russian-rules { margin: 0; padding-left: 22px; }
+    .qa-russian-rules li { margin-bottom: 6px; }
+    .qa-russian-keys { display: grid; gap: 10px; }
+    .qa-russian-keys pre { max-height: 420px; overflow: auto; margin: 0; padding: 12px; border-radius: 8px; background: var(--color-surface-muted); white-space: pre-wrap; }
+    .qa-russian-criteria { margin: 0; padding-left: 22px; }
+    .qa-sandbox-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .qa-sandbox-card { min-width: 0; }
+    .qa-sandbox-card--wide { grid-column: 1 / -1; }
+    .qa-sandbox-card h3 { margin-top: 0; }
+    @media (max-width: 900px) {
+      .qa-sandbox-grid { grid-template-columns: 1fr; }
+      .qa-sandbox-card--wide { grid-column: auto; }
+    }
     @media (max-width: 700px) {
       .qa-shell { width: min(100% - 20px, 1180px); }
       .qa-table { display: block; overflow-x: auto; }
@@ -52,6 +74,7 @@
     <nav class="qa-tabs" role="tablist" aria-label="Режимы проверки">
       <button type="button" class="qa-tab" role="tab" aria-selected="true" data-qa-tab="tests">Автотесты</button>
       <button type="button" class="qa-tab" role="tab" aria-selected="false" data-qa-tab="preview">Превью варианта</button>
+      <button type="button" class="qa-tab" role="tab" aria-selected="false" data-qa-tab="russian">Русский язык: превью и песочница</button>
     </nav>
 
     <section class="qa-panel" role="tabpanel" data-qa-panel="tests">
@@ -81,12 +104,50 @@
       <button type="button" class="secondary-button" id="random-preview">Случайный seed</button>
       <div class="qa-preview" id="qa-preview"></div>
     </section>
+
+    <section class="qa-panel" role="tabpanel" data-qa-panel="russian" hidden>
+      <h2>Русский язык: превью и песочница</h2>
+      <p>Выберите любой вариант Части 1 или Части 2. Текст, орфограммы, пунктограммы, ключи и критерии открываются локально.</p>
+      <div class="qa-russian-controls">
+        <label for="qa-russian-part">Часть работы
+          <select id="qa-russian-part">
+            <option value="part1">Часть 1</option>
+            <option value="part2">Часть 2</option>
+          </select>
+        </label>
+        <label for="qa-russian-variant">Вариант
+          <select id="qa-russian-variant"></select>
+        </label>
+        <button type="button" class="secondary-button" id="qa-russian-refresh">Обновить превью</button>
+      </div>
+      <p class="qa-status" id="qa-russian-status" role="status">Загружаем банки русского языка…</p>
+      <div class="qa-preview" id="qa-russian-preview"></div>
+      <h3>Песочница виджетов</h3>
+      <p>Все элементы используют реальные записи банков. Озвучка запускается только по кнопке плеера.</p>
+      <div class="qa-sandbox-grid">
+        <section class="panel qa-sandbox-card"><h3>Ударения</h3><div id="qa-sandbox-stress"></div></section>
+        <section class="panel qa-sandbox-card"><h3>Разбор по составу</h3><div id="qa-sandbox-morphemes"></div></section>
+        <section class="panel qa-sandbox-card qa-sandbox-card--wide"><h3>Разметка предложений</h3><div id="qa-sandbox-sentence"></div></section>
+        <section class="panel qa-sandbox-card qa-sandbox-card--wide"><h3>Диктант</h3><div id="qa-sandbox-dictation"></div></section>
+      </div>
+    </section>
   </main>
   <noscript>Для запуска проверок включите JavaScript в браузере.</noscript>
   <script type="module">
     import { runQa } from './qa-cli.mjs';
     import { buildExam } from './js/engine/exam-builder.js';
+    import {
+      getDrillsBank,
+      getPart1Variants,
+      getPart2Variants,
+      getRussianConfig,
+      preloadRussianBanks,
+    } from './js/engine/russian-bank.js';
     import { formatAnswer, hasNumberedSteps } from './js/ui/views/shared.js';
+    import { createStressPicker } from './js/ui/widgets/stress-picker.js';
+    import { createMorphemeBuilder } from './js/ui/widgets/morpheme-builder.js';
+    import { createSentenceMarkup } from './js/ui/widgets/sentence-markup.js';
+    import { createDictationPlayer } from './js/ui/widgets/dictation-player.js';
 
     const status = document.querySelector('#qa-status');
     const summary = document.querySelector('#qa-summary');
@@ -95,7 +156,15 @@
     const preview = document.querySelector('#qa-preview');
     const previewStatus = document.querySelector('#preview-status');
     const seedInput = document.querySelector('#qa-seed');
+    const russianPreview = document.querySelector('#qa-russian-preview');
+    const russianStatus = document.querySelector('#qa-russian-status');
+    const russianPartInput = document.querySelector('#qa-russian-part');
+    const russianVariantInput = document.querySelector('#qa-russian-variant');
     let configPromise = null;
+    let russianLoadPromise = null;
+    let russianPart = 'part1';
+    let russianVariantId = null;
+    let russianWidgets = [];
 
     function activateTab(name) {
       for (const button of document.querySelectorAll('[data-qa-tab]')) {
@@ -105,6 +174,8 @@
       for (const panel of document.querySelectorAll('[data-qa-panel]')) {
         panel.hidden = panel.dataset.qaPanel !== name;
       }
+      if (name !== 'russian') destroyRussianSandbox();
+      else ensureRussian().catch(showRussianError);
     }
 
     for (const button of document.querySelectorAll('[data-qa-tab]')) {
@@ -244,6 +315,358 @@
 
     document.querySelector('#make-preview').addEventListener('click', () => makePreview(false));
     document.querySelector('#random-preview').addEventListener('click', () => makePreview(true));
+
+    function showRussianError(error) {
+      russianStatus.className = 'qa-status qa-status--error';
+      russianStatus.textContent = `Не удалось открыть русский банк: ${error.message}`;
+    }
+
+    function currentRussianVariants() {
+      return russianPart === 'part1'
+        ? getPart1Variants({ verifiedOnly: false })
+        : getPart2Variants({ verifiedOnly: false });
+    }
+
+    function currentRussianVariant() {
+      return currentRussianVariants().find((variant) => variant.id === russianVariantId) ?? null;
+    }
+
+    function populateRussianVariants() {
+      const variants = currentRussianVariants();
+      russianVariantInput.replaceChildren();
+      for (const variant of variants) {
+        const option = document.createElement('option');
+        option.value = variant.id;
+        option.textContent = `${variant.id} · ${variant.title}${variant.verified === true ? ' · верифицирован' : ''}`;
+        option.selected = variant.id === russianVariantId;
+        russianVariantInput.append(option);
+      }
+      if (!variants.some((variant) => variant.id === russianVariantId)) {
+        russianVariantId = variants[0]?.id ?? null;
+        russianVariantInput.value = russianVariantId ?? '';
+      }
+    }
+
+    function appendJsonDetails(parent, title, value) {
+      const details = document.createElement('details');
+      const summaryElement = document.createElement('summary');
+      summaryElement.textContent = title;
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(value, null, 2) ?? String(value);
+      details.append(summaryElement, pre);
+      parent.append(details);
+    }
+
+    function appendList(parent, title, items, formatter = (item) => String(item)) {
+      const heading = document.createElement('h4');
+      heading.textContent = title;
+      const list = document.createElement('ul');
+      list.className = 'qa-russian-rules';
+      for (const item of items ?? []) {
+        const li = document.createElement('li');
+        li.textContent = formatter(item);
+        list.append(li);
+      }
+      parent.append(heading, list);
+    }
+
+    function appendHighlightedText(parent, sentence) {
+      const text = String(sentence.text ?? '');
+      const ranges = [];
+      const addRanges = (items, key, className) => {
+        for (const item of items ?? []) {
+          const fragment = String(item?.[key] ?? '');
+          if (!fragment) continue;
+          let from = 0;
+          while (from <= text.length) {
+            const start = text.indexOf(fragment, from);
+            if (start < 0) break;
+            ranges.push({ start, end: start + fragment.length, className, rule: item.rule ?? '' });
+            from = start + fragment.length;
+          }
+        }
+      };
+      addRanges(sentence.orthograms, 'word', 'qa-orthogram');
+      addRanges(sentence.punctograms, 'fragment', 'qa-punctogram');
+      ranges.sort((first, second) => first.start - second.start || (second.end - second.start) - (first.end - first.start));
+      let cursor = 0;
+      for (const range of ranges) {
+        if (range.start < cursor) continue;
+        if (range.start > cursor) parent.append(document.createTextNode(text.slice(cursor, range.start)));
+        const mark = document.createElement('mark');
+        mark.className = range.className;
+        mark.textContent = text.slice(range.start, range.end);
+        mark.title = range.rule;
+        parent.append(mark);
+        cursor = range.end;
+      }
+      if (cursor < text.length) parent.append(document.createTextNode(text.slice(cursor)));
+    }
+
+    function renderDictation(variant) {
+      const section = document.createElement('section');
+      section.className = 'panel qa-preview-card';
+      const title = document.createElement('h2');
+      title.textContent = 'Диктант с подсветкой правил';
+      const meta = document.createElement('p');
+      meta.textContent = `${variant.dictation.wordCount} слов. Подсвечены орфограммы и пунктограммы; полные правила перечислены под текстом.`;
+      const text = document.createElement('div');
+      text.className = 'qa-russian-text';
+      for (const sentence of variant.dictation.sentences ?? []) {
+        const paragraph = document.createElement('p');
+        const label = document.createElement('span');
+        label.className = 'qa-russian-sentence';
+        label.append(document.createTextNode(`(${sentence.index}) `));
+        appendHighlightedText(label, sentence);
+        paragraph.append(label);
+        text.append(paragraph);
+        const rules = [
+          ...(sentence.orthograms ?? []).map((item) => `Орфограмма «${item.word}»: ${item.rule}`),
+          ...(sentence.punctograms ?? []).map((item) => `Пунктограмма «${item.fragment}»: ${item.rule}`),
+        ];
+        if (rules.length > 0) appendList(text, `Правила предложения ${sentence.index}`, rules);
+      }
+      section.append(title, meta, text);
+      appendJsonDetails(section, 'Полные ключи диктанта', variant.dictation);
+      return section;
+    }
+
+    function renderPart1(variant) {
+      const fragment = document.createDocumentFragment();
+      fragment.append(renderDictation(variant));
+      for (const [key, number, title] of [
+        ['task02', 2, 'Однородные члены предложения'],
+        ['task03', 3, 'Разбор предложения'],
+      ]) {
+        const task = variant[key];
+        const card = document.createElement('article');
+        card.className = 'panel qa-preview-card';
+        const heading = document.createElement('h2');
+        heading.textContent = `Задание №${number}. ${title}`;
+        const prompt = document.createElement('p');
+        prompt.textContent = task.prompt ?? '';
+        card.append(heading, prompt);
+        if (task.targetSentenceIndex) {
+          const sentence = variant.dictation.sentences.find((item) => item.index === task.targetSentenceIndex);
+          const target = document.createElement('p');
+          target.textContent = `Целевое предложение ${task.targetSentenceIndex}: ${sentence?.text ?? 'не найдено'}`;
+          card.append(target);
+        }
+        appendJsonDetails(card, 'Ключи, подсказки и критерии', task);
+        fragment.append(card);
+      }
+      return fragment;
+    }
+
+    function renderReadingText(readingText) {
+      const section = document.createElement('section');
+      section.className = 'panel qa-preview-card';
+      const title = document.createElement('h2');
+      title.textContent = 'Текст для чтения';
+      const text = document.createElement('div');
+      text.className = 'qa-russian-text';
+      for (const paragraph of readingText?.paragraphs ?? []) {
+        const paragraphElement = document.createElement('p');
+        for (const sentence of paragraph) {
+          const item = document.createElement('span');
+          item.className = 'qa-russian-sentence';
+          item.textContent = `(${sentence.num}) ${sentence.text} `;
+          paragraphElement.append(item);
+        }
+        text.append(paragraphElement);
+      }
+      section.append(title, text);
+      return section;
+    }
+
+    function renderCriteria(card, criteria) {
+      if (!Array.isArray(criteria) || criteria.length === 0) return;
+      appendList(card, 'Критерии проверки', criteria, (criterion) => (
+        `${criterion.label} — максимум ${criterion.maxPoints} б.${criterion.partialPoints !== undefined ? `; частично: ${criterion.partialPoints} б. ${criterion.partialLabel ?? ''}` : ''}`
+      ));
+    }
+
+    function renderPart2Task(taskId, task, topic) {
+      const card = document.createElement('article');
+      card.className = 'panel qa-preview-card';
+      const heading = document.createElement('h2');
+      heading.textContent = `Задание №${topic?.number ?? taskId.slice(-2)}. ${topic?.title ?? taskId}`;
+      const prompt = document.createElement('p');
+      prompt.textContent = task.prompt ?? '';
+      card.append(heading, prompt);
+      if (task.sampleAnswer) {
+        const answer = document.createElement('p');
+        answer.className = 'qa-preview-card__answer';
+        answer.textContent = `Эталонный ответ: ${task.sampleAnswer}`;
+        card.append(answer);
+      }
+      renderCriteria(card, task.rubricCriteria);
+      const detailsTask = { ...task };
+      delete detailsTask.prompt;
+      delete detailsTask.sampleAnswer;
+      delete detailsTask.rubricCriteria;
+      if (Object.keys(detailsTask).length > 0) appendJsonDetails(card, 'Остальные ключи задания', detailsTask);
+      return card;
+    }
+
+    function renderPart2(variant) {
+      const fragment = document.createDocumentFragment();
+      fragment.append(renderReadingText(variant.readingText));
+      const topics = getRussianConfig().topics ?? [];
+      for (const [taskId, task] of Object.entries(variant.tasks ?? {})) {
+        const topic = topics.find((item) => item.taskId === taskId);
+        fragment.append(renderPart2Task(taskId, task, topic));
+      }
+      return fragment;
+    }
+
+    function destroyRussianSandbox() {
+      for (const widget of russianWidgets) {
+        try { widget.destroy?.(); } catch (error) { /* Удаление не должно мешать следующему превью. */ }
+      }
+      russianWidgets = [];
+      for (const selector of ['#qa-sandbox-stress', '#qa-sandbox-morphemes', '#qa-sandbox-sentence', '#qa-sandbox-dictation']) {
+        document.querySelector(selector)?.replaceChildren();
+      }
+    }
+
+    function addSandboxWidget(host, factory) {
+      try {
+        const widget = factory();
+        russianWidgets.push(widget);
+      } catch (error) {
+        const message = document.createElement('p');
+        message.className = 'qa-status qa-status--error';
+        message.textContent = `Не удалось открыть виджет: ${error.message}`;
+        host.append(message);
+      }
+    }
+
+    function renderRussianSandbox() {
+      destroyRussianSandbox();
+      const drills = getDrillsBank({ verifiedOnly: false });
+      const part1 = getPart1Variants({ verifiedOnly: false })[0];
+      if (!part1) {
+        russianStatus.className = 'qa-status qa-status--error';
+        russianStatus.textContent = 'В банке Части 1 нет вариантов для песочницы.';
+        return;
+      }
+      const stressWords = (drills.stressWords ?? []).slice(0, 4);
+      addSandboxWidget(document.querySelector('#qa-sandbox-stress'), () => createStressPicker(
+        document.querySelector('#qa-sandbox-stress'),
+        {
+          words: stressWords,
+          correctAnswer: stressWords.map((item) => item.stressIndex),
+          showCorrectAnswers: true,
+          showHints: true,
+          mode: 'training',
+        },
+      ));
+      const morpheme = (drills.morphemeWords ?? [])[0];
+      if (morpheme) {
+        addSandboxWidget(document.querySelector('#qa-sandbox-morphemes'), () => createMorphemeBuilder(
+          document.querySelector('#qa-sandbox-morphemes'),
+          {
+            word: morpheme.word,
+            correctAnswer: morpheme.morphemes,
+            alternatives: morpheme.alternatives,
+            showCorrectAnswers: true,
+          },
+        ));
+      }
+      const task02 = part1.task02;
+      const homogeneousAnswer = {
+        sentenceIndex: task02.targetSentenceIndex,
+        wordIndices: task02.homogeneousWordIndices,
+      };
+      addSandboxWidget(document.querySelector('#qa-sandbox-sentence'), () => {
+        const host = document.querySelector('#qa-sandbox-sentence');
+        const first = document.createElement('div');
+        host.append(first);
+        const widget = createSentenceMarkup(first, {
+          sentences: part1.dictation.sentences,
+          task: { ...task02, correctAnswer: homogeneousAnswer, widgetType: 'sentence_homogeneous' },
+          showCorrectAnswers: true,
+          showHints: true,
+        });
+        const second = document.createElement('div');
+        host.append(second);
+        const task03 = part1.task03;
+        const targetSentence = part1.dictation.sentences.find((item) => item.index === task03.targetSentenceIndex);
+        const parseAnswer = {
+          roles: task03.tokens.map((token) => token.role),
+          pos: task03.tokens.map((token) => token.pos),
+        };
+        const parseWidget = createSentenceMarkup(second, {
+          mode: 'parse',
+          sentence: targetSentence?.text ?? '',
+          targetSentenceIndex: task03.targetSentenceIndex,
+          tokens: task03.tokens,
+          task: { ...task03, correctAnswer: parseAnswer, widgetType: 'sentence_parse' },
+          showCorrectAnswers: true,
+          showHints: true,
+        });
+        return { destroy: () => { widget.destroy?.(); parseWidget.destroy?.(); } };
+      });
+      addSandboxWidget(document.querySelector('#qa-sandbox-dictation'), () => createDictationPlayer(
+        document.querySelector('#qa-sandbox-dictation'),
+        {
+          dictation: part1.dictation,
+          audioFile: part1.audioFile,
+          mode: 'training',
+          settings: { ttsVoice: '', ttsRate: 0.85, ttsPauseSec: 5 },
+        },
+      ));
+    }
+
+    function renderRussianPreview() {
+      russianPreview.replaceChildren();
+      const variant = currentRussianVariant();
+      if (!variant) {
+        russianStatus.className = 'qa-status qa-status--error';
+        russianStatus.textContent = 'В выбранной части нет вариантов.';
+        return;
+      }
+      const heading = document.createElement('h2');
+      heading.textContent = `${variant.id} · ${variant.title}`;
+      const meta = document.createElement('p');
+      meta.textContent = `Верифицирован: ${variant.verified === true ? 'да' : 'нет'}. Часть: ${russianPart === 'part1' ? '1' : '2'}.`;
+      russianPreview.append(heading, meta);
+      russianPreview.append(russianPart === 'part1' ? renderPart1(variant) : renderPart2(variant));
+      russianStatus.className = 'qa-status';
+      russianStatus.textContent = `Показан вариант ${variant.id}. Можно открыть песочницу ниже.`;
+      renderRussianSandbox();
+    }
+
+    async function ensureRussian() {
+      if (!russianLoadPromise) {
+        russianLoadPromise = preloadRussianBanks().catch((error) => {
+          russianLoadPromise = null;
+          throw error;
+        });
+      }
+      await russianLoadPromise;
+      russianPart = russianPartInput.value === 'part2' ? 'part2' : 'part1';
+      populateRussianVariants();
+      renderRussianPreview();
+    }
+
+    russianPartInput.addEventListener('change', () => {
+      russianPart = russianPartInput.value === 'part2' ? 'part2' : 'part1';
+      russianVariantId = null;
+      ensureRussian().catch(showRussianError);
+    });
+    russianVariantInput.addEventListener('change', () => {
+      russianVariantId = russianVariantInput.value;
+      try {
+        renderRussianPreview();
+      } catch (error) {
+        showRussianError(error);
+      }
+    });
+    document.querySelector('#qa-russian-refresh').addEventListener('click', () => {
+      ensureRussian().catch(showRussianError);
+    });
   </script>
 </body>
 </html>

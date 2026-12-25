@@ -882,6 +882,10 @@ function checkStressItem(item, path, taskId, failures) {
     russianFailure(failures, taskId, '4. Индекс ударения',
       `${path}: слово «${item.word}» содержит меньше двух гласных (непригодно для проверки ударения).`);
   }
+  if (/[ёЁ]/.test(item.word)) {
+    russianFailure(failures, taskId, '4. Индекс ударения',
+      `${path}: слово «${item.word}» содержит букву «ё», которая графически выдаёт ударение.`);
+  }
   if (!Number.isInteger(item.stressIndex)
     || item.stressIndex < 0
     || item.stressIndex >= item.word.length
@@ -1010,7 +1014,33 @@ function checkPart1Variant(variant, failures) {
     } else if (sentence.chunks.join(' ') !== sentence.text) {
       russianFailure(failures, taskId, '2. Объём диктанта', `sentences[${index}]: chunks.join(' ') не равен text.`);
     }
+    if (!Array.isArray(sentence.punctograms)) {
+      russianFailure(failures, taskId, '3. Согласованность Части 1', `sentences[${index}].punctograms: ожидается массив.`);
+    } else {
+      sentence.punctograms.forEach((punctogram, pIndex) => {
+        const pPath = `${taskId}.sentences[${index}].punctograms[${pIndex}]`;
+        if (!isObject(punctogram)) {
+          russianFailure(failures, taskId, '3. Согласованность Части 1', `${pPath}: ожидается объект.`);
+          return;
+        }
+        requireRussianString(punctogram.fragment, `${pPath}.fragment`, taskId, failures);
+        requireRussianString(punctogram.rule, `${pPath}.rule`, taskId, failures);
+        if (typeof sentence.text === 'string' && typeof punctogram.fragment === 'string' && punctogram.fragment.trim() !== ''
+          && !sentence.text.includes(punctogram.fragment)) {
+          russianFailure(failures, taskId, '3. Согласованность Части 1',
+            `${pPath}: фрагмент «${punctogram.fragment}» не найден в предложении ${sentence.index}.`);
+        }
+      });
+    }
   });
+  const totalPunctograms = sentences.reduce(
+    (sum, sentence) => sum + (Array.isArray(sentence?.punctograms) ? sentence.punctograms.length : 0),
+    0,
+  );
+  if (totalPunctograms < 3) {
+    russianFailure(failures, taskId, '3. Согласованность Части 1',
+      `В диктанте размечено ${totalPunctograms} пунктограмм, требуется не менее 3.`);
+  }
 
   const task02 = variant?.task02;
   if (isObject(task02)) {
@@ -1647,6 +1677,47 @@ function russianResult(failures, details = {}) {
   };
 }
 
+async function checkPart1AudioFiles(variants1, failures) {
+  let fs = null;
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    try {
+      fs = await import('node:fs/promises');
+    } catch {
+      fs = null;
+    }
+  }
+  for (const variant of variants1) {
+    const raw = variant?.audioFile;
+    if (raw === null || raw === undefined) continue;
+    const taskId = variant?.id ?? 'p1_unknown';
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      russianFailure(failures, taskId, '1. Схема и метаданные', 'audioFile: пустая строка вместо null.');
+      continue;
+    }
+    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(trimmed)) {
+      russianFailure(failures, taskId, '1. Схема и метаданные', `audioFile «${trimmed}» должен быть локальным файлом.`);
+      continue;
+    }
+    let normalized = trimmed.replace(/\\/g, '/');
+    if (normalized.split('/').includes('..')) {
+      russianFailure(failures, taskId, '1. Схема и метаданные', `audioFile «${trimmed}» содержит недопустимый переход «..».`);
+      continue;
+    }
+    normalized = normalized.replace(/^\/+/, '').replace(/^src\//, '');
+    if (!normalized.startsWith('audio/russian/')) {
+      normalized = `audio/russian/${normalized}`;
+    }
+    if (!fs) continue;
+    try {
+      await fs.access(new URL(normalized, import.meta.url));
+    } catch {
+      russianFailure(failures, taskId, '1. Схема и метаданные', `audioFile «${normalized}» не найден в каталоге src/.`);
+    }
+  }
+}
+
 export async function runRussianQa(options = {}) {
   const thresholds = options.thresholds ?? RUSSIAN_QA_THRESHOLDS;
   const failures = [];
@@ -1666,6 +1737,7 @@ export async function runRussianQa(options = {}) {
     const variants1 = Array.isArray(part1?.variants) ? part1.variants : [];
     const variants2 = Array.isArray(part2?.variants) ? part2.variants : [];
     variants1.forEach((variant) => checkPart1Variant(variant, failures));
+    await checkPart1AudioFiles(variants1, failures);
     variants2.forEach((variant) => checkPart2Variant(variant, config, failures));
     checkDrillsBank(drills, thresholds, failures);
     checkRussianCoverage(part1, part2, thresholds, failures);

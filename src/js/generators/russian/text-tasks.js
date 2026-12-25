@@ -172,14 +172,14 @@ function evaluateNoun(userAnswer, task) {
   const nounsCorrect = setsEqual(actualNouns, expectedNouns);
   const fields = ['gender', 'declension', 'number', 'case'];
   const matches = fields.filter((field) => normalizeLabel(userAnswer?.[field]) === normalizeLabel(expected[field])).length;
-  const featurePoints = matches === 4 ? 2 : matches === 3 ? 1 : 0;
+  const featurePoints = matches === 4 ? 1 : 0;
   const points = (nounsCorrect ? 1 : 0) + featurePoints;
-  const feedback = points === 3
+  const feedback = points === 2
     ? 'Ответ верный: все существительные и признаки определены правильно.'
     : points > 0
       ? 'Частично верно. Проверь список существительных или признаки слова.'
       : 'Ответ неверный. Сверь список и грамматические признаки.';
-  return makeEvaluation(points, 3, feedback);
+  return makeEvaluation(points, 2, feedback);
 }
 
 function evaluateAdjective(userAnswer, task) {
@@ -188,14 +188,14 @@ function evaluateAdjective(userAnswer, task) {
     && normalizeText(expected.phrase).length > 0;
   const fields = ['gender', 'number', 'case'];
   const matches = fields.filter((field) => normalizeLabel(userAnswer?.[field]) === normalizeLabel(expected[field])).length;
-  const featurePoints = matches === 3 ? 2 : matches === 2 ? 1 : 0;
+  const featurePoints = matches === 3 ? 1 : 0;
   const points = (phraseCorrect ? 1 : 0) + featurePoints;
-  const feedback = points === 3
+  const feedback = points === 2
     ? 'Ответ верный: словосочетание и его признаки определены правильно.'
     : points > 0
       ? 'Частично верно. Проверь словосочетание или грамматические признаки.'
       : 'Ответ неверный. Сверь словосочетание и грамматические признаки.';
-  return makeEvaluation(points, 3, feedback);
+  return makeEvaluation(points, 2, feedback);
 }
 
 function normalizeVerbs(values) {
@@ -389,8 +389,8 @@ export const rus06Generator = makeRubricGenerator('rus_06', 6, 'Основная
 export const rus07Generator = makeRubricGenerator('rus_07', 7, 'План текста', 3, 'rubric_plan', ['plan'], '5.2 Работа с текстом: составление плана');
 export const rus08Generator = makeRubricGenerator('rus_08', 8, 'Вопрос к тексту', 2, 'rubric_text', ['text'], '5.3 Работа с текстом: формулирование вопроса');
 export const rus09Generator = makeRubricGenerator('rus_09', 9, 'Лексическое значение слова', 2, 'rubric_text', ['text'], '3.1 Лексика: толкование значения слова в контексте');
-export const rus12Generator = makeMorphologyGenerator('rus_12', 12, 'Имя существительное', 3, 'morphology_noun', ['noun'], '3.4 Морфология: имя существительное');
-export const rus13Generator = makeMorphologyGenerator('rus_13', 13, 'Имя прилагательное', 3, 'morphology_adj', ['adjective'], '3.5 Морфология: имя прилагательное');
+export const rus12Generator = makeMorphologyGenerator('rus_12', 12, 'Имя существительное', 2, 'morphology_noun', ['noun'], '3.4 Морфология: имя существительное');
+export const rus13Generator = makeMorphologyGenerator('rus_13', 13, 'Имя прилагательное', 2, 'morphology_adj', ['adjective'], '3.5 Морфология: имя прилагательное');
 export const rus14Generator = makeMorphologyGenerator('rus_14', 14, 'Глагол', 2, 'morphology_verb', ['verb'], '3.6 Морфология: глагол');
 export const rus15Generator = makeRubricGenerator('rus_15', 15, 'Толкование пословицы', 3, 'rubric_text', ['proverb'], '5.4 Речевая ситуация и толкование пословицы');
 

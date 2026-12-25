@@ -57,16 +57,16 @@ export const ANALYTICS_FILTERS = Object.freeze([
 const GRADE_VALUES = new Set([2, 3, 4, 5]);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DEFAULT_COMBINED_CONFIG = Object.freeze({
-  exam: { totalMaxPoints: 38 },
+  exam: { totalMaxPoints: 36 },
   parts: {
     part1: { totalMaxPoints: 12 },
-    part2: { totalMaxPoints: 26 },
+    part2: { totalMaxPoints: 24 },
   },
   gradeThresholds: [
-    { grade: 2, minPoints: 0, maxPoints: 14 },
-    { grade: 3, minPoints: 15, maxPoints: 23 },
-    { grade: 4, minPoints: 24, maxPoints: 32 },
-    { grade: 5, minPoints: 33, maxPoints: 38 },
+    { grade: 2, minPoints: 0, maxPoints: 12 },
+    { grade: 3, minPoints: 13, maxPoints: 22 },
+    { grade: 4, minPoints: 23, maxPoints: 31 },
+    { grade: 5, minPoints: 32, maxPoints: 36 },
   ],
 });
 
@@ -134,8 +134,8 @@ function maximumForExam(exam, subject, part) {
   }
   if (subject === 'math') return 18;
   if (part === 'part1') return 12;
-  if (part === 'part2') return 26;
-  return 38;
+  if (part === 'part2') return 24;
+  return 36;
 }
 
 function gradeForExam(exam) {

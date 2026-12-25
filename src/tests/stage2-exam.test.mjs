@@ -83,7 +83,7 @@ test('часть 1 собирает один верифицированный в
 test('часть 2 использует один вариант для всех заданий и отправляет ручные ответы в очередь', () => {
   const variant = buildRussianExamPart(config, 'part2', 456, { variant: 'p2_v07' });
   assert.equal(variant.tasks.length, 12);
-  assert.equal(variant.maxScore, 26);
+  assert.equal(variant.maxScore, 24);
   assert.ok(variant.tasks.every((task) => task.variantId === 'p2_v07'));
   const session = createExamSession(variant, NOW, { id: 'part2-test' });
   const tasks = generateSessionTasks(session);
@@ -97,13 +97,13 @@ test('часть 2 использует один вариант для всех 
     evaluation.reviewTasks.map((item) => item.wrapper.taskId),
     ['rus_06', 'rus_07', 'rus_08', 'rus_09', 'rus_15'],
   );
-  assert.equal(evaluation.autoScore, 14);
+  assert.equal(evaluation.autoScore, 12);
   assert.equal(evaluation.perTask.rus_04, 2);
   assert.equal(evaluation.perTask.rus_06, null);
   assert.equal(evaluation.perTask.rus_10, 1);
   const entry = createRussianExamHistoryEntry(session, evaluation, NOW);
   assert.equal(entry.status, 'pending_review');
-  assert.equal(entry.autoScore, 14);
+  assert.equal(entry.autoScore, 12);
   assert.equal(entry.manualScore, null);
 
   const state = createDefaultState(NOW);
@@ -132,35 +132,35 @@ test('часть 2 использует один вариант для всех 
   }
   const finalized = finalizeRussianExamIfReady(state, entry.id, config, NOW);
   assert.equal(finalized.status, 'graded');
-  assert.equal(finalized.primaryScore, 26);
-  assert.equal(finalized.maxScore, 26);
+  assert.equal(finalized.primaryScore, 24);
+  assert.equal(finalized.maxScore, 24);
   assert.equal(finalized.grade, 5);
-  assert.equal(finalized.combinedScore, 38);
+  assert.equal(finalized.combinedScore, 36);
   assert.equal(finalized.combinedGrade, 5);
   assert.equal(state.pendingNotifications.length, 1);
 });
 
-test('сводная оценка использует пороги 38 баллов и не считается до проверки', () => {
+test('сводная оценка использует пороги 36 баллов и не считается до проверки', () => {
   const combined = calculateCombinedRussianScore(
     { subject: 'russian', part: 'part1', status: 'graded', primaryScore: 11 },
-    { subject: 'russian', part: 'part2', status: 'graded', primaryScore: 24 },
+    { subject: 'russian', part: 'part2', status: 'graded', primaryScore: 22 },
     config,
   );
-  assert.equal(combined.combinedScore, 35);
+  assert.equal(combined.combinedScore, 33);
   assert.equal(combined.combinedGrade, 5);
-  assert.equal(combined.maxScore, 38);
+  assert.equal(combined.maxScore, 36);
   assert.equal(calculateCombinedRussianScore(
     { subject: 'russian', part: 'part1', status: 'pending_review', primaryScore: null },
-    { subject: 'russian', part: 'part2', status: 'graded', primaryScore: 24 },
+    { subject: 'russian', part: 'part2', status: 'graded', primaryScore: 22 },
     config,
   ), null);
   const partConfig = getRussianPartConfig(config, 'part2');
-  assert.equal(partConfig.exam.totalMaxPoints, 26);
+  assert.equal(partConfig.exam.totalMaxPoints, 24);
   assert.equal(partConfig.topics.length, 12);
   const variant = buildRussianExamPart(config, 'part2', 789);
   const session = createExamSession(variant, NOW);
   const perTask = Object.fromEntries(session.tasks.map((task) => [task.taskId, task.maxPoints]));
-  assert.equal(scoreExamSession(session, perTask).primaryScore, 26);
+  assert.equal(scoreExamSession(session, perTask).primaryScore, 24);
   assert.equal(scoreExamSession(session, perTask).grade, 5);
 });
 

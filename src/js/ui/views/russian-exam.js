@@ -182,7 +182,7 @@ export function renderRussianExamChooser(container, context) {
   const grid = createElement(document, 'div', 'russian-exam-chooser__grid');
   for (const [partId, title, description, maxPoints] of [
     ['part1', 'Часть 1 · Диктант и разбор', '3 задания · диктант в тетради, однородные члены и синтаксический разбор', 12],
-    ['part2', 'Часть 2 · Текст и языковые нормы', '12 заданий · ударения, фонетика, работа с текстом, морфемы и части речи', 26],
+    ['part2', 'Часть 2 · Текст и языковые нормы', '12 заданий · ударения, фонетика, работа с текстом, морфемы и части речи', 24],
   ]) {
     const variants = getVariantsForPart(partId);
     const completedIds = getCompletedVariantIds(context.state?.examHistory, 'russian', partId);
@@ -315,7 +315,7 @@ export function renderRussianExam(container, context) {
     );
     const facts = createElement(document, 'div', 'exam-intro__facts');
     for (const [value, label] of [
-      [part === 'part1' ? '3 задания' : '12 заданий', `максимум ${part === 'part1' ? 12 : 26} первичных баллов`],
+      [part === 'part1' ? '3 задания' : '12 заданий', `максимум ${part === 'part1' ? 12 : 24} первичных баллов`],
       ['45 минут', 'отдельный таймер на эту часть'],
       [
         variants.length > 0 ? `${completedIds.size} из ${variants.length}` : 'Проверка родителем',

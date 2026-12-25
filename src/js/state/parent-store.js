@@ -652,7 +652,7 @@ function combinedResult(state, config) {
   const part2 = latestGradedPart(state, 'part2');
   if (!part1 || !part2) return { combinedScore: null, combinedGrade: null, part1, part2 };
   const combinedScore = part1.primaryScore + part2.primaryScore;
-  const totalMaxPoints = validScore(config?.exam?.totalMaxPoints) ?? 38;
+  const totalMaxPoints = validScore(config?.exam?.totalMaxPoints) ?? 36;
   if (combinedScore > totalMaxPoints || !Array.isArray(config?.gradeThresholds)) {
     return { combinedScore: null, combinedGrade: null, part1, part2 };
   }

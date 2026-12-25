@@ -45,8 +45,8 @@ test('аналитика собирает сводные пары по хрон�
   state.examHistory.push(
     gradedExam('part1-first', '2026-12-20T10:00:00Z', 'russian', 'part1', 10, 12, 4, 'rus_01', 1, 7, 5),
     gradedExam('part1-second', '2026-12-21T10:00:00Z', 'russian', 'part1', 11, 12, 5, 'rus_02', 2, 2, 2),
-    gradedExam('part2-first', '2026-12-22T10:00:00Z', 'russian', 'part2', 20, 26, 4, 'rus_06', 6, 2, 1),
-    gradedExam('part2-second', '2026-12-23T10:00:00Z', 'russian', 'part2', 22, 26, 5, 'rus_07', 7, 3, 2),
+    gradedExam('part2-first', '2026-12-22T10:00:00Z', 'russian', 'part2', 18, 24, 4, 'rus_06', 6, 2, 1),
+    gradedExam('part2-second', '2026-12-23T10:00:00Z', 'russian', 'part2', 20, 24, 5, 'rus_07', 7, 3, 2),
     gradedExam('part1-unpaired', '2026-12-24T10:00:00Z', 'russian', 'part1', 9, 12, 4, 'rus_03', 3, 3, 2),
   );
   const combined = buildCombinedAttempts(state, config);
@@ -55,8 +55,8 @@ test('аналитика собирает сводные пары по хрон�
     ['part1-first', 'part2-first'],
     ['part1-second', 'part2-second'],
   ]);
-  assert.deepEqual(combined.map((attempt) => attempt.score), [30, 33]);
-  assert.deepEqual(combined.map((attempt) => attempt.grade), [4, 5]);
+  assert.deepEqual(combined.map((attempt) => attempt.score), [28, 31]);
+  assert.deepEqual(combined.map((attempt) => attempt.grade), [4, 4]);
   assert.equal(combined[0].date, '2026-12-22T10:00:00Z');
   assert.equal(buildAnalyticsAttempts(state, 'russian-combined', config).length, 2);
   assert.equal(buildAnalyticsAttempts(state, 'russian-part1', config).length, 3);
@@ -72,7 +72,7 @@ test('фильтры и нормализация сохраняют статус
     part: 'part2',
     status: 'pending_review',
     primaryScore: null,
-    maxScore: 26,
+    maxScore: 24,
     grade: null,
     perTask: { rus_06: null },
     tasks: [{ taskId: 'rus_06', number: 6, maxPoints: 2 }],
@@ -111,7 +111,7 @@ test('ссылки сводной пары ведут к обоим отчёта
   const state = createDefaultState(NOW);
   state.examHistory.push(
     gradedExam('part1-link', '2026-12-20T10:00:00Z', 'russian', 'part1', 10, 12, 4, 'rus_01', 1, 7, 5),
-    gradedExam('part2-link', '2026-12-21T10:00:00Z', 'russian', 'part2', 20, 26, 4, 'rus_06', 6, 2, 1),
+    gradedExam('part2-link', '2026-12-21T10:00:00Z', 'russian', 'part2', 18, 24, 4, 'rus_06', 6, 2, 1),
   );
   const [combined] = buildCombinedAttempts(state, config);
   assert.deepEqual(getAttemptReportLinks(combined).map((link) => link.href), [

@@ -444,8 +444,8 @@ export function renderHome(container, context) {
     cards.append(summaryCard(
       document,
       'Сводная оценка Ч.1 + Ч.2',
-      combined.combinedGrade ? `«${combined.combinedGrade}»` : `${combined.combinedScore} / 38`,
-      `${combined.combinedScore} из 38 баллов`,
+      combined.combinedGrade ? `«${combined.combinedGrade}»` : `${combined.combinedScore} / ${combined.maxScore ?? 36}`,
+      `${combined.combinedScore} из ${combined.maxScore ?? 36} баллов`,
       'summary-card--combined',
     ));
   }

@@ -6,7 +6,7 @@
     "grade": 4,
     "schoolYear": "2026/2027",
     "durationMinutes": 45,
-    "totalMaxPoints": 38
+    "totalMaxPoints": 36
   },
   "parts": {
     "part1": {
@@ -21,12 +21,12 @@
     },
     "part2": {
       "durationMinutes": 45,
-      "totalMaxPoints": 26,
+      "totalMaxPoints": 24,
       "gradeThresholds": [
-        { "grade": 2, "minPoints": 0, "maxPoints": 9 },
-        { "grade": 3, "minPoints": 10, "maxPoints": 15 },
-        { "grade": 4, "minPoints": 16, "maxPoints": 21 },
-        { "grade": 5, "minPoints": 22, "maxPoints": 26 }
+        { "grade": 2, "minPoints": 0, "maxPoints": 8 },
+        { "grade": 3, "minPoints": 9, "maxPoints": 14 },
+        { "grade": 4, "minPoints": 15, "maxPoints": 19 },
+        { "grade": 5, "minPoints": 20, "maxPoints": 24 }
       ]
     }
   },
@@ -146,7 +146,7 @@
       "number": 12,
       "part": "part2",
       "title": "Имя существительное",
-      "maxPoints": 3,
+      "maxPoints": 2,
       "checkType": "auto",
       "widgetType": "morphology_noun",
       "codifierTopic": "3.4 Морфология: имя существительное"
@@ -156,7 +156,7 @@
       "number": 13,
       "part": "part2",
       "title": "Имя прилагательное",
-      "maxPoints": 3,
+      "maxPoints": 2,
       "checkType": "auto",
       "widgetType": "morphology_adj",
       "codifierTopic": "3.5 Морфология: имя прилагательное"
@@ -183,10 +183,10 @@
     }
   ],
   "gradeThresholds": [
-    { "grade": 2, "minPoints": 0, "maxPoints": 14 },
-    { "grade": 3, "minPoints": 15, "maxPoints": 23 },
-    { "grade": 4, "minPoints": 24, "maxPoints": 32 },
-    { "grade": 5, "minPoints": 33, "maxPoints": 38 }
+    { "grade": 2, "minPoints": 0, "maxPoints": 12 },
+    { "grade": 3, "minPoints": 13, "maxPoints": 22 },
+    { "grade": 4, "minPoints": 23, "maxPoints": 31 },
+    { "grade": 5, "minPoints": 32, "maxPoints": 36 }
   ],
   "dictationScoring": {
     "k1": {

@@ -250,7 +250,7 @@ registerSubject({
     { id: 'part1', label: 'Часть 1', title: 'Часть 1 · Задания 1–3', range: [1, 3] },
     { id: 'part2', label: 'Часть 2', title: 'Часть 2 · Задания 4–15', range: [4, 15] },
   ],
-  defaultMaxScore: (part) => (part === 'part1' ? 12 : part === 'part2' ? 26 : 38),
+  defaultMaxScore: (part) => (part === 'part1' ? 12 : part === 'part2' ? 24 : 36),
   hardTaskIds: ['rus_03', 'rus_11', 'rus_12', 'rus_13'],
   manualTaskIds: ['rus_01', 'rus_06', 'rus_07', 'rus_08', 'rus_09', 'rus_15'],
   hybridTaskIds: ['rus_10'],

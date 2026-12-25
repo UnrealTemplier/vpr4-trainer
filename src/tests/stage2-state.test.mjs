@@ -52,20 +52,20 @@ function zeroScores() {
   return Object.fromEntries(config.topics.map((topic) => [topic.taskId, 0]));
 }
 
-test('конфигурация русского языка содержит две части и 38 баллов', () => {
+test('конфигурация русского языка содержит две части и 36 баллов', () => {
   assert.equal(config.vprYear, 2027);
   assert.equal(config.subject, 'russian');
   assert.equal(config.topics.length, 15);
-  assert.equal(config.topics.reduce((sum, topic) => sum + topic.maxPoints, 0), 38);
+  assert.equal(config.topics.reduce((sum, topic) => sum + topic.maxPoints, 0), 36);
   assert.equal(config.topics.filter((topic) => topic.part === 'part1')
     .reduce((sum, topic) => sum + topic.maxPoints, 0), 12);
   assert.equal(config.topics.filter((topic) => topic.part === 'part2')
-    .reduce((sum, topic) => sum + topic.maxPoints, 0), 26);
+    .reduce((sum, topic) => sum + topic.maxPoints, 0), 24);
   assert.equal(config.parts.part1.totalMaxPoints, 12);
-  assert.equal(config.parts.part2.totalMaxPoints, 26);
+  assert.equal(config.parts.part2.totalMaxPoints, 24);
   const result = calculateExamScore(zeroScores(), config);
   assert.equal(result.primaryScore, 0);
-  assert.equal(result.maxScore, 38);
+  assert.equal(result.maxScore, 36);
   assert.equal(result.grade, 2);
 });
 

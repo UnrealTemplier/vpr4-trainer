@@ -1492,11 +1492,11 @@ function makeRussianPartialAnswer(taskId, task) {
   }
   if (taskId === 'rus_12') {
     answer.gender = answer.gender === 'мужской' ? 'женский' : 'мужской';
-    return { answer, points: 2 };
+    return { answer, points: 1 };
   }
   if (taskId === 'rus_13') {
     answer.gender = answer.gender === 'мужской' ? 'женский' : 'мужской';
-    return { answer, points: 2 };
+    return { answer, points: 1 };
   }
   if (taskId === 'rus_14') {
     if (!Array.isArray(answer.verbs) || answer.verbs.length === 0) return null;

@@ -113,21 +113,21 @@
     {
       "grade": 2,
       "minPoints": 0,
-      "maxPoints": 5
+      "maxPoints": 4
     },
     {
       "grade": 3,
-      "minPoints": 6,
-      "maxPoints": 9
+      "minPoints": 5,
+      "maxPoints": 8
     },
     {
       "grade": 4,
-      "minPoints": 10,
-      "maxPoints": 14
+      "minPoints": 9,
+      "maxPoints": 13
     },
     {
       "grade": 5,
-      "minPoints": 15,
+      "minPoints": 14,
       "maxPoints": 18
     }
   ]

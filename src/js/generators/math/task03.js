@@ -103,6 +103,9 @@ function makeAttempt(rng, difficulty, subType) {
   const firstCost = firstCount * prices[0];
   const secondCost = secondCount * prices[1];
   const total = firstCost + secondCost;
+  const intermediateResults = subType === 'change'
+    ? [firstCost, secondCost, total]
+    : [firstCost, secondCost];
   const base = {
     products,
     prices,
@@ -111,7 +114,7 @@ function makeAttempt(rng, difficulty, subType) {
     firstCost,
     secondCost,
     total,
-    intermediateResults: [firstCost, secondCost, total],
+    intermediateResults,
   };
   if (subType === 'change') {
     const suitableBills = BILLS.filter((bill) => bill > total);
@@ -163,6 +166,9 @@ function fallbackAttempt(rng, subType) {
   const firstCost = firstCount * prices[0];
   const secondCost = secondCount * prices[1];
   const total = firstCost + secondCost;
+  const intermediateResults = subType === 'change'
+    ? [firstCost, secondCost, total]
+    : [firstCost, secondCost];
   const base = {
     products,
     prices,
@@ -171,7 +177,7 @@ function fallbackAttempt(rng, subType) {
     firstCost,
     secondCost,
     total,
-    intermediateResults: [firstCost, secondCost, total],
+    intermediateResults,
   };
   if (subType === 'change') {
     const bill = BILLS.find((item) => item > total) ?? 2000;
@@ -261,16 +267,29 @@ function stepsAllowPartialCredit(userAnswer, task) {
   }
   const expected = task.intermediateResults;
   const actual = userAnswer.steps.map((item) => normalizeIntegerInput(item));
-  if (expected.length < 2 || actual.length < expected.length) {
+  if (expected.length < 2 || actual.length < 1) {
     return false;
   }
-  const prefixLength = expected.length - 1;
-  for (let index = 0; index < prefixLength; index += 1) {
+  if (task.subType === 'change' && expected.length >= 3) {
+    const allMatch = actual.length >= 3
+      && actual[0] === expected[0]
+      && actual[1] === expected[1]
+      && actual[2] === expected[2];
+    const firstTwoMatch = actual.length >= 2
+      && actual[0] === expected[0]
+      && actual[1] === expected[1];
+    const hasTotal = actual.includes(expected[2]);
+    return allMatch || firstTwoMatch || hasTotal;
+  }
+  if (actual.length < expected.length) {
+    return false;
+  }
+  for (let index = 0; index < expected.length; index += 1) {
     if (actual[index] !== expected[index]) {
       return false;
     }
   }
-  return actual[expected.length - 1] !== expected[expected.length - 1];
+  return true;
 }
 
 function readNumericAnswer(userAnswer) {

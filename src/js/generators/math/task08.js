@@ -86,16 +86,16 @@ function stepsAllowPartialCredit(userAnswer, task) {
     return false;
   }
   const expected = task.intermediateResults;
-  if (expected.length < 3 || userAnswer.steps.length < expected.length) {
+  if (expected.length < 2 || userAnswer.steps.length < expected.length) {
     return false;
   }
   const actual = userAnswer.steps.map((item) => normalizeIntegerInput(stepValue(item)));
-  for (let index = 0; index < expected.length - 1; index += 1) {
+  for (let index = 0; index < expected.length; index += 1) {
     if (actual[index] !== expected[index]) {
       return false;
     }
   }
-  return actual[expected.length - 1] !== expected[expected.length - 1];
+  return true;
 }
 
 function makeMassTask(rng, level) {
@@ -115,7 +115,7 @@ function makeMassTask(rng, level) {
         answer: packageCount,
         answerLabel: 'Количество пакетов',
         promptHtml: `<p>Общая масса коробки с яблоками — ${kilograms} кг ${grams} г. Коробка весит ${tare} г. Яблоки расфасовали в пакеты по ${packageWeight} г каждый.</p><p>Сколько получилось пакетов? <b>Ответ — число пакетов.</b></p>`,
-        intermediateResults: [total, net, packageCount],
+        intermediateResults: [total, net],
         hints: [
           'Сначала переведи килограммы и граммы в граммы.',
           `Из общей массы вычти массу коробки: ${tare} г.`,
@@ -136,7 +136,7 @@ function makeMassTask(rng, level) {
     answer: 10,
     answerLabel: 'Количество пакетов',
     promptHtml: '<p>Общая масса коробки с яблоками — 2 кг 600 г. Коробка весит 600 г. Яблоки расфасовали в пакеты по 200 г каждый.</p><p>Сколько получилось пакетов? <b>Ответ — число пакетов.</b></p>',
-    intermediateResults: [2600, 2000, 10],
+    intermediateResults: [2600, 2000],
     hints: [
       'Сначала переведи килограммы и граммы в граммы.',
       'Из общей массы вычти массу коробки: 600 г.',
@@ -166,7 +166,7 @@ function makeMovementTask(rng, level) {
     answer,
     answerLabel: 'Расстояние в километрах',
     promptHtml: `<p>${pair.title} двинулись из одной точки в противоположных направлениях. Скорость ${MOVEMENT_GENITIVE[pair.first]} — ${firstSpeed} км/ч, скорость ${MOVEMENT_GENITIVE[pair.second]} — ${secondSpeed} км/ч.</p><p>Какое расстояние будет между ними через ${minutes} ${pluralize(minutes, ['минута', 'минуты', 'минут'])}? <b>Ответ вырази в километрах.</b></p>`,
-    intermediateResults: [hours, firstDistance, secondDistance, answer],
+    intermediateResults: [hours, firstDistance, secondDistance],
     hints: [
       `Переведи ${minutes} минут в часы.`,
       `Найди расстояние каждого объекта за ${hoursWord(hours)}.`,
@@ -198,7 +198,7 @@ function makeProductivityTask(rng, level) {
     answer: remaining,
     answerLabel: 'Количество оставшихся деталей',
     promptHtml: `<p>Первый мастер за один час делает ${firstRate} ${pluralize(firstRate, ['деталь', 'детали', 'деталей'])}, а второй — ${secondRate} ${pluralize(secondRate, ['деталь', 'детали', 'деталей'])}.</p><p>Первый работал ${firstTime} ${pluralize(firstTime, ['час', 'часа', 'часов'])}, второй — ${secondTime} ${pluralize(secondTime, ['час', 'часа', 'часов'])}. Заказчик ждёт ${order} ${pluralize(order, ['деталь', 'детали', 'деталей'])}.</p><p>Сколько ещё деталей нужно сделать? <b>Ответ — число деталей.</b></p>`,
-    intermediateResults: [firstProduced, secondProduced, totalProduced, remaining],
+    intermediateResults: [firstProduced, secondProduced, totalProduced],
     hints: [
       'Найди, сколько деталей сделал каждый мастер отдельно.',
       'Сложи результаты работы двух мастеров.',
@@ -232,7 +232,7 @@ function makeFabricTask(rng, level) {
         answer: secondCount,
         answerLabel: 'Количество изделий второго типа',
         promptHtml: `<p>Из куска ткани длиной ${meters} м ${centimeters} см сшили ${firstCount} ${pluralize(firstCount, ['изделие', 'изделия', 'изделий'])} первого типа по ${firstLength} см каждое.</p><p>Из остатка сшили изделия второго типа по ${secondLength} см каждое. Сколько таких изделий получилось? <b>Ответ — число изделий.</b></p>`,
-        intermediateResults: [total, used, remainder, secondCount],
+        intermediateResults: [total, used, remainder],
         hints: [
           'Переведи метры и сантиметры в сантиметры.',
           `Найди длину ткани, которая уже использована: ${firstCount} × ${firstLength}.`,
@@ -254,7 +254,7 @@ function makeFabricTask(rng, level) {
     answer: 4,
     answerLabel: 'Количество изделий второго типа',
     promptHtml: '<p>Из куска ткани длиной 6 м 80 см сшили 3 изделия первого типа по 120 см каждое.</p><p>Из остатка сшили изделия второго типа по 80 см каждое. Сколько таких изделий получилось? <b>Ответ — число изделий.</b></p>',
-    intermediateResults: [680, 360, 320, 4],
+    intermediateResults: [680, 360, 320],
     hints: [
       'Переведи метры и сантиметры в сантиметры.',
       'Найди длину ткани, которая уже использована: 3 × 120.',

@@ -157,6 +157,24 @@
   touch-action: none;
 }
 
+.grid-widget__canvas:focus-visible {
+  border-color: var(--color-primary);
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.grid-draw__cursor {
+  fill: rgba(53, 99, 150, 0.22);
+  stroke: var(--color-primary);
+  stroke-width: 2.5;
+}
+
+.grid-draw__anchor {
+  fill: var(--color-primary);
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
 .grid-widget__hint {
   grid-column: 1;
   grid-row: 2;

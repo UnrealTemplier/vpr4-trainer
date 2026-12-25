@@ -12,7 +12,9 @@ import { getGenerator } from '../../generators/math/index.js';
 import { getRussianGenerator } from '../../generators/russian/index.js';
 import { awardXp, createGamificationState, XP_REWARDS } from '../../state/gamification.js';
 import { recordExamResult } from '../../state/mastery.js';
+import { createStateSnapshot, restoreStateSnapshot } from '../../state/storage.js';
 import { createInputRenderer, isEmptyAnswer } from '../widgets/input-renderer.js';
+import { createScratchpad } from '../widgets/scratchpad.js';
 import { createElement, resolveContainer } from './shared.js';
 
 const configPromises = new Map();
@@ -124,10 +126,14 @@ export function renderExam(container, context) {
   const root = resolveContainer(container);
   const document = root.ownerDocument;
   let disposed = false;
-  let session = context.state?.activeExam ?? null;
+  const storedSession = context.state?.activeExam ?? null;
+  let session = storedSession && (!storedSession.subject || storedSession.subject === 'math')
+    ? storedSession
+    : null;
   let taskWrappers = [];
   let currentTask = null;
   let inputRenderer = null;
+  let scratchpad = null;
   let timerId = null;
   let timerElement = null;
   let warningElement = null;
@@ -315,6 +321,63 @@ export function renderExam(container, context) {
     confirmButton.focus();
   }
 
+  function renderExpiredSession() {
+    if (disposed || !session) return;
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+    scratchpad?.destroy();
+    scratchpad = null;
+    inputRenderer?.destroy();
+    inputRenderer = null;
+    root.replaceChildren();
+    const counts = sessionCounts();
+    const panel = createElement(document, 'section', 'panel exam-expired');
+    panel.append(
+      createElement(document, 'span', 'page-header__eyebrow', 'Незавершённый пробный ВПР'),
+      createElement(document, 'h1', '', 'Время незавершённой работы уже вышло'),
+      createElement(
+        document,
+        'p',
+        'exam-intro__lead',
+        `Сохранено ответов: ${counts.answered} из ${counts.total}. Выбери, сдать сохранённые ответы или отменить просроченный пробник без записи результата.`,
+      ),
+    );
+    const actions = createElement(document, 'div', 'exam-intro__actions');
+    const submitButton = document.createElement('button');
+    submitButton.type = 'button';
+    submitButton.className = 'primary-button';
+    submitButton.dataset.examAction = 'submit-expired';
+    submitButton.textContent = 'Сдать сохранённые ответы';
+    const discardButton = document.createElement('button');
+    discardButton.type = 'button';
+    discardButton.className = 'secondary-button';
+    discardButton.dataset.examAction = 'discard-expired';
+    discardButton.textContent = 'Отменить просроченный пробник';
+    actions.append(submitButton, discardButton);
+    panel.append(actions);
+    root.append(panel);
+  }
+
+  function discardExpiredSession() {
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+    delete context.state.activeExam;
+    session = null;
+    currentTask = null;
+    taskWrappers = [];
+    scratchpad?.destroy();
+    scratchpad = null;
+    inputRenderer?.destroy();
+    inputRenderer = null;
+    context.save?.();
+    context.refreshHeader?.();
+    renderIntro();
+  }
+
   function finishExam() {
     if (finishing || !session) return;
     finishing = true;
@@ -322,8 +385,10 @@ export function renderExam(container, context) {
       clearInterval(timerId);
       timerId = null;
     }
+    let snapshot = null;
     try {
       saveCurrentAnswer();
+      snapshot = createStateSnapshot(context.state);
       if (taskWrappers.length === 0) taskWrappers = generateSessionTasks(session);
       const now = new Date();
       const evaluation = evaluateExamSession(session, taskWrappers, session.answers);
@@ -396,6 +461,8 @@ export function renderExam(container, context) {
       }
       session = null;
       currentTask = null;
+      scratchpad?.destroy();
+      scratchpad = null;
       inputRenderer?.destroy();
       inputRenderer = null;
       context.refreshHeader?.();
@@ -403,6 +470,10 @@ export function renderExam(container, context) {
       if (typeof context.navigate === 'function') context.navigate(reportHash);
       else if (typeof window !== 'undefined') window.location.hash = reportHash;
     } catch (error) {
+      if (snapshot) {
+        restoreStateSnapshot(context.state, snapshot);
+        session = context.state.activeExam ?? session;
+      }
       finishing = false;
       if (statusElement) {
         statusElement.textContent = `Не удалось сдать работу: ${error.message ?? 'попробуй ещё раз.'}`;
@@ -439,6 +510,8 @@ export function renderExam(container, context) {
       showError(error);
       return;
     }
+    scratchpad?.destroy();
+    scratchpad = null;
     inputRenderer?.destroy();
     inputRenderer = null;
     currentTask = null;
@@ -541,9 +614,10 @@ export function renderExam(container, context) {
     const answerPanel = createElement(document, 'section', 'panel exam-answer');
     const answerHeader = createElement(document, 'div', 'trainer-answer__header');
     answerHeader.append(createElement(document, 'h2', '', 'Твой ответ'));
+    const scratchpadHost = createElement(document, 'div', 'exam-scratchpad trainer-scratchpad');
     statusElement = createElement(document, 'p', 'exam-save-status', 'Ответы сохраняются автоматически.');
     statusElement.setAttribute('role', 'status');
-    answerHeader.append(statusElement);
+    answerHeader.append(statusElement, scratchpadHost);
     const inputHost = createElement(document, 'div', 'exam-input');
     const note = createElement(
       document,
@@ -592,6 +666,10 @@ export function renderExam(container, context) {
     });
     const savedAnswer = session.answers[currentTask.taskId];
     if (savedAnswer !== null && savedAnswer !== undefined) inputRenderer.setValue(savedAnswer);
+    scratchpad = createScratchpad(scratchpadHost, {
+      taskId: `exam:${session.id}`,
+      seed: currentTask.taskId,
+    });
     updateNavigation();
     if (timerId === null) timerId = setInterval(updateTimer, 1000);
     updateTimer();
@@ -608,8 +686,12 @@ export function renderExam(container, context) {
       removeConfirmation();
       return;
     }
-    if (button.dataset.examAction === 'confirm-submit') {
+    if (button.dataset.examAction === 'confirm-submit' || button.dataset.examAction === 'submit-expired') {
       finishExam();
+      return;
+    }
+    if (button.dataset.examAction === 'discard-expired') {
+      discardExpiredSession();
       return;
     }
     if (button.dataset.examAction === 'submit') {
@@ -673,6 +755,8 @@ export function renderExam(container, context) {
     root.removeEventListener('input', onInput);
     root.removeEventListener('change', onChange);
     globalThis.removeEventListener?.('pagehide', onPageHide);
+    scratchpad?.destroy();
+    scratchpad = null;
     inputRenderer?.destroy();
     inputRenderer = null;
   }
@@ -681,8 +765,12 @@ export function renderExam(container, context) {
   root.addEventListener('input', onInput);
   root.addEventListener('change', onChange);
   globalThis.addEventListener?.('pagehide', onPageHide);
-  if (session) renderSession();
-  else renderIntro();
+  if (session) {
+    if (getExamRemainingSeconds(session) <= 0) renderExpiredSession();
+    else renderSession();
+  } else {
+    renderIntro();
+  }
   return cleanup;
 }
 

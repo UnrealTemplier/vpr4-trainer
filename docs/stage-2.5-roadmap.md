@@ -73,9 +73,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2.5 (Укрепление фундамента, закрытие всех замечаний аудита и подготовка к мультипредметности)
-- **Выполнено шагов:** 3 / 12
-- **Следующий шаг к выполнению:** Шаг 4
-- **Последний коммит этапа 2.5:** `stage-2.5/step-3` (локальные даты, интервальное повторение, XP, русские бейджи, фоны и бэкап)
+- **Выполнено шагов:** 4 / 12
+- **Следующий шаг к выполнению:** Шаг 5
+- **Последний коммит этапа 2.5:** `stage-2.5/step-4` (математика — частичные баллы, `step_solution`, черновик, просроченный ВПР и клавиатурная сетка)
 
 ---
 
@@ -229,7 +229,7 @@ node src/qa-cli.mjs
 
 ---
 
-### [ ] Шаг 4: Математика — баги оценивания, нормализация `step_solution`, черновик в экзамене, просроченные сессии и клавиатурная сетка
+### [x] Шаг 4: Математика — баги оценивания, нормализация `step_solution`, черновик в экзамене, просроченные сессии и клавиатурная сетка
 
 **Проблемы, которые решает шаг:**
 1. В `src/js/generators/math/task03.js:103, 121-125, 249-267` `intermediateResults` всегда `[firstCost, secondCost, total]`: для `unit_price` шаги иные, а для `change` `stepsAllowPartialCredit()` требует `actual[2] !== total`, из-за чего при 3 верных промежуточных шагах и ошибке только в финальном вычитании сдачи ученик получает `0` вместо `1`.
@@ -245,24 +245,24 @@ node src/qa-cli.mjs
 - Создать: `src/tests/stage25-math-core.test.mjs`.
 
 **Подробный план действий:**
-- [ ] Исправить частичное оценивание в `task03.js` и `task08.js`:
+- [x] Исправить частичное оценивание в `task03.js` и `task08.js`:
   - В `task03.js`: для каждого подтипа формировать **действительно промежуточные** шаги (без подмены на уже данную в условии сумму):
     - `change`: промежуточные `[firstCost, secondCost, total]` — если ученик верно нашёл `total` (или `firstCost` и `secondCost`), но ошибся в вычитании сдачи `bill - total` → **1 из 2 баллов**!
     - `unit_price`: промежуточные `[knownCost, remainingCost]` — верные промежуточные при ошибке в делении на количество → **1 из 2 баллов**.
     - `total` / `budget`: верные стоимости позиций `[firstCost, secondCost]` при ошибке в финальном сложении/сравнении → **1 из 2 баллов**.
   - В `task08.js`: разделять промежуточные действия (`intermediateSteps`, не включающие финальный ответ) и финальный ответ; если все промежуточные действия верны, а ошибка только в последнем действии/ответе → **1 из 2 баллов**.
-- [ ] Исправить `normalizeWithReference()` в `src/js/engine/task-runner.js`:
+- [x] Исправить `normalizeWithReference()` в `src/js/engine/task-runner.js`:
   - Если `value` — объект вида `{ answer, steps }` (для `step_solution`), нормализовать `value.answer` через `normalizeIntegerInput` и `value.steps` (массив строк/чисел), возвращая нормализованный объект `{ answer, steps }`, а не `null`.
-- [ ] Добавить плавающий `Scratchpad` в `src/js/ui/views/exam.js`:
+- [x] Добавить плавающий `Scratchpad` в `src/js/ui/views/exam.js`:
   - Инициализировать черновик для заданий боевого ВПР по математике (сохраняя заметки по ключу `exam:<examId>:<taskId>`, очищать DOM-подписки в `cleanup()`).
-- [ ] Исправить обработку просроченного `activeExam` и откаты при сбое `save()` в `exam.js` и `russian-exam.js`:
+- [x] Исправить обработку просроченного `activeExam` и откаты при сбое `save()` в `exam.js` и `russian-exam.js`:
   - Если при открытии активной сессии `getExamRemainingSeconds(session) <= 0` и сессия была начата раньше текущего входа (не в текущем тике таймера), показать экран «Время незавершённой работы уже вышло» с двумя кнопками: **«Сдать сохранённые ответы»** (показать, сколько заданий заполнено) и **«Отменить просроченный пробник»** (удаляет `activeExam` без записи «2» в `examHistory`).
   - Перед мутацией `state` при сдаче работы делать `createStateSnapshot(state)`; если `context.save() === false`, откатывать состояние через `restoreStateSnapshot()` и показывать понятную ошибку без дублирования записей и XP.
-- [ ] Добавить полную клавиатурную поддержку в `src/js/ui/widgets/grid-draw.js`:
+- [x] Добавить полную клавиатурную поддержку в `src/js/ui/widgets/grid-draw.js`:
   - Сделать SVG фокусируемым (`tabindex="0"`, `role="application"`, `aria-label` с инструкцией).
   - Стрелки `ArrowUp/Down/Left/Right` перемещают видимый SVG-курсор по узлам сетки; `Enter` / `Space` фиксирует начальную и конечную точку отрезка или два угла прямоугольника; `Escape` отменяет незавершённое выделение; `Delete`/`Backspace` очищает фигуру.
   - Добавить стили для `.grid-draw__cursor` в `src/css/widgets.css`.
-- [ ] Написать тесты `src/tests/stage25-math-core.test.mjs`: частичный балл `task03` (`change`, `unit_price`, `budget`, `total`), `task08`, `runTask` с `normalize: true` для `{ answer, steps }`, откат при сбое `save()`, просроченная сессия, клавиатурное рисование в `grid-draw`.
+- [x] Написать тесты `src/tests/stage25-math-core.test.mjs`: частичный балл `task03` (`change`, `unit_price`, `budget`, `total`), `task08`, `runTask` с `normalize: true` для `{ answer, steps }`, откат при сбое `save()`, просроченная сессия, клавиатурное рисование в `grid-draw`.
 
 **Проверка Шага 4:**
 ```bash
@@ -674,3 +674,14 @@ git diff --check
 - Обновлены `src/tests/stage2-state.test.mjs` (`+200 XP` за «5») и `src/tests/stage2-audit.test.mjs` (`full_ready_russian`), добавлен `src/tests/stage25-mechanics.test.mjs` (9 новых тестов).
 - Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **90/90 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
 - **Заметка для Шага 4:** исправить частичное оценивание в `task03.js` и `task08.js`, нормализацию `step_solution` в `task-runner.js`, добавить `Scratchpad` в `exam.js`, экран просроченного `activeExam` и откат через `createStateSnapshot` / `restoreStateSnapshot`, клавиатурную поддержку `grid-draw.js`.
+
+### Шаг 4 — выполнен (25.12.2026)
+
+- В `src/js/generators/math/task03.js`: для `unit_price` и `budget` `intermediateResults` теперь `[firstCost, secondCost]` (без уже данной суммы `total`), для `change` — `[firstCost, secondCost, total]`. В `stepsAllowPartialCredit()` убрано требование `actual[last] !== expected[last]`: для `change` частичный балл (`1/2`) ставится при совпадении всех 3 шагов, первых 2 шагов или наличии верного `total`.
+- В `src/js/generators/math/task08.js`: из `intermediateResults` убран финальный ответ во всех 4 подтипах (`mass_tare: [total, net]`, `movement: [hours, firstDistance, secondDistance]`, `productivity: [firstProduced, secondProduced, totalProduced]`, `fabric: [total, used, remainder]`); в `stepsAllowPartialCredit()` проверяется совпадение всех промежуточных шагов.
+- В `src/js/engine/task-runner.js`: в `normalizeWithReference()` при `typeof reference === 'number'` добавлена нормализация объектов `step_solution` (`{ answer, steps }`), включая шаги-объекты `{ value/result/answer }`, без превращения в `null`.
+- В `src/js/ui/views/exam.js` и `src/js/ui/views/russian-exam.js`: добавлен экран просроченной сессии (`.exam-expired` с кнопками «Сдать сохранённые ответы» и «Отменить просроченный пробник» без автосдачи на «2»), атомарный откат через `createStateSnapshot` / `restoreStateSnapshot` при сбое `save()` или исключении; в `exam.js` отфильтрован `storedSession` по предмету и подключён плавающий `Scratchpad` (`taskId: exam:<id>`, `seed: <taskId>`) с очисткой в `cleanup()`.
+- В `src/js/ui/widgets/grid-draw.js` и `src/css/widgets.css`: добавлены `tabindex="0"`, `role="application"`, `aria-label` с инструкцией, слой `.grid-widget__cursor-layer` с `.grid-draw__cursor` и `.grid-draw__anchor`, обработчики `focus`/`blur`/`keydown` (`Arrow*`, `Enter`/`Space`, `Escape`, `Delete`/`Backspace`).
+- Создан `src/tests/stage25-math-core.test.mjs` (7 тестов).
+- Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **97/97 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
+- **Заметка для Шага 5:** методическая доработка математических генераторов №1, №3, №4, №5, №6, №8, №9, №10 (и при необходимости `choice_cards` / `options` в `input-renderer.js`).

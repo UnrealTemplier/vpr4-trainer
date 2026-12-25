@@ -163,6 +163,23 @@ function normalizeWithReference(value, reference, widgetType) {
     ]));
   }
   if (typeof reference === 'number') {
+    if (value && typeof value === 'object' && !Array.isArray(value)
+      && (widgetType === 'step_solution'
+        || Object.prototype.hasOwnProperty.call(value, 'answer')
+        || Object.prototype.hasOwnProperty.call(value, 'steps'))) {
+      const rawAnswer = value.answer ?? value.value ?? value.finalAnswer ?? value.result ?? value.amount;
+      const answer = rawAnswer === undefined ? null : normalizeIntegerInput(rawAnswer);
+      const normalized = { ...value, answer };
+      if (Array.isArray(value.steps)) {
+        normalized.steps = value.steps.map((item) => {
+          if (item && typeof item === 'object' && !Array.isArray(item)) {
+            return normalizeIntegerInput(item.value ?? item.result ?? item.answer);
+          }
+          return normalizeIntegerInput(item);
+        });
+      }
+      return normalized;
+    }
     return normalizeIntegerInput(value);
   }
   if (typeof reference === 'string') {

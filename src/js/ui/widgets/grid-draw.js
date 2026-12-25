@@ -231,15 +231,27 @@ export function buildGridSvg(options = {}) {
   const preview = convertValue(options.preview);
   const hoverPoint = options.hoverNode ? normalizePoint(options.hoverNode) : null;
   const hover = hoverPoint ? toSvg(hoverPoint) : null;
-  const label = mode === 'view' ? 'Ответ пользователя и эталонное решение'
+  const startPoint = options.startNode ? normalizePoint(options.startNode) : null;
+  const start = startPoint ? toSvg(startPoint) : null;
+  const cursorPoint = options.cursorNode ? normalizePoint(options.cursorNode) : null;
+  const cursor = cursorPoint ? toSvg(cursorPoint) : null;
+  const interactive = options.interactive === true && mode !== 'view';
+  const baseLabel = mode === 'view' ? 'Ответ пользователя и эталонное решение'
     : mode === 'segment' ? 'Построение отрезка на сетке' : 'Построение прямоугольника на сетке';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" class="grid-widget__canvas" role="img" aria-label="${escapeText(label)}">`
+  const label = interactive
+    ? `${baseLabel}. Управление с клавиатуры: стрелки — перемещение, Enter или Пробел — выбрать точку, Escape — отменить, Delete — очистить.`
+    : baseLabel;
+  const interactiveAttrs = interactive
+    ? ' tabindex="0" role="application"'
+    : ' role="img"';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" class="grid-widget__canvas"${interactiveAttrs} aria-label="${escapeText(label)}">`
     + `<rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>`
     + `<g class="grid-widget__grid">${gridMarkup.join('')}</g>`
     + `<g class="grid-widget__figure">${figureMarkup}</g>`
     + `<g class="grid-widget__reference-layer" fill="none" stroke="#7c3aed" stroke-width="3" stroke-dasharray="7 5">${drawingMarkup(reference, 'grid-widget__reference')}</g>`
     + `<g class="grid-widget__drawing-layer" fill="none" stroke="#0f766e" stroke-width="3">${drawingMarkup(userValue, 'grid-widget__user')}${drawingMarkup(preview, 'grid-widget__preview')}</g>`
     + `<g class="grid-widget__hover-layer">${hover ? `<circle cx="${hover.x}" cy="${hover.y}" r="6" fill="#f59e0b"/>` : ''}</g>`
+    + `<g class="grid-widget__cursor-layer">${start ? `<circle cx="${start.x}" cy="${start.y}" r="6" class="grid-draw__anchor"/>` : ''}${cursor ? `<circle cx="${cursor.x}" cy="${cursor.y}" r="8" class="grid-draw__cursor"/>` : ''}</g>`
     + '</svg>';
 }
 
@@ -277,6 +289,8 @@ export class GridDrawWidget {
     this.startNode = null;
     this.currentNode = null;
     this.hoverNode = null;
+    this.cursorNode = null;
+    this.keyboardActive = false;
     this.pointerDown = false;
     this.hadStart = false;
     this.listeners = [];
@@ -307,6 +321,9 @@ export class GridDrawWidget {
       referenceValue: this.referenceValue,
       preview: this.currentPreview(),
       hoverNode: this.hoverNode,
+      interactive: !this.readOnly,
+      startNode: this.startNode,
+      cursorNode: this.keyboardActive ? this.cursorNode : null,
     };
   }
 
@@ -338,6 +355,11 @@ export class GridDrawWidget {
     this.listen(this.svg, 'pointermove', (event) => this.handlePointerMove(event), { passive: false });
     this.listen(this.svg, 'pointerup', (event) => this.handlePointerUp(event), { passive: false });
     this.listen(this.svg, 'pointercancel', (event) => this.handlePointerCancel(event), { passive: false });
+    if (!this.readOnly) {
+      this.listen(this.svg, 'keydown', (event) => this.handleKeyDown(event));
+      this.listen(this.svg, 'focus', () => this.handleFocus());
+      this.listen(this.svg, 'blur', () => this.handleBlur());
+    }
     if (clearButton) this.listen(clearButton, 'click', () => this.clear());
     this.updateHint();
   }
@@ -347,7 +369,7 @@ export class GridDrawWidget {
     const template = this.document.createElement('template');
     template.innerHTML = buildGridSvg(this.svgOptions());
     const nextSvg = template.content.querySelector('svg');
-    for (const className of ['grid-widget__reference-layer', 'grid-widget__drawing-layer', 'grid-widget__hover-layer']) {
+    for (const className of ['grid-widget__reference-layer', 'grid-widget__drawing-layer', 'grid-widget__hover-layer', 'grid-widget__cursor-layer']) {
       const currentLayer = this.svg.querySelector(`.${className}`);
       const nextLayer = nextSvg?.querySelector(`.${className}`);
       if (currentLayer && nextLayer) currentLayer.innerHTML = nextLayer.innerHTML;
@@ -470,6 +492,78 @@ export class GridDrawWidget {
     this.refresh();
   }
 
+  handleFocus() {
+    if (this.readOnly) return;
+    this.keyboardActive = true;
+    if (!this.cursorNode) {
+      this.cursorNode = this.hoverNode ? { ...this.hoverNode } : { x: 0, y: 0 };
+    }
+    this.refresh();
+  }
+
+  handleBlur() {
+    this.keyboardActive = false;
+    this.refresh();
+  }
+
+  handleKeyDown(event) {
+    if (this.readOnly) return;
+    if (!this.cursorNode) {
+      this.cursorNode = this.hoverNode ? { ...this.hoverNode } : { x: 0, y: 0 };
+    }
+    this.keyboardActive = true;
+    const key = event.key;
+    if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+      event.preventDefault?.();
+      const dx = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
+      const dy = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+      this.cursorNode = {
+        x: Math.max(0, Math.min(this.columns, this.cursorNode.x + dx)),
+        y: Math.max(0, Math.min(this.rows, this.cursorNode.y + dy)),
+      };
+      if (this.startNode) {
+        this.currentNode = { ...this.cursorNode };
+      }
+      this.refresh();
+      return;
+    }
+    if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+      event.preventDefault?.();
+      if (!this.startNode) {
+        this.startNode = { ...this.cursorNode };
+        this.currentNode = { ...this.cursorNode };
+      } else {
+        const next = this.mode === 'segment'
+          ? nodesToSegment(this.startNode, this.cursorNode)
+          : nodesToRectangle(this.startNode, this.cursorNode);
+        if (next) {
+          this.value = next;
+          this.startNode = null;
+          this.currentNode = null;
+          this.emitChange();
+        } else if (this.startNode.x === this.cursorNode.x && this.startNode.y === this.cursorNode.y) {
+          this.startNode = null;
+          this.currentNode = null;
+        }
+      }
+      this.refresh();
+      return;
+    }
+    if (key === 'Escape') {
+      if (this.startNode) {
+        event.preventDefault?.();
+        this.startNode = null;
+        this.currentNode = null;
+        this.refresh();
+      }
+      return;
+    }
+    if (key === 'Delete' || key === 'Backspace') {
+      event.preventDefault?.();
+      this.clear();
+    }
+  }
+
   updateHint() {
     if (!this.hintElement) return;
     let text = this.mode === 'segment'
@@ -482,6 +576,9 @@ export class GridDrawWidget {
       text += ` Текущий прямоугольник: ${drawing.width} × ${drawing.height} см.`;
     } else if (this.mode === 'segment' && this.startNode) {
       text += ' Первый узел выбран; выбери второй.';
+    }
+    if (this.keyboardActive && this.cursorNode) {
+      text += ` Курсор: (${this.cursorNode.x}, ${this.cursorNode.y}).`;
     }
     this.hintElement.textContent = text;
   }

@@ -11,10 +11,10 @@ import { countPendingReviews, lockParent } from './state/parent-store.js';
 import {
   getDefaultExamHash,
   getSubject,
+  getSubjects,
   hasSubject,
   parseTaskId,
 } from './engine/subject-registry.js';
-import { isRussianBanksLoaded, preloadRussianBanks } from './engine/russian-bank.js';
 import { pluralize } from './generators/math/validators.js';
 import { renderHome } from './ui/views/home.js';
 import { renderTrainer } from './ui/views/trainer.js';
@@ -22,6 +22,7 @@ import { renderErrors } from './ui/views/errors.js';
 import { renderAvatar } from './ui/views/avatar.js';
 import { renderExam } from './ui/views/exam.js';
 import { renderRussianExam, renderRussianExamChooser } from './ui/views/russian-exam.js';
+import { renderSubjectExam } from './ui/views/subject-exam.js';
 import { renderExamReport } from './ui/views/exam-report.js';
 import { renderParent } from './ui/views/parent/parent-dashboard.js';
 import { createElement } from './ui/views/shared.js';
@@ -146,6 +147,33 @@ export function activeExamHash(exam) {
   return getDefaultExamHash(exam?.subject ?? 'math', exam?.part ?? null);
 }
 
+export function routeBankSubjects(route, state) {
+  const ids = new Set();
+  const addSubject = (subject) => {
+    const descriptor = getSubject(subject);
+    if (descriptor?.needsBankPreload) ids.add(descriptor.id);
+  };
+  if (route?.name === 'parent' || route?.name === 'errors') {
+    for (const descriptor of getSubjects()) {
+      if (descriptor.needsBankPreload) ids.add(descriptor.id);
+    }
+    return [...ids].map((id) => getSubject(id));
+  }
+  if (route?.name === 'report') {
+    const exam = (Array.isArray(state?.examHistory) ? state.examHistory : [])
+      .find((item) => item?.id === route.examId);
+    addSubject(exam?.subject);
+    return [...ids].map((id) => getSubject(id));
+  }
+  addSubject(route?.subject);
+  addSubject(route?.params?.subject);
+  if (route?.name === 'home') addSubject(state?.settings?.activeSubject);
+  if (route?.name === 'train' && !route?.subject && Number(route?.taskNumber) > 11) {
+    addSubject('russian');
+  }
+  return [...ids].map((id) => getSubject(id));
+}
+
 function renderExamConflict(root, exam) {
   const document = root.ownerDocument;
   root.replaceChildren();
@@ -181,30 +209,44 @@ export function startApp() {
     ? { error: loaded.error, corruptedRaw: loaded.corruptedRaw }
     : null;
   let currentCleanup = null;
-  let russianBanksError = null;
-  let russianBanksLoading = false;
-  let russianBanksPromise = null;
+  const bankErrors = new Map();
+  const bankLoading = new Map();
+  const bankPromises = new Map();
   let pendingRoute = null;
 
-  function startRussianBanksPreload() {
-    russianBanksError = null;
-    russianBanksLoading = true;
-    russianBanksPromise = preloadRussianBanks();
-    russianBanksPromise.then(
-      () => {
-        russianBanksLoading = false;
-        if (routeNeedsRussianBanks(parseHash(window.location.hash))) renderRoute();
-      },
-      (error) => {
-        russianBanksLoading = false;
-        russianBanksError = error;
-        if (routeNeedsRussianBanks(parseHash(window.location.hash))) renderRoute();
-      },
-    );
-    return russianBanksPromise;
+  function startBankPreload(subjects) {
+    const promises = [];
+    for (const descriptor of subjects) {
+      if (!descriptor || descriptor.isBanksLoaded()) continue;
+      bankErrors.delete(descriptor.id);
+      if (bankPromises.has(descriptor.id)) {
+        promises.push(bankPromises.get(descriptor.id));
+        continue;
+      }
+      bankLoading.set(descriptor.id, true);
+      const promise = Promise.resolve().then(() => descriptor.preloadBanks());
+      bankPromises.set(descriptor.id, promise);
+      promises.push(promise);
+      promise.then(
+        () => {
+          bankLoading.set(descriptor.id, false);
+          bankPromises.delete(descriptor.id);
+          const route = parseHash(window.location.hash);
+          if (routeBankSubjects(route, state).some((item) => item.id === descriptor.id)) renderRoute();
+        },
+        (error) => {
+          bankLoading.set(descriptor.id, false);
+          bankPromises.delete(descriptor.id);
+          bankErrors.set(descriptor.id, error);
+          const route = parseHash(window.location.hash);
+          if (routeBankSubjects(route, state).some((item) => item.id === descriptor.id)) renderRoute();
+        },
+      );
+    }
+    return Promise.allSettled(promises);
   }
 
-  startRussianBanksPreload();
+  startBankPreload(routeBankSubjects(parseHash(window.location.hash), state));
 
   root.innerHTML = `
     <div class="app-shell">
@@ -454,18 +496,6 @@ export function startApp() {
     },
   };
 
-  function routeNeedsRussianBanks(route) {
-    const russianReport = route.name === 'report'
-      && (Array.isArray(state.examHistory) ? state.examHistory : [])
-        .some((exam) => exam?.id === route.examId && exam?.subject === 'russian');
-    return route.name === 'parent'
-      || route.subject === 'russian'
-      || route.params?.subject === 'russian'
-      || russianReport
-      || (route.name === 'train' && Number(route.taskNumber) > 11)
-      || (route.name === 'home' && state.settings?.activeSubject === 'russian');
-  }
-
   function renderRoute() {
     const route = parseHash(window.location.hash);
     pendingRoute = route;
@@ -477,36 +507,43 @@ export function startApp() {
       || (route.name === 'exam' && route.subject === 'russian' && route.part === 'part1')
       ? 'main-content main-content--trainer'
       : (route.name === 'parent' ? 'main-content main-content--parent' : 'main-content');
-    if (routeNeedsRussianBanks(route) && !isRussianBanksLoaded()) {
-      if (russianBanksError) {
-        const panel = createElement(document, 'section', 'panel');
+    const requiredBanks = routeBankSubjects(route, state);
+    const pendingBanks = requiredBanks.filter((descriptor) => !descriptor.isBanksLoaded());
+    if (pendingBanks.length > 0) {
+      const failed = pendingBanks.find((descriptor) => bankErrors.has(descriptor.id));
+      const panel = createElement(document, 'section', 'panel');
+      if (failed) {
+        const error = bankErrors.get(failed.id);
         panel.append(
-          createElement(document, 'h1', '', 'Не удалось загрузить задания русского языка'),
-          createElement(document, 'p', '', russianBanksError.message ?? 'Попробуй обновить страницу.'),
+          createElement(document, 'h1', '', `Не удалось загрузить задания: ${failed.label}`),
+          createElement(document, 'p', '', error?.message ?? 'Попробуй обновить страницу.'),
         );
         const actions = createElement(document, 'div', 'exam-intro__actions');
         const retryButton = createElement(document, 'button', 'primary-button', 'Повторить загрузку');
         retryButton.type = 'button';
         retryButton.addEventListener('click', () => {
-          startRussianBanksPreload();
+          startBankPreload(pendingBanks);
           renderRoute();
         });
         const link = createElement(document, 'a', 'secondary-button', 'На главную');
         link.href = '#/home';
         actions.append(retryButton, link);
         panel.append(actions);
-        main.append(panel);
       } else {
-        const panel = createElement(document, 'section', 'panel');
         panel.append(
           createElement(document, 'h1', '', 'Загрузка заданий'),
-          createElement(document, 'p', '', 'Загружаем банк заданий русского языка.'),
+          createElement(
+            document,
+            'p',
+            '',
+            `Загружаем банк заданий: ${pendingBanks.map((descriptor) => descriptor.label).join(', ')}.`,
+          ),
         );
-        main.append(panel);
-        if (!russianBanksLoading) {
-          startRussianBanksPreload();
+        if (pendingBanks.some((descriptor) => !bankLoading.get(descriptor.id))) {
+          startBankPreload(pendingBanks);
         }
       }
+      main.append(panel);
       renderHeader();
       main.focus({ preventScroll: true });
       return;
@@ -533,18 +570,6 @@ export function startApp() {
           } else {
             currentCleanup = renderRussianExamChooser(main, context);
           }
-        } else if (expectedSubject !== 'math' && expectedSubject !== 'russian') {
-          const subjectInfo = getSubject(expectedSubject);
-          const panel = createElement(document, 'section', 'panel exam-intro');
-          panel.append(
-            createElement(document, 'span', 'page-header__eyebrow', 'Проверка знаний'),
-            createElement(document, 'h1', '', `Пробный ВПР · ${subjectInfo?.label ?? expectedSubject}`),
-            createElement(document, 'p', 'exam-intro__lead', 'Пробный ВПР по этому предмету скоро появится.'),
-          );
-          const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
-          homeLink.href = '#/home';
-          panel.append(homeLink);
-          main.append(panel);
         } else {
           const expectedPart = expectedSubject === 'russian' ? (route.part ?? 'part1') : null;
           if (active && (activeSubject !== expectedSubject || activePart !== expectedPart)) {
@@ -555,8 +580,15 @@ export function startApp() {
             examContext.part = expectedPart;
             examContext.params = route.params;
             currentCleanup = renderRussianExam(main, examContext);
-          } else {
+          } else if (expectedSubject === 'math') {
             currentCleanup = renderExam(main, context);
+          } else {
+            if (route.part) throw new Error(`Для предмета ${expectedSubject} не предусмотрена часть экзамена.`);
+            const examContext = Object.create(context);
+            examContext.subject = expectedSubject;
+            examContext.part = null;
+            examContext.params = route.params;
+            currentCleanup = renderSubjectExam(main, examContext);
           }
         }
       }

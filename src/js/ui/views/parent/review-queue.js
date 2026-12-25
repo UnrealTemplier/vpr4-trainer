@@ -3,7 +3,11 @@ import {
   getPart2Variants,
   getRussianConfig,
 } from '../../../engine/russian-bank.js';
-import { getSubject, subjectFromTaskId } from '../../../engine/subject-registry.js';
+import {
+  getSubject,
+  getSubjectLabel,
+  subjectFromTaskId,
+} from '../../../engine/subject-registry.js';
 import { resolveGenerator, runTask } from '../../../engine/task-runner.js';
 import {
   deleteReviewItem,
@@ -24,10 +28,21 @@ import {
   taskNumberFromId,
 } from '../shared.js';
 
-const RUBRIC_TASK_IDS = new Set(['rus_06', 'rus_07', 'rus_08', 'rus_09', 'rus_15', 'rus_10']);
-
 function isObject(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+export function isRubricReviewTask(entry, task = null) {
+  if (entry?.taskId === 'rus_01') return false;
+  const subject = entry?.task?.subject ?? subjectFromTaskId(entry?.taskId);
+  const descriptor = getSubject(subject);
+  const taskId = entry?.taskId ?? task?.taskId ?? task?.id;
+  if (descriptor?.manualTaskIds.includes(taskId) || descriptor?.hybridTaskIds.includes(taskId)) {
+    return true;
+  }
+  const generated = task?.task ?? task;
+  return generated?.checkType === 'manual' || generated?.checkType === 'hybrid'
+    || (Array.isArray(generated?.rubricCriteria) && generated.rubricCriteria.length > 0);
 }
 
 function finiteNumber(value) {
@@ -80,6 +95,11 @@ export function normalizeReviewResult(value, task) {
 
 function findVariant(entry) {
   if (!entry?.variantId) return null;
+  const subject = entry?.task?.subject ?? subjectFromTaskId(entry?.taskId);
+  const descriptor = getSubject(subject);
+  const fromDescriptor = descriptor?.getVariantById?.(entry.variantId);
+  if (fromDescriptor) return fromDescriptor;
+  if (subject !== 'russian') return null;
   const variants = [
     ...getPart1Variants({ verifiedOnly: false }),
     ...getPart2Variants({ verifiedOnly: false }),
@@ -91,7 +111,9 @@ function findVariant(entry) {
  * Возвращает сохранённую задачу из очереди либо восстанавливает её из банка.
  */
 export function resolveReviewTask(entry) {
-  if (isObject(entry?.task) && (entry.task.id || entry.task.taskId) && entry.task.prompt) return entry.task;
+  if (isObject(entry?.task) && (entry.task.id || entry.task.taskId)
+    && (entry.task.prompt || entry.task.promptHtml || entry.task.readingText
+      || entry.task.dictation || entry.task.rubricCriteria)) return entry.task;
   const generator = resolveGenerator(entry?.taskId);
   if (!generator) throw new Error(`Для задания ${entry?.taskId ?? 'неизвестно'} нет адаптера.`);
   const variant = findVariant(entry);
@@ -136,8 +158,9 @@ function examGroupTitle(state, examId, items) {
   const exam = (Array.isArray(state?.examHistory) ? state.examHistory : [])
     .find((item) => item?.id === examId);
   if (!exam) return `Работа ${examId}`;
-  const part = exam.part === 'part2' ? 'Ч. 2' : 'Ч. 1';
-  return `Пробный ВПР Русский ${part} от ${formatDate(exam.date)} — ждёт проверки: ${items.length}`;
+  const subject = exam.subject ?? subjectFromTaskId(items[0]?.taskId);
+  const part = exam.part === 'part1' ? ' · Часть 1' : (exam.part === 'part2' ? ' · Часть 2' : '');
+  return `Пробный ВПР · ${getSubjectLabel(subject)}${part} от ${formatDate(exam.date)} — ждёт проверки: ${items.length}`;
 }
 
 /**
@@ -215,7 +238,13 @@ function appendReadingText(document, container, readingText) {
 
 function appendTaskDetails(document, container, task) {
   if (!task) return;
-  if (task.prompt) container.append(createElement(document, 'p', 'review-queue__prompt', task.prompt));
+  if (task.promptHtml) {
+    const prompt = createElement(document, 'div', 'review-queue__prompt');
+    prompt.innerHTML = task.promptHtml;
+    container.append(prompt);
+  } else if (task.prompt) {
+    container.append(createElement(document, 'p', 'review-queue__prompt', task.prompt));
+  }
   if (task.sentence) container.append(createElement(document, 'p', '', task.sentence));
   if (task.context) container.append(createElement(document, 'p', '', task.context));
   if (task.targetWord) {
@@ -511,7 +540,7 @@ export class ReviewQueue {
     this.currentTask = task;
     this.currentKind = entry.taskId === 'rus_01'
       ? 'dictation'
-      : (RUBRIC_TASK_IDS.has(entry.taskId) ? 'rubric' : 'unsupported');
+      : (isRubricReviewTask(entry, task) ? 'rubric' : 'unsupported');
     const header = createElement(this.document, 'div', 'review-queue__review-header');
     header.append(
       makeButton(this.document, 'secondary-button button--compact', '← Вернуться в очередь', 'back'),
@@ -640,9 +669,9 @@ export class ReviewQueue {
   }
 
   configForEntry(entry) {
-    const subject = subjectFromTaskId(entry?.taskId);
+    const subject = entry?.task?.subject ?? subjectFromTaskId(entry?.taskId);
     const descriptorConfig = subject ? getSubject(subject)?.getConfig?.() : null;
-    return descriptorConfig ?? this.russianConfig();
+    return descriptorConfig ?? (subject === 'russian' ? this.russianConfig() : null);
   }
 
   async saveReview(review = null) {

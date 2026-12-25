@@ -1,13 +1,7 @@
 import {
-  getDrillsBank,
-  getPart1Variants,
-  getPart2Variants,
-  isRussianBanksLoaded,
-  preloadRussianBanks,
-} from '../../../engine/russian-bank.js';
-import {
   getAllTaskIds,
   getSubjectLabel,
+  getSubjects,
   isValidTaskId,
   subjectFromTaskId,
 } from '../../../engine/subject-registry.js';
@@ -144,6 +138,53 @@ export function summarizeContentBanks({ part1 = [], part2 = [], drills = {} } = 
       loaded: items.length,
       verified: items.filter((item) => item?.verified === true).length,
     });
+  }
+  return rows;
+}
+
+function bankCountRow(id, subject, label, items) {
+  const source = Array.isArray(items) ? items : [];
+  return {
+    id,
+    subject,
+    label,
+    loaded: source.length,
+    verified: source.filter((item) => item?.verified === true).length,
+  };
+}
+
+/**
+ * Строит сводку вариантов и словарей для всех предметов с предзагрузкой банков.
+ */
+export function summarizeSubjectBanks(descriptors = getSubjects()) {
+  const rows = [];
+  for (const descriptor of Array.isArray(descriptors) ? descriptors : []) {
+    if (!descriptor?.needsBankPreload) continue;
+    const parts = Array.isArray(descriptor.parts) && descriptor.parts.length > 0
+      ? descriptor.parts
+      : [null];
+    for (const part of parts) {
+      const variants = descriptor.getVariants({
+        verifiedOnly: false,
+        ...(part ? { part: part.id } : {}),
+      });
+      rows.push(bankCountRow(
+        `${descriptor.id}:${part?.id ?? 'variants'}`,
+        descriptor.id,
+        `${descriptor.label} · ${part ? `Варианты ${part.label}` : 'Варианты'}`,
+        variants,
+      ));
+    }
+    const drills = descriptor.getDrillsBank({ verifiedOnly: false });
+    for (const [key, items] of Object.entries(drills ?? {})) {
+      if (!Array.isArray(items)) continue;
+      rows.push(bankCountRow(
+        `${descriptor.id}:${key}`,
+        descriptor.id,
+        `${descriptor.label} · ${DRILL_LABELS[key] ?? key}`,
+        items,
+      ));
+    }
   }
   return rows;
 }
@@ -590,6 +631,10 @@ export class ParentSettings {
       section.append(createElement(this.document, 'p', '', 'Загружаем сводку банков заданий…'));
       return section;
     }
+    if (this.bankSummary.length === 0) {
+      section.append(createElement(this.document, 'p', '', 'Дополнительные банки не требуются.'));
+      return section;
+    }
     const scroll = createElement(this.document, 'div', 'table-scroll');
     const table = createElement(this.document, 'table', 'report-table parent-settings__bank-table');
     const thead = this.document.createElement('thead');
@@ -614,7 +659,7 @@ export class ParentSettings {
     table.append(tbody);
     scroll.append(table);
     section.append(scroll);
-    const link = createElement(this.document, 'a', 'secondary-button', 'Открыть QA-песочницу русского языка');
+    const link = createElement(this.document, 'a', 'secondary-button', 'Открыть QA-песочницу');
     link.href = './qa-runner.html';
     link.target = '_blank';
     link.rel = 'noopener';
@@ -723,14 +768,12 @@ export class ParentSettings {
 
   async loadBanks() {
     try {
-      if (!isRussianBanksLoaded()) await preloadRussianBanks();
-      const summary = summarizeContentBanks({
-        part1: getPart1Variants({ verifiedOnly: false }),
-        part2: getPart2Variants({ verifiedOnly: false }),
-        drills: getDrillsBank({ verifiedOnly: false }),
-      });
+      const descriptors = getSubjects().filter((descriptor) => descriptor.needsBankPreload);
+      await Promise.all(descriptors.map(async (descriptor) => {
+        if (!descriptor.isBanksLoaded()) await descriptor.preloadBanks();
+      }));
       if (this.destroyed) return;
-      this.bankSummary = summary;
+      this.bankSummary = summarizeSubjectBanks(descriptors);
       this.bankError = null;
     } catch (error) {
       if (this.destroyed) return;

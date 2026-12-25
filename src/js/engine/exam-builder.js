@@ -400,6 +400,70 @@ export function buildRussianExamPart(config, part, seed = 1, options = {}) {
   };
 }
 
+export function buildVariantExam(config, variants, seed = 1, options = {}) {
+  const partConfig = validateExamConfig(config);
+  const subject = partConfig.subject ?? options.subject
+    ?? subjectFromTaskId(partConfig.topics[0]?.taskId) ?? null;
+  if (!subject || subject === 'russian') {
+    throw new TypeError('Для вариантов нужен одночастевой предмет, отличный от русского языка.');
+  }
+  if (!Array.isArray(variants)) {
+    throw new TypeError('Для сборки варианта нужен массив записей банка.');
+  }
+  const available = variants.filter((item) => item && item.verified === true);
+  if (available.length === 0) {
+    throw new Error(`В банке предмета ${subject} нет верифицированных вариантов.`);
+  }
+  const normalizedSeed = typeof seed === 'number' && Number.isFinite(seed) ? seed : hashSeed(seed);
+  const supplied = options.variant;
+  const suppliedId = typeof supplied === 'string'
+    ? supplied
+    : (supplied && typeof supplied === 'object' ? supplied.id : null);
+  if (supplied && typeof supplied === 'object' && supplied.verified !== true) {
+    throw new Error('В боевом режиме можно использовать только верифицированный вариант.');
+  }
+  let selected = null;
+  if (suppliedId) {
+    selected = available.find((item) => item?.id === suppliedId) ?? null;
+    if (!selected) throw new Error(`Верифицированный вариант ${suppliedId} не найден в банке.`);
+  } else if (Array.isArray(options.examHistory)) {
+    selected = selectUnseenVariant(available, options.examHistory, subject, null, normalizedSeed);
+  } else {
+    selected = sampleUnique(available, 1, normalizedSeed, `exam-variant-${subject}`)[0];
+  }
+  const built = buildExam(partConfig, normalizedSeed, {
+    ...options,
+    subject,
+    mode: 'exam',
+    variant: selected.id,
+    requireAll: true,
+  });
+  const topicsById = new Map(partConfig.topics.map((topic) => [topic.taskId, topic]));
+  const label = getSubject(subject)?.label ?? subject;
+  return {
+    ...built,
+    id: `exam_${subject}_${selected.id}_${built.seed}`,
+    subject,
+    part: null,
+    variantId: selected.id,
+    title: partConfig.exam.variantTitle ?? `Боевой ВПР · ${label}`,
+    durationMinutes: partConfig.exam.durationMinutes ?? 45,
+    tasks: built.tasks.map((task) => ({
+      ...task,
+      subject,
+      part: null,
+      variantId: selected.id,
+      checkType: task.checkType ?? topicsById.get(task.taskId)?.checkType,
+      widgetType: task.widgetType ?? topicsById.get(task.taskId)?.widgetType,
+    })),
+    totalTasks: partConfig.topics.length,
+    maxScore: partConfig.exam.totalMaxPoints,
+    primaryScore: 0,
+    grade: calculateGrade(0, partConfig),
+    config: partConfig,
+  };
+}
+
 export function calculateCombinedRussianScore(part1Entry, part2Entry, config) {
   if (!part1Entry || !part2Entry
     || part1Entry.status !== 'graded' || part2Entry.status !== 'graded'

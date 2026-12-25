@@ -53,23 +53,23 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 3 (Окружающий мир, Литературное чтение, Английский язык и полировка UX)
-- **Выполнено шагов:** 0 / 18
-- **Следующий шаг к выполнению:** Шаг 1
-- **Последний коммит этапа 3:** ещё не создан
+- **Выполнено шагов:** 1 / 18
+- **Следующий шаг к выполнению:** Шаг 2
+- **Последний коммит этапа 3:** stage-3/step-1
 
 ---
 
 ## План реализации (Этап 3 — 18 шагов)
 
-### [ ] Шаг 1: Универсальный `subject-bank.js`, мультипредметная предзагрузка и обобщение экзаменов/родительской очереди
+### [x] Шаг 1: Универсальный `subject-bank.js`, мультипредметная предзагрузка и обобщение экзаменов/родительской очереди
 **Читать:** `docs/stage-3-task.md` §§1.1–1.3; текущие `src/js/engine/subject-registry.js`, `src/js/engine/exam-builder.js`, `src/js/engine/exam-session.js`, `src/js/app.js`, `src/js/ui/views/exam-shared.js`, `src/js/ui/views/exam-report.js`, `src/js/ui/views/parent/review-queue.js`, `src/js/ui/views/parent/parent-settings.js`.
-- [ ] Создать `src/js/engine/subject-bank.js` (`createSubjectBankLoader({ subject, configPath, bankPaths })` без top-level `node:` импортов; идемпотентный `preloadBanks()`, `isBanksLoaded()`, `resetBanksCache()`, `getConfig()`, `getBank()`, `getVariants({ verifiedOnly })`, `getDrillsBank({ verifiedOnly })`, `sampleUnique()` через `rng.js`).
-- [ ] Расширить `src/js/engine/exam-builder.js`: добавить `buildVariantExam(config, variants, seed, options)` для одночастевых предметов с JSON-банками (`verifiedOnly: true`, поддержка `selectUnseenVariant`).
-- [ ] Убедиться, что `src/js/engine/exam-session.js` корректно создаёт и оценивает сессии любого предмета из `SubjectRegistry` (`subject`, `part`, `variantId`, `highlights`).
-- [ ] Создать `src/js/ui/views/subject-exam.js` на базе `exam-shared.js` — универсальный экран Боевого ВПР (45 мин) для `world`, `literature` и `english` с поддержкой `text-reader.js`, просроченной сессии, отката `runWithStateRollbackSync()`, подтверждения сдачи и отправки ручных заданий в `reviewQueue`.
-- [ ] Обновить `src/js/app.js`: заменить `routeNeedsRussianBanks()` на универсальную предзагрузку через `SubjectRegistry` (`needsBankPreload`, `isBanksLoaded`, `preloadBanks`); подключить маршруты `#/exam/world`, `#/exam/literature`, `#/exam/english` к `subject-exam.js`.
-- [ ] Обновить `src/js/ui/views/exam-report.js` (отрисовка отчётов всех 5 предметов + печать), `src/js/ui/views/parent/review-queue.js` (заменить захардкоженный `RUBRIC_TASK_IDS` на `manualTaskIds` / `hybridTaskIds` из `SubjectRegistry`) и `src/js/ui/views/parent/parent-settings.js` (динамическая сводка банков для всех предметов с `needsBankPreload: true`).
-- [ ] Создать `src/tests/stage3-core.test.mjs`: тесты `createSubjectBankLoader`, `buildVariantExam`, `selectUnseenVariant`, `review-queue` с произвольным предметом.
+- [x] Создать `src/js/engine/subject-bank.js` (`createSubjectBankLoader({ subject, configPath, bankPaths })` без top-level `node:` импортов; идемпотентный `preloadBanks()`, `isBanksLoaded()`, `resetBanksCache()`, `getConfig()`, `getBank()`, `getVariants({ verifiedOnly })`, `getDrillsBank({ verifiedOnly })`, `sampleUnique()` через `rng.js`).
+- [x] Расширить `src/js/engine/exam-builder.js`: добавить `buildVariantExam(config, variants, seed, options)` для одночастевых предметов с JSON-банками (`verifiedOnly: true`, поддержка `selectUnseenVariant`).
+- [x] Убедиться, что `src/js/engine/exam-session.js` корректно создаёт и оценивает сессии любого предмета из `SubjectRegistry` (`subject`, `part`, `variantId`, `highlights`).
+- [x] Создать `src/js/ui/views/subject-exam.js` на базе `exam-shared.js` — универсальный экран Боевого ВПР (45 мин) для `world`, `literature` и `english` с поддержкой `text-reader.js`, просроченной сессии, отката `runWithStateRollbackSync()`, подтверждения сдачи и отправки ручных заданий в `reviewQueue`.
+- [x] Обновить `src/js/app.js`: заменить `routeNeedsRussianBanks()` на универсальную предзагрузку через `SubjectRegistry` (`needsBankPreload`, `isBanksLoaded`, `preloadBanks`); подключить маршруты `#/exam/world`, `#/exam/literature`, `#/exam/english` к `subject-exam.js`.
+- [x] Обновить `src/js/ui/views/exam-report.js` (отрисовка отчётов всех 5 предметов + печать), `src/js/ui/views/parent/review-queue.js` (заменить захардкоженный `RUBRIC_TASK_IDS` на `manualTaskIds` / `hybridTaskIds` из `SubjectRegistry`) и `src/js/ui/views/parent/parent-settings.js` (динамическая сводка банков для всех предметов с `needsBankPreload: true`).
+- [x] Создать `src/tests/stage3-core.test.mjs`: тесты `createSubjectBankLoader`, `buildVariantExam`, `selectUnseenVariant`, `review-queue` с произвольным предметом.
 
 **Проверка Шага 1:**
 ```bash
@@ -355,3 +355,9 @@ git diff --check
   - Ключевые экспорты: ...
   - Проверки: ...
   - Заметки для следующего шага: ...
+
+### Шаг 1 — 26.12.2026: универсальная банковская и экзаменационная инфраструктура
+  - Файлы: созданы `src/js/engine/subject-bank.js`, `src/js/ui/views/subject-exam.js`, `src/tests/stage3-core.test.mjs`; обновлены `src/js/engine/russian-bank.js`, `src/js/engine/subject-registry.js`, `src/js/engine/exam-builder.js`, `src/js/app.js`, `src/js/ui/views/exam-report.js`, `src/js/ui/views/russian-exam-report.js`, `src/js/ui/views/parent/review-queue.js` и `src/js/ui/views/parent/parent-settings.js`.
+  - Ключевые экспорты: `createSubjectBankLoader`, `sampleUnique`, `buildVariantExam`, `routeBankSubjects`, `evaluateSubjectExamSession`, `createSubjectExamHistoryEntry`, `renderSubjectExam`, `isRubricReviewTask`, `summarizeSubjectBanks`; дескрипторы предметов теперь предоставляют `getVariants`, `getVariantById` и `getDrillsBank`.
+  - Проверки: синтаксис указанного набора модулей — успешно; `node --test src/tests/*.test.mjs` — **150/150 PASS**; `node src/qa-cli.mjs` — **100% PASS**; статическая сборка и сборка Linux-сервера — успешно; `build/` синхронизирован с `src/server/web/`; `git diff --check` — OK.
+  - Заметки для следующего шага: маршруты новых предметов уже обобщены через реестр, но конкретные дескрипторы `world`, `literature` и `english` регистрируются на шагах 7, 11 и 15 вместе с их банками и генераторами. Конфиги и данные новых предметов на этом шаге не создавались.

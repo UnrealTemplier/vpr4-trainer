@@ -10,6 +10,9 @@ import {
 } from '../generators/russian/index.js';
 import {
   getRussianConfig,
+  getPart1Variants,
+  getPart2Variants,
+  getDrillsBank as getRussianDrillsBank,
   isRussianBanksLoaded,
   preloadRussianBanks,
 } from './russian-bank.js';
@@ -79,6 +82,15 @@ function normalizeSubjectDescriptor(descriptor) {
   const getConfigFn = typeof descriptor.getConfig === 'function'
     ? descriptor.getConfig
     : () => null;
+  const getVariantsFn = typeof descriptor.getVariants === 'function'
+    ? descriptor.getVariants
+    : () => [];
+  const getVariantByIdFn = typeof descriptor.getVariantById === 'function'
+    ? descriptor.getVariantById
+    : (variantId) => getVariantsFn({ verifiedOnly: false }).find((item) => item?.id === variantId) ?? null;
+  const getDrillsBankFn = typeof descriptor.getDrillsBank === 'function'
+    ? descriptor.getDrillsBank
+    : () => ({});
 
   return Object.freeze({
     id,
@@ -102,6 +114,9 @@ function normalizeSubjectDescriptor(descriptor) {
     preloadBanks: preloadBanksFn,
     isBanksLoaded: isBanksLoadedFn,
     getConfig: getConfigFn,
+    getVariants: getVariantsFn,
+    getVariantById: getVariantByIdFn,
+    getDrillsBank: getDrillsBankFn,
   });
 }
 
@@ -261,4 +276,23 @@ registerSubject({
   preloadBanks: preloadRussianBanks,
   isBanksLoaded: isRussianBanksLoaded,
   getConfig: () => (isRussianBanksLoaded() ? getRussianConfig() : null),
+  getVariants: ({ verifiedOnly = true, part = null } = {}) => {
+    if (!isRussianBanksLoaded()) return [];
+    if (part === 'part1') return getPart1Variants({ verifiedOnly });
+    if (part === 'part2') return getPart2Variants({ verifiedOnly });
+    return [
+      ...getPart1Variants({ verifiedOnly }),
+      ...getPart2Variants({ verifiedOnly }),
+    ];
+  },
+  getVariantById: (variantId) => {
+    if (!isRussianBanksLoaded()) return null;
+    return [
+      ...getPart1Variants({ verifiedOnly: false }),
+      ...getPart2Variants({ verifiedOnly: false }),
+    ].find((item) => item?.id === variantId) ?? null;
+  },
+  getDrillsBank: (options = {}) => (
+    isRussianBanksLoaded() ? getRussianDrillsBank(options) : {}
+  ),
 });

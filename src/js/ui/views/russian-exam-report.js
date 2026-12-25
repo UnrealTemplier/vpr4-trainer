@@ -2,6 +2,11 @@ import { calculateCombinedRussianScore } from '../../engine/exam-builder.js';
 import { formatExamTime } from '../../engine/exam-session.js';
 import { getPart1Variants, getRussianConfig } from '../../engine/russian-bank.js';
 import { getRussianGenerator } from '../../generators/russian/index.js';
+import {
+  getDefaultExamHash,
+  getSubject,
+  getSubjectLabel,
+} from '../../engine/subject-registry.js';
 import { tokenizeDictationSentence } from '../widgets/dictation-checker.js';
 import {
   createElement,
@@ -17,7 +22,7 @@ function partLabel(part) {
 }
 
 function subjectLabel(subject) {
-  return subject === 'russian' ? 'Русский язык' : 'Математика';
+  return getSubjectLabel(subject);
 }
 
 function reportExamId(route) {
@@ -33,7 +38,8 @@ function formatExamDate(value) {
 
 function reportTasks(exam) {
   if (Array.isArray(exam?.tasks) && exam.tasks.length > 0) return exam.tasks;
-  const config = getRussianConfig();
+  const descriptor = getSubject(exam?.subject);
+  const config = descriptor?.getConfig?.() ?? (exam?.subject === 'russian' ? getRussianConfig() : null);
   if (!Array.isArray(config?.topics)) return [];
   return config.topics
     .filter((topic) => !exam?.part || topic.part === exam.part)
@@ -52,7 +58,13 @@ function reportTasks(exam) {
 
 function reportTask(exam, descriptor) {
   if (!descriptor) return null;
-  const generator = getRussianGenerator(descriptor.taskId) ?? getRussianGenerator(descriptor.number);
+  if (descriptor.promptHtml || descriptor.readingText) return descriptor;
+  const subjectDescriptor = getSubject(exam?.subject);
+  const generator = subjectDescriptor?.getGenerator?.(descriptor.taskId)
+    ?? subjectDescriptor?.getGenerator?.(descriptor.number)
+    ?? (exam?.subject === 'russian'
+      ? (getRussianGenerator(descriptor.taskId) ?? getRussianGenerator(descriptor.number))
+      : null);
   if (!generator) return null;
   try {
     return generator.generate(
@@ -108,7 +120,7 @@ function renderHistory(container, exams, currentId = '', fromParent = false) {
   for (const exam of exams) {
     const isCurrent = exam.id === currentId;
     const pending = exam.status === 'pending_review';
-    const russian = exam.subject === 'russian';
+    const hasPart = Boolean(exam.part);
     const item = createElement(
       document,
       'li',
@@ -122,7 +134,7 @@ function renderHistory(container, exams, currentId = '', fromParent = false) {
       'grade-badge',
       pending
         ? 'Ожидает проверки'
-        : (russian ? `${partLabel(exam.part)} · «${exam.grade ?? '—'}»` : `Оценка «${exam.grade ?? '—'}»`),
+        : (hasPart ? `${partLabel(exam.part)} · «${exam.grade ?? '—'}»` : `Оценка «${exam.grade ?? '—'}»`),
     );
     gradeBadge.dataset.grade = pending ? 'pending' : String(exam.grade ?? '');
     const meta = createElement(document, 'span', 'exam-report-history__meta');
@@ -352,12 +364,12 @@ export function renderRussianExamReport(container, context, route) {
   const exams = Array.isArray(context.state?.examHistory) ? context.state.examHistory : [];
   const examId = reportExamId(route);
   const fromParent = route?.params?.from === 'parent';
-  const exam = exams.find((item) => item.id === examId && item.subject === 'russian');
+  const exam = exams.find((item) => item.id === examId && item.subject !== 'math');
   if (!exam) {
     const panel = createElement(document, 'section', 'panel');
     panel.append(
       createElement(document, 'h1', '', 'Отчёт не найден'),
-      createElement(document, 'p', '', 'В истории сохранений нет работы по русскому языку с таким номером.'),
+      createElement(document, 'p', '', 'В истории сохранений нет работы с таким номером.'),
     );
     const homeLink = createElement(
       document,
@@ -372,6 +384,7 @@ export function renderRussianExamReport(container, context, route) {
   }
   const tasks = reportTasks(exam);
   const pending = exam.status === 'pending_review';
+  const label = subjectLabel(exam.subject);
   const pageHeader = createElement(document, 'div', 'page-header');
   const headerText = createElement(document, 'div', 'page-header__text');
   headerText.append(
@@ -379,9 +392,9 @@ export function renderRussianExamReport(container, context, route) {
       document,
       'span',
       'page-header__eyebrow',
-      `Боевой ВПР · Русский язык · ${partLabel(exam.part)} · ${formatExamDate(exam.date)}`,
+      `Боевой ВПР · ${label}${exam.part ? ` · ${partLabel(exam.part)}` : ''} · ${formatExamDate(exam.date)}`,
     ),
-    createElement(document, 'h1', '', `Отчёт · ${partLabel(exam.part)}`),
+    createElement(document, 'h1', '', exam.part ? `Отчёт · ${partLabel(exam.part)}` : `Отчёт · ${label}`),
   );
   const headerActions = createElement(document, 'div', 'page-header__actions');
   if (fromParent) {
@@ -401,9 +414,9 @@ export function renderRussianExamReport(container, context, route) {
     document,
     'a',
     'primary-button',
-    `Пройти ещё ${partLabel(exam.part)}`,
+    exam.part ? `Пройти ещё ${partLabel(exam.part)}` : 'Пройти ещё один пробник',
   );
-  newExamLink.href = `#/exam/russian/${exam.part === 'part2' ? 'part2' : 'part1'}`;
+  newExamLink.href = getDefaultExamHash(exam.subject, exam.part);
   headerActions.append(printButton, homeLink, newExamLink);
   pageHeader.append(headerText, headerActions);
   root.append(pageHeader);
@@ -425,7 +438,7 @@ export function renderRussianExamReport(container, context, route) {
     );
   } else {
     gradeCard.append(
-      createElement(document, 'span', 'exam-report__grade-label', 'Ориентировочная оценка части'),
+      createElement(document, 'span', 'exam-report__grade-label', exam.part ? 'Ориентировочная оценка части' : 'Ориентировочная оценка'),
       createElement(document, 'strong', 'exam-report__grade', String(exam.grade ?? '—')),
     );
   }
@@ -451,7 +464,7 @@ export function renderRussianExamReport(container, context, route) {
     kpis.append(card);
   }
   summary.append(gradeCard, kpis);
-  if (!pending) {
+  if (!pending && exam.subject === 'russian' && exam.part) {
     const combined = combinedResult(context.state);
     if (combined) {
       const combinedCard = createElement(document, 'div', 'summary-card summary-card--combined');
@@ -529,7 +542,7 @@ export function renderRussianExamReport(container, context, route) {
     trainLink.href = makeTaskLink(
       descriptor.number,
       { seed: descriptor.seed, difficulty: descriptor.difficulty },
-      'russian',
+      exam.subject,
     );
     trainCell.append(trainLink);
     row.append(numberCell, titleCell, scoreCell, detailsCell, trainCell);

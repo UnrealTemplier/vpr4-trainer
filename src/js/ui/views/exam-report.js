@@ -1,5 +1,6 @@
 import { formatExamTime } from '../../engine/exam-session.js';
 import { getGenerator } from '../../generators/math/index.js';
+import { getDefaultExamHash, getSubjectLabel } from '../../engine/subject-registry.js';
 import { createGridDraw } from '../widgets/grid-draw.js';
 import { renderRussianExamReport } from './russian-exam-report.js';
 import {
@@ -71,7 +72,7 @@ function renderHistory(container, exams, currentId = '', fromParent = false) {
   for (const exam of exams) {
     const isCurrent = exam.id === currentId;
     const pending = exam.status === 'pending_review';
-    const russian = exam.subject === 'russian';
+    const hasPart = Boolean(exam.part);
     const item = createElement(
       document,
       'li',
@@ -85,7 +86,7 @@ function renderHistory(container, exams, currentId = '', fromParent = false) {
       'grade-badge',
       pending
         ? 'Ожидает проверки'
-        : (russian
+        : (hasPart
           ? `${exam.part === 'part1' ? 'Ч.1' : 'Ч.2'} · «${exam.grade ?? '—'}»`
           : `Оценка «${exam.grade ?? '—'}»`),
     );
@@ -100,7 +101,7 @@ function renderHistory(container, exams, currentId = '', fromParent = false) {
         document,
         'span',
         '',
-        `${russian ? 'Русский язык' : 'Математика'} · ${scoreText} · ${formatExamTime(exam.durationSec)}`,
+        `${getSubjectLabel(exam.subject ?? 'math')} · ${scoreText} · ${formatExamTime(exam.durationSec)}`,
       ),
     );
     const label = createElement(
@@ -214,7 +215,7 @@ export function renderExamReport(container, context, route) {
   const examId = reportExamId(route);
   const fromParent = route?.params?.from === 'parent';
   const exam = exams.find((item) => item.id === examId);
-  if (exam?.subject === 'russian') {
+  if (exam && exam.subject && exam.subject !== 'math') {
     return renderRussianExamReport(container, context, route);
   }
   if (!exam) {
@@ -258,7 +259,7 @@ export function renderExamReport(container, context, route) {
   const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
   homeLink.href = '#/home';
   const newExamLink = createElement(document, 'a', 'primary-button', 'Пройти ещё один пробник');
-  newExamLink.href = '#/exam';
+  newExamLink.href = getDefaultExamHash(exam.subject ?? 'math', exam.part);
   headerActions.append(printButton, homeLink, newExamLink);
   pageHeader.append(headerText, headerActions);
   root.append(pageHeader);

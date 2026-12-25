@@ -179,6 +179,18 @@ export const rus01Generator = {
   },
 
   evaluate(userAnswer, task) {
+    if (userAnswer && typeof userAnswer === 'object' && userAnswer.selfCheck === true
+      && Number.isInteger(userAnswer.k1) && Number.isInteger(userAnswer.k2)) {
+      const k1 = Math.max(0, Math.min(4, userAnswer.k1));
+      const k2 = Math.max(0, Math.min(3, userAnswer.k2));
+      const points = k1 + k2;
+      return makeEvaluation(
+        points,
+        7,
+        `Самопроверка диктанта завершена (К1: ${k1} из 4, К2: ${k2} из 3).`,
+        { needsManualReview: false },
+      );
+    }
     return makeManualEvaluation('Диктант отправлен на проверку родителю по критериям К1 и К2.');
   },
 };

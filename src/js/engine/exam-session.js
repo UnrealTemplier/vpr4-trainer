@@ -1,5 +1,4 @@
-import { getGenerator } from '../generators/math/index.js';
-import { getRussianGenerator } from '../generators/russian/index.js';
+import { getSubject, subjectFromTaskId } from './subject-registry.js';
 import { calculateExamScore, getRussianPartConfig } from './exam-builder.js';
 
 function dateValue(value) {
@@ -23,8 +22,7 @@ function taskDescriptor(task, index) {
   const difficulty = [1, 2, 3].includes(task?.difficulty)
     ? task.difficulty
     : ([1, 2, 3].includes(generated?.difficulty) ? generated.difficulty : 2);
-  const subject = task?.subject ?? generated?.subject
-    ?? (String(taskId).startsWith('rus_') ? 'russian' : 'math');
+  const subject = task?.subject ?? generated?.subject ?? subjectFromTaskId(taskId) ?? 'math';
   const part = task?.part ?? generated?.part ?? null;
   const variantId = task?.variantId ?? generated?.variantId ?? null;
   const descriptor = {
@@ -61,8 +59,7 @@ export function createExamSession(variant, now = new Date(), options = {}) {
   const maxScore = Number.isInteger(variant.maxScore)
     ? variant.maxScore
     : tasks.reduce((sum, task) => sum + task.maxPoints, 0);
-  const subject = variant.subject
-    ?? (tasks.some((task) => String(task.taskId).startsWith('rus_')) ? 'russian' : 'math');
+  const subject = variant.subject ?? subjectFromTaskId(tasks[0]?.taskId) ?? 'math';
   const part = variant.part ?? null;
   const variantId = variant.variantId
     ?? tasks.find((task) => typeof task.variantId === 'string')?.variantId
@@ -148,23 +145,23 @@ export function generateSessionTasks(session) {
     ?? session.tasks.find((task) => typeof task.variantId === 'string')?.variantId
     ?? null;
   return session.tasks.map((descriptor, index) => {
-    const russian = session.subject === 'russian'
-      || descriptor.subject === 'russian'
-      || String(descriptor.taskId).startsWith('rus_');
-    const generator = russian
-      ? (getRussianGenerator(descriptor.taskId) ?? getRussianGenerator(descriptor.number))
-      : (getGenerator(descriptor.number) ?? getGenerator(descriptor.taskId));
+    const subject = descriptor.subject ?? session.subject ?? subjectFromTaskId(descriptor.taskId) ?? 'math';
+    const subjectDescriptor = getSubject(subject);
+    const generator = subjectDescriptor?.getGenerator(descriptor.taskId)
+      ?? subjectDescriptor?.getGenerator(descriptor.number)
+      ?? null;
     if (!generator) {
       throw new Error(`Генератор задания №${descriptor.number ?? index + 1} не зарегистрирован.`);
     }
     const variantId = descriptor.variantId ?? sharedVariantId;
-    const generated = generator.generate(descriptor.seed, descriptor.difficulty, russian
-      ? { mode: 'exam', variant: variantId ?? undefined }
-      : {});
+    const generateOptions = variantId || subject !== 'math'
+      ? { mode: 'exam', ...(variantId ? { variant: variantId } : {}) }
+      : {};
+    const generated = generator.generate(descriptor.seed, descriptor.difficulty, generateOptions);
     if (generated.id !== generator.meta.id) {
       throw new Error(`Генератор ${generator.meta.id} вернул некорректную задачу.`);
     }
-    if (russian && !sharedVariantId && generated.variantId) sharedVariantId = generated.variantId;
+    if (!sharedVariantId && generated.variantId) sharedVariantId = generated.variantId;
     return {
       ...generated,
       taskId: descriptor.taskId ?? generated.id,
@@ -173,7 +170,7 @@ export function generateSessionTasks(session) {
       maxPoints: descriptor.maxPoints ?? generator.meta.maxPoints,
       seed: generated.seed,
       difficulty: generated.difficulty,
-      subject: descriptor.subject ?? generated.subject ?? (russian ? 'russian' : 'math'),
+      subject: descriptor.subject ?? generated.subject ?? subject,
       part: descriptor.part ?? generated.part ?? session.part ?? null,
       variantId: descriptor.variantId ?? generated.variantId ?? sharedVariantId ?? null,
       checkType: descriptor.checkType ?? generated.checkType ?? generator.meta.checkType,

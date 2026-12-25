@@ -291,6 +291,7 @@ function makeBadgeContext(state, taskId, correct) {
       Number(state.skills?.rus_04?.controlStreak) || 0,
       Number(state.skills?.rus_04?.noHintStreak) || 0,
     ),
+    dictationFullScore: taskId === 'rus_01' && correct,
   };
 }
 

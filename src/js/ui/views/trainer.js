@@ -1,10 +1,9 @@
+import { getSubject, subjectFromTaskId } from '../../engine/subject-registry.js';
 import { runTask } from '../../engine/task-runner.js';
-import { getGenerator } from '../../generators/math/index.js';
-import { getRussianGenerator } from '../../generators/russian/index.js';
 import { pluralize } from '../../generators/math/validators.js';
-import { getBadgeDefinition, XP_REWARDS, awardXp } from '../../state/gamification.js';
-import { recordErrorFixDetailed, recordTrainingResult } from '../../state/mastery.js';
+import { getBadgeDefinition } from '../../state/gamification.js';
 import { enqueueReviewItem } from '../../state/parent-store.js';
+import { createStateSnapshot, restoreStateSnapshot } from '../../state/storage.js';
 import { createInputRenderer, isEmptyAnswer } from '../widgets/input-renderer.js';
 import { createScratchpad } from '../widgets/scratchpad.js';
 import { createTextReader } from '../widgets/text-reader.js';
@@ -14,7 +13,6 @@ import {
   hasNumberedSteps,
   makeTaskLink,
   resolveContainer,
-  subjectFromTaskId,
   taskNumberFromId,
 } from './shared.js';
 
@@ -33,6 +31,55 @@ function validDifficulty(value) {
 function nextSeed(seed) {
   const value = Number(seed) + 1;
   return value > 2147483646 ? 1 : value;
+}
+
+export function getTaskContentKey(task) {
+  if (!task || typeof task !== 'object') return '';
+  if (Array.isArray(task.words) && task.words.length > 0 && task.id === 'rus_04') {
+    return `stress:${task.words.map((item) => item?.word ?? '').join('|')}`;
+  }
+  if (typeof task.variantId === 'string' && task.variantId.length > 0) {
+    return `variant:${task.variantId}:${task.id ?? ''}`;
+  }
+  if (typeof task.itemId === 'string' && task.itemId.length > 0) {
+    return `item:${task.itemId}`;
+  }
+  if (typeof task.targetWord === 'string' && task.targetWord.length > 0) {
+    return `word:${task.targetWord}`;
+  }
+  if (typeof task.sentence === 'string' && task.sentence.length > 0) {
+    return `sentence:${task.sentence}`;
+  }
+  if (typeof task.proverb === 'string' && task.proverb.length > 0) {
+    return `proverb:${task.proverb}`;
+  }
+  if (typeof task.subType === 'string' && task.subType.length > 0 && typeof task.promptHtml === 'string') {
+    return `sub:${task.subType}:${task.promptHtml.slice(0, 120)}`;
+  }
+  if (typeof task.promptHtml === 'string' && task.promptHtml.length > 0) {
+    return `prompt:${task.promptHtml.slice(0, 120)}`;
+  }
+  return '';
+}
+
+export function pickNextSeed(generator, currentTask, difficulty = 2, options = {}, maxAttempts = 10) {
+  const baseSeed = Number(currentTask?.seed) || 1;
+  const currentKey = getTaskContentKey(currentTask);
+  if (!generator || typeof generator.generate !== 'function' || !currentKey) {
+    return nextSeed(baseSeed);
+  }
+  for (let offset = 1; offset <= maxAttempts; offset += 1) {
+    const candidateSeed = nextSeed(baseSeed + offset - 1);
+    try {
+      const candidate = generator.generate(candidateSeed, difficulty, options);
+      if (getTaskContentKey(candidate) !== currentKey) {
+        return candidateSeed;
+      }
+    } catch {
+      return nextSeed(baseSeed);
+    }
+  }
+  return nextSeed(baseSeed);
 }
 
 function pointsText(points, maximum) {
@@ -60,7 +107,7 @@ function renderInvalidTask(root, taskNumber, subject) {
   root.replaceChildren();
   const panel = createElement(document, 'section', 'panel');
   const numberLabel = Number.isInteger(taskNumber) ? `задания №${taskNumber}` : 'такого задания';
-  const maximum = subject === 'russian' ? 15 : 11;
+  const maximum = getSubject(subject)?.maxTaskNumber ?? 11;
   panel.append(
     createElement(document, 'h1', '', 'Задание не найдено'),
     createElement(document, 'p', '', `В реестре нет ${numberLabel}. Выбирай номер от 1 до ${maximum}.`),
@@ -83,12 +130,13 @@ export function renderTrainer(container, context) {
   const document = root.ownerDocument;
   const params = context.params ?? {};
   const rawTask = context.taskNumber ?? context.taskId ?? params.taskNumber ?? params.taskNum;
-  const taskNumber = typeof rawTask === 'string' && /^rus_\d+$/.test(rawTask)
+  const inferredSubject = typeof rawTask === 'string' ? subjectFromTaskId(rawTask) : null;
+  const taskNumber = inferredSubject
     ? taskNumberFromId(rawTask)
     : Number(rawTask);
-  const subject = context.subject ?? params.subject ?? subjectFromTaskId(rawTask)
+  const subject = context.subject ?? params.subject ?? inferredSubject
     ?? (Number.isInteger(taskNumber) && taskNumber > 11 ? 'russian' : 'math');
-  const generator = subject === 'russian' ? getRussianGenerator(taskNumber) : getGenerator(taskNumber);
+  const generator = getSubject(subject)?.getGenerator(taskNumber) ?? null;
   if (!generator) {
     renderInvalidTask(root, taskNumber, subject);
     return null;
@@ -119,9 +167,15 @@ export function renderTrainer(container, context) {
   root.replaceChildren();
   const sessionId = `training_${task.id}_${task.seed}_${Date.now()}`;
   const isReview = params.review === '1' || params.review === 'true';
-  const hasScratchpad = subject === 'math'
-    && (SCRATCHPAD_TASKS.has(taskNumber) || task.inputSchema?.scratchpad === true);
-  const hasReadingText = subject === 'russian' && Boolean(task.readingText);
+  const hasReadingText = Boolean(task.readingText);
+  const hasScratchpad = task.inputSchema?.scratchpad === true
+    || (task.inputSchema?.scratchpad !== false
+      && (task.subject ?? subject) === 'math'
+      && SCRATCHPAD_TASKS.has(taskNumber));
+  const supportsDifficulty = generator.meta?.supportsDifficulty === true;
+  if (root.classList?.contains('main-content')) {
+    root.classList.toggle('main-content--trainer', !hasReadingText);
+  }
   const isManual = generator.meta.checkType === 'manual' || task.checkType === 'manual';
   const isHybrid = generator.meta.checkType === 'hybrid' || task.checkType === 'hybrid';
   const isRubric = task.widgetType === 'rubric_text' || task.widgetType === 'rubric_plan';
@@ -157,7 +211,9 @@ export function renderTrainer(container, context) {
     difficultySelect.append(option);
   }
   difficultyLabel.append(difficultySelect);
-  topbar.append(navigation, difficultyLabel);
+  difficultyLabel.hidden = !supportsDifficulty;
+  topbar.append(navigation);
+  if (supportsDifficulty) topbar.append(difficultyLabel);
   root.append(topbar);
 
   const taskCard = createElement(document, 'article', 'task-card trainer-task');
@@ -218,20 +274,28 @@ export function renderTrainer(container, context) {
   parentButton.dataset.trainerAction = 'parent';
   parentButton.textContent = 'Отправить на проверку родителю';
   parentButton.hidden = task.id === 'rus_01' || isHybrid || !isManual;
+  const showReferenceButton = document.createElement('button');
+  showReferenceButton.type = 'button';
+  showReferenceButton.className = 'secondary-button';
+  showReferenceButton.dataset.trainerAction = 'show-reference';
+  showReferenceButton.textContent = 'Показать эталон';
+  showReferenceButton.hidden = true;
   const dictationSelfCheckButton = document.createElement('button');
   dictationSelfCheckButton.type = 'button';
   dictationSelfCheckButton.className = 'primary-button';
   dictationSelfCheckButton.dataset.trainerAction = 'finish-dictation-selfcheck';
   dictationSelfCheckButton.textContent = 'Завершить самопроверку';
   dictationSelfCheckButton.hidden = true;
+  const nextOptions = suppliedVariant ? { mode: 'training', variant: suppliedVariant } : { mode: 'training' };
+  const nextLinkSeed = pickNextSeed(generator, task, task.difficulty, nextOptions);
   const nextLink = createElement(document, 'a', 'primary-button trainer-next-link', 'Следующая задача →');
   nextLink.hidden = true;
   nextLink.href = makeTaskLink(
     taskNumber,
-    taskLinkParams(params, nextSeed(task.seed), task.difficulty),
+    taskLinkParams(params, nextLinkSeed, task.difficulty),
     subject,
   );
-  actions.append(checkButton, dictationSelfCheckButton, hintButton, parentButton, nextLink);
+  actions.append(checkButton, dictationSelfCheckButton, hintButton, parentButton, showReferenceButton, nextLink);
   answerPanel.append(actions);
 
   const hintsHost = createElement(document, 'div', 'trainer-hints');
@@ -253,6 +317,7 @@ export function renderTrainer(container, context) {
     if (pendingReview && task.id === 'rus_10') {
       pendingReview = null;
       parentButton.hidden = true;
+      showReferenceButton.hidden = true;
       feedback.hidden = true;
     }
   }
@@ -358,6 +423,34 @@ export function renderTrainer(container, context) {
     updateHintButton();
   }
 
+  function renderSolutionBlock() {
+    solution.replaceChildren();
+    solution.append(
+      createElement(document, 'h3', 'trainer-solution__title', subject === 'russian' ? 'Разбор' : 'Разбор решения'),
+      createElement(
+        document,
+        'p',
+        'trainer-solution__answer',
+        `Эталонный ответ: ${formatAnswer(task.correctAnswer, task)}`,
+      ),
+    );
+    const list = document.createElement('ol');
+    const steps = task.solutionSteps ?? [];
+    list.className = `trainer-solution__steps${hasNumberedSteps(steps) ? ' trainer-solution__steps--plain' : ''}`;
+    for (const step of steps) {
+      const item = document.createElement('li');
+      item.textContent = step;
+      list.append(item);
+    }
+    solution.append(list);
+    if (task.solutionSvg) {
+      const solutionVisual = createElement(document, 'div', 'trainer-solution__visual');
+      solutionVisual.innerHTML = task.solutionSvg;
+      solution.append(solutionVisual);
+    }
+    solution.hidden = false;
+  }
+
   function showRewards(starsBefore) {
     const update = result?.stateUpdate;
     const xp = Number(update?.xpAwarded) || 0;
@@ -410,35 +503,12 @@ export function renderTrainer(container, context) {
       }
     }
     feedback.hidden = false;
-    solution.replaceChildren();
-    solution.append(
-      createElement(document, 'h3', 'trainer-solution__title', subject === 'russian' ? 'Разбор' : 'Разбор решения'),
-      createElement(
-        document,
-        'p',
-        'trainer-solution__answer',
-        `Эталонный ответ: ${formatAnswer(task.correctAnswer, task)}`,
-      ),
-    );
-    const list = document.createElement('ol');
-    const steps = task.solutionSteps ?? [];
-    list.className = `trainer-solution__steps${hasNumberedSteps(steps) ? ' trainer-solution__steps--plain' : ''}`;
-    for (const step of steps) {
-      const item = document.createElement('li');
-      item.textContent = step;
-      list.append(item);
-    }
-    solution.append(list);
-    if (task.solutionSvg) {
-      const solutionVisual = createElement(document, 'div', 'trainer-solution__visual');
-      solutionVisual.innerHTML = task.solutionSvg;
-      solution.append(solutionVisual);
-    }
-    solution.hidden = false;
+    renderSolutionBlock();
     inputRenderer.showSolution(task, answer);
     checkButton.disabled = true;
     hintButton.disabled = true;
     parentButton.hidden = true;
+    showReferenceButton.hidden = true;
     difficultySelect.disabled = true;
     nextLink.hidden = false;
     updateHintButton();
@@ -448,40 +518,61 @@ export function renderTrainer(container, context) {
   function showPendingManual(evaluation) {
     pendingReview = evaluation;
     feedback.className = 'trainer-feedback trainer-feedback--partial';
-    feedback.textContent = `${evaluation.feedback} Можно отправить ответ на проверку родителю.`;
+    feedback.textContent = `${evaluation.feedback} Можно отправить ответ на проверку родителю, посмотреть эталон или перейти к следующей задаче.`;
     feedback.hidden = false;
     parentButton.hidden = false;
     parentButton.disabled = false;
-    nextLink.hidden = true;
+    showReferenceButton.hidden = false;
+    showReferenceButton.disabled = false;
+    nextLink.hidden = false;
+  }
+
+  function showReferenceForPending() {
+    if (!pendingReview || result || parentSubmitted) return;
+    renderSolutionBlock();
+    inputRenderer.showSolution?.(task, draftAnswer);
+    checkButton.disabled = true;
+    showReferenceButton.disabled = true;
+    nextLink.hidden = false;
   }
 
   function saveEvaluatedAnswer(answer, starsBefore, shouldReview) {
     const canSave = Boolean(context.state && typeof context.save === 'function');
-    result = runTask({
-      generator,
-      task,
-      userAnswer: answer,
-      state: canSave ? context.state : undefined,
-      updateState: canSave,
-      normalize: false,
-      hintsUsed,
-      fullAnswerShown: shouldReview,
-      review: shouldReview,
-      hardBonus: true,
-      seed: task.seed,
-      difficulty: task.difficulty,
-      sessionId,
-      now: new Date(),
-    });
-    let saved = true;
-    if (canSave) {
-      saved = context.save() !== false;
+    const snapshot = canSave ? createStateSnapshot(context.state) : null;
+    try {
+      const evaluated = runTask({
+        generator,
+        task,
+        userAnswer: answer,
+        state: canSave ? context.state : undefined,
+        updateState: canSave,
+        normalize: false,
+        hintsUsed,
+        fullAnswerShown: shouldReview,
+        review: shouldReview,
+        hardBonus: true,
+        seed: task.seed,
+        difficulty: task.difficulty,
+        sessionId,
+        now: new Date(),
+      });
+      if (canSave && context.save() === false) {
+        restoreStateSnapshot(context.state, snapshot);
+        context.refreshHeader?.();
+        feedback.className = 'trainer-feedback trainer-feedback--error';
+        feedback.textContent = 'Не удалось сохранить результат. Проверь доступность хранилища и попробуй ещё раз.';
+        feedback.hidden = false;
+        return;
+      }
+      result = evaluated;
+      if (canSave) context.refreshHeader?.();
+      showResult(answer, starsBefore);
+    } catch (error) {
+      if (snapshot) restoreStateSnapshot(context.state, snapshot);
+      result = null;
       context.refreshHeader?.();
-    }
-    showResult(answer, starsBefore);
-    if (!saved) {
       feedback.className = 'trainer-feedback trainer-feedback--error';
-      feedback.textContent = 'Ответ проверен, но не сохранён. Проверь доступность хранилища и попробуй ещё раз.';
+      feedback.textContent = `Не удалось сохранить результат: ${error.message ?? 'попробуй ещё раз.'}`;
       feedback.hidden = false;
     }
   }
@@ -555,73 +646,73 @@ export function renderTrainer(container, context) {
     if (!checkerResult) return;
     const starsBefore = Number(context.state?.gamification?.stars) || 0;
     const maxPoints = generator.meta.maxPoints;
-    const points = Math.max(0, Math.min(maxPoints, Number(checkerResult.total) || 0));
-    const fullCorrect = points === maxPoints;
+    const k1 = Math.max(0, Math.min(4, Number(checkerResult.k1) || 0));
+    const k2 = Math.max(0, Math.min(3, Number(checkerResult.k2) || 0));
+    const points = Math.max(0, Math.min(maxPoints, Number(checkerResult.total) || (k1 + k2)));
+    const selfCheckAnswer = {
+      mode: 'notebook',
+      completed: true,
+      selfCheck: true,
+      k1,
+      k2,
+      total: points,
+      errors: Array.isArray(checkerResult.errors) ? checkerResult.errors : [],
+    };
     const canSave = Boolean(context.state && typeof context.save === 'function');
-    let xpAwarded = 0;
-    let badgesAwarded = [];
-    let errorFixStatus = null;
-    if (canSave) {
-      const now = new Date();
-      const previousBadges = new Set(context.state.gamification?.badges ?? []);
-      recordTrainingResult(context.state, 'rus_01', {
-        correct: fullCorrect,
-        score: points,
-        maxPoints,
+    const snapshot = canSave ? createStateSnapshot(context.state) : null;
+    try {
+      const evaluated = runTask({
+        generator,
+        task,
+        userAnswer: selfCheckAnswer,
+        state: canSave ? context.state : undefined,
+        updateState: canSave,
+        normalize: false,
         hintsUsed,
         fullAnswerShown: false,
-        date: now,
+        review: points < maxPoints,
+        hardBonus: true,
         seed: task.seed,
-        subType: task.subType ?? '',
+        difficulty: task.difficulty,
         sessionId,
+        now: new Date(),
       });
+      if (canSave && context.save() === false) {
+        restoreStateSnapshot(context.state, snapshot);
+        context.refreshHeader?.();
+        feedback.className = 'trainer-feedback trainer-feedback--error';
+        feedback.textContent = 'Не удалось сохранить самопроверку. Проверь доступность хранилища и попробуй ещё раз.';
+        feedback.hidden = false;
+        return;
+      }
+      result = evaluated;
+      if (canSave) context.refreshHeader?.();
+      dictationSelfCheckButton.hidden = true;
+      parentButton.hidden = true;
+      inputRenderer.setDisabled(true);
+      hintButton.disabled = true;
+      difficultySelect.disabled = true;
+      const fullCorrect = result.isFullCorrect;
+      feedback.className = `trainer-feedback trainer-feedback--${fullCorrect ? 'success' : (points > 0 ? 'partial' : 'error')}`;
+      feedback.textContent = `${result.feedback} Баллы: ${pointsText(points, maxPoints)}.`;
       if (isReview) {
-        errorFixStatus = recordErrorFixDetailed(context.state, 'rus_01', {
-          correct: fullCorrect,
-          sessionId,
-          date: now,
-        }).status;
+        const reviewNote = reviewStatusMessage(result.stateUpdate?.errorFixStatus);
+        if (reviewNote) {
+          feedback.append(createElement(document, 'div', 'trainer-feedback__review-status', reviewNote));
+        }
       }
-      xpAwarded = fullCorrect ? XP_REWARDS.correctWithoutHints : XP_REWARDS.incorrectWithReview;
-      awardXp(context.state, xpAwarded, {
-        now,
-        context: {
-          subject: 'russian',
-          tasksSolved: fullCorrect ? 1 : 0,
-          dictationFullScore: fullCorrect && maxPoints === 7,
-          masteryLevels: Object.fromEntries(
-            Object.entries(context.state.skills ?? {}).map(([id, skill]) => [id, skill?.masteryLevel ?? 0]),
-          ),
-        },
-      });
-      badgesAwarded = (context.state.gamification?.badges ?? []).filter((badge) => !previousBadges.has(badge));
-      context.save();
+      feedback.hidden = false;
+      nextLink.hidden = false;
+      updateHintButton();
+      showRewards(starsBefore);
+    } catch (error) {
+      if (snapshot) restoreStateSnapshot(context.state, snapshot);
+      result = null;
       context.refreshHeader?.();
+      feedback.className = 'trainer-feedback trainer-feedback--error';
+      feedback.textContent = `Не удалось сохранить самопроверку: ${error.message ?? 'попробуй ещё раз.'}`;
+      feedback.hidden = false;
     }
-    result = {
-      points,
-      isFullCorrect: fullCorrect,
-      needsManualReview: false,
-      feedback: `Самопроверка диктанта завершена (К1: ${checkerResult.k1} из 4, К2: ${checkerResult.k2} из 3).`,
-      stateUpdate: { xpAwarded, badgesAwarded, errorFixStatus },
-    };
-    dictationSelfCheckButton.hidden = true;
-    parentButton.hidden = true;
-    inputRenderer.setDisabled(true);
-    hintButton.disabled = true;
-    difficultySelect.disabled = true;
-    feedback.className = `trainer-feedback trainer-feedback--${fullCorrect ? 'success' : (points > 0 ? 'partial' : 'error')}`;
-    feedback.textContent = `${result.feedback} Баллы: ${pointsText(points, maxPoints)}.`;
-    if (isReview) {
-      const reviewNote = reviewStatusMessage(errorFixStatus);
-      if (reviewNote) {
-        feedback.append(createElement(document, 'div', 'trainer-feedback__review-status', reviewNote));
-      }
-    }
-    feedback.hidden = false;
-    nextLink.hidden = false;
-    updateHintButton();
-    showRewards(starsBefore);
   }
 
   function submitToParent() {
@@ -641,6 +732,7 @@ export function renderTrainer(container, context) {
       feedback.hidden = false;
       return;
     }
+    const snapshot = createStateSnapshot(context.state);
     try {
       const state = context.state;
       const now = new Date();
@@ -662,8 +754,8 @@ export function renderTrainer(container, context) {
       } else {
         enqueueReviewItem(state, payload, now);
       }
-      const saved = context.save();
-      if (saved === false) {
+      if (context.save() === false) {
+        restoreStateSnapshot(context.state, snapshot);
         feedback.className = 'trainer-feedback trainer-feedback--error';
         feedback.textContent = 'Не удалось сохранить ответ. Проверь доступность хранилища и попробуй ещё раз.';
         feedback.hidden = false;
@@ -679,6 +771,7 @@ export function renderTrainer(container, context) {
       difficultySelect.disabled = true;
       parentButton.disabled = true;
       parentButton.textContent = 'Отправлено на проверку';
+      showReferenceButton.hidden = true;
       nextLink.hidden = false;
       feedback.className = 'trainer-feedback trainer-feedback--partial';
       feedback.textContent = 'Ответ отправлен в Кабинет родителя. Ожидает проверки.';
@@ -686,6 +779,9 @@ export function renderTrainer(container, context) {
       context.refreshHeader?.();
       updateHintButton();
     } catch (error) {
+      restoreStateSnapshot(context.state, snapshot);
+      parentSubmitted = false;
+      context.refreshHeader?.();
       feedback.className = 'trainer-feedback trainer-feedback--error';
       feedback.textContent = `Не удалось отправить ответ: ${error.message ?? 'попробуй ещё раз.'}`;
       feedback.hidden = false;
@@ -709,6 +805,7 @@ export function renderTrainer(container, context) {
     if (button.dataset.trainerAction === 'check') checkAnswer();
     if (button.dataset.trainerAction === 'finish-dictation-selfcheck') completeDictationSelfCheck();
     if (button.dataset.trainerAction === 'parent') submitToParent();
+    if (button.dataset.trainerAction === 'show-reference') showReferenceForPending();
   }
 
   function onChange(event) {

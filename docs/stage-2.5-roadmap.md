@@ -73,9 +73,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2.5 (Укрепление фундамента, закрытие всех замечаний аудита и подготовка к мультипредметности)
-- **Выполнено шагов:** 8 / 12
-- **Следующий шаг к выполнению:** Шаг 9
-- **Последний коммит этапа 2.5:** `stage-2.5/step-8` (исправление виджетов русского языка и расширяемый реестр)
+- **Выполнено шагов:** 9 / 12
+- **Следующий шаг к выполнению:** Шаг 10
+- **Последний коммит этапа 2.5:** `stage-2.5/step-9` (обобщённые маршруты, тренировка, выбор вариантов и общий каркас экзаменов)
 
 ---
 
@@ -443,7 +443,7 @@ node src/qa-cli.mjs
 
 ---
 
-### [ ] Шаг 9: Обобщённые маршруты, тренировка (`rus_01`/`rus_10`/антиповтор) и экзамен без повторения вариантов
+### [x] Шаг 9: Обобщённые маршруты, тренировка (`rus_01`/`rus_10`/антиповтор) и экзамен без повторения вариантов
 
 **Проблемы, которые решает шаг:**
 1. В `src/js/app.js:60-76, 187, 304-360`:
@@ -467,7 +467,7 @@ node src/qa-cli.mjs
 - Изменить: `src/js/app.js`, `src/js/ui/views/trainer.js`, `src/js/engine/exam-builder.js`, `src/js/engine/exam-session.js`, `src/js/ui/views/exam.js`, `src/js/ui/views/russian-exam.js`.
 
 **Подробный план действий:**
-- [ ] **Обобщение маршрутизации и шапки (`app.js`):**
+- [x] **Обобщение маршрутизации и шапки (`app.js`):**
   - Поддержать маршруты `#/exam/:subject` и `#/exam/:subject/:part`, сохранив `#/exam` как алиас `#/exam/math`.
   - В `parseHash()` и `activeExamHash()` проверять предметы через `SubjectRegistry` (`hasSubject(parts[1])`).
   - Кнопку «Пробный ВПР» в шапке сделать умной:
@@ -475,17 +475,17 @@ node src/qa-cli.mjs
     - иначе, если активный предмет `math` — вести в `#/exam/math`; если `russian` — вести в `#/exam/russian/part1` (или на выбор части, если Ч.1 уже пройдена сегодня — на `#/exam/russian/part2`; либо показать аккуратный экран выбора части Ч.1 / Ч.2 на `#/exam/russian`, чтобы обе части были в 1 клике!). Оптимально: поддержать `#/exam/russian` как стартовый экран выбора части (Ч.1 / Ч.2 с отображением прогресса), и вести кнопку «Пробный ВПР» на `#/exam/${activeSubject}`!
   - Добавить кнопку «Повторить загрузку» на экране ошибки предзагрузки банков (сбрасывает `russianBanksError` и запускает `preloadRussianBanks()` повторно).
   - Снятие `.main-content--trainer` выполнять декларативно (если текущее задание имеет `readingText` или это экран экзамена/родителя).
-- [ ] **Исправление `trainer.js`:**
+- [x] **Исправление `trainer.js`:**
   - Декларативные флаги: `hasReadingText = Boolean(task.readingText)`, `hasScratchpad = Boolean(task.inputSchema?.scratchpad ?? task.subject === 'math')`, показывать селектор сложности только при `generator.meta.supportsDifficulty === true`.
   - Перевести `completeDictationSelfCheck()` на единый конвейер (`recordTrainingResult`, добавление в `errorQueue` при неполном балле `< maxPoints`, учёт `hintsUsed`, полный контекст `awardXp`/`checkBadges`).
   - В `rus_10`: при `needsManualReview === true` показывать кнопку «Отправить на проверку родителю», **а также** кнопки «Показать эталон» и «Следующая задача», чтобы ученик никогда не попадал в тупик из-за опечатки.
   - Откатывать состояние через `createStateSnapshot`/`restoreStateSnapshot` при `context.save() === false`.
   - Антиповтор в «Следующая задача»: при генерации следующего `seed` перебирать до 10 смещений, пока ключевой идентификатор контента (`variantId` / `itemId` / целевое слово) не отличается от текущей задачи.
-- [ ] **Защита от повторения вариантов и дедупликация экзаменов (`exam-builder.js`, `exam-session.js`, `exam-shared.js`, `exam.js`, `russian-exam.js`):**
+- [x] **Защита от повторения вариантов и дедупликация экзаменов (`exam-builder.js`, `exam-session.js`, `exam-shared.js`, `exam.js`, `russian-exam.js`):**
   - В `exam-builder.js` добавить `selectUnseenVariant(variants, examHistory, subject, part, seed)`: сначала выбирать среди `verified: true` вариантов, которых ещё нет в `examHistory` (или которые решались раньше всех).
   - В стартовом экране русского ВПР (`russian-exam.js`) показывать количество пройденных вариантов («Пройдено 3 из 10 вариантов») и опциональный выпадающий список выбора варианта («Случайный непройденный» по умолчанию или конкретный вариант 1–10 с пометкой «Пройден»).
   - Вынести в `exam-shared.js` общую логику таймера, диалога подтверждения сдачи (с `Escape`, `aria-labelledby`, focus trap), экрана просроченного экзамена и безопасного сохранения с откатом — перевести `exam.js` и `russian-exam.js` на него; убрать бинарный хардкод из `exam-builder.js` и `exam-session.js`.
-- [ ] Добавить тесты `src/tests/stage25-flow.test.mjs`.
+- [x] Добавить тесты `src/tests/stage25-flow.test.mjs`.
 
 **Проверка Шага 9:**
 ```bash
@@ -732,3 +732,14 @@ git diff --check
 - **Тесты**: создан `src/tests/stage25-widgets.test.mjs` (6 новых тестов).
 - Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **122/122 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
 - **Заметка для Шага 9:** обобщённые маршруты (`#/exam/:subject`), умная кнопка «Пробный ВПР», повтор загрузки банков, декларативные флаги и единый конвейер `rus_01`/антиповтор в `trainer.js`, выбор непройденного варианта и вынос общего каркаса экзаменов в `exam-shared.js`.
+
+### Шаг 9 — выполнен (26.12.2026)
+
+- **`src/js/generators/russian/part1-tasks.js` + `src/js/engine/task-runner.js`**: в `rus01Generator.evaluate()` добавлена обработка `{ selfCheck: true, k1, k2 }` для единого конвейера `runTask()` (боевой режим и QA сохранены); в `makeBadgeContext()` добавлен `dictationFullScore: taskId === 'rus_01' && correct`.
+- **`src/js/engine/exam-builder.js` + `src/js/engine/exam-session.js`**: убраны прямые импорты генераторов математики и русского — оба модуля переведены на `SubjectRegistry`. Добавлены и экспортированы `getCompletedVariantIds()` и `selectUnseenVariant()`; `buildRussianExamPart()` при переданном `examHistory` выбирает непройденный вариант (а при полном прохождении ротирует самый давний).
+- **`src/js/ui/views/exam-shared.js` + `exam.js` + `russian-exam.js` + `src/css/app.css`**: создан общий каркас экзаменов (`loadExamConfig`, `randomExamSeed`, `isExamTaskFlagged`, `isExamTaskAnswered`, `getExamTaskStatus`, `uniqueExamId`, `countSessionProgress`, `toggleExamTaskFlag`, `createExamTimer`, `renderExamError`, `renderExamHeader`, `renderExamNavigation`, `updateExamNavigation`, `renderExpiredExamPanel`, `openSubmitConfirmation` с `role="alertdialog"`, `aria-labelledby`, `Escape` и focus trap, `runWithStateRollbackSync` и `runWithStateRollback`). `exam.js` сохранён синхронным в `finishExam()` с реэкспортами для совместимости. В `russian-exam.js` добавлены счётчик пройденных вариантов, `<select data-exam-select="variant">` и `renderRussianExamChooser()` для `#/exam/russian`.
+- **`src/js/ui/views/trainer.js`**: переведён на `SubjectRegistry`; декларативные `hasReadingText`/`hasScratchpad` и скрытие сложности при `supportsDifficulty !== true`; экспортированы `getTaskContentKey()` и `pickNextSeed()` (антиповтор до 10 смещений); `completeDictationSelfCheck()` переведён на `runTask()` с откатом при сбое `save()`; добавлен откат через `createStateSnapshot`/`restoreStateSnapshot` в `saveEvaluatedAnswer()` и `submitToParent()`; для `rus_10` при `needsManualReview` доступны `nextLink` и кнопка «Показать эталон».
+- **`src/js/app.js`**: обобщены `parseHash()` и экспортируемый `activeExamHash()` через `SubjectRegistry` (`#/exam/:subject`, `#/exam/:subject/:part`, `#/exam/russian`); умная ссылка «Пробный ВПР» в шапке с бейджем «Продолжить» для активной сессии; добавлена кнопка «Повторить загрузку» на экране ошибки загрузки банков; класс `main-content--trainer` снимается декларативно в `trainer.js` при наличии `readingText`.
+- **Тесты**: обновлён `src/tests/stage2-integration.test.mjs` и создан `src/tests/stage25-flow.test.mjs` (8 новых тестов).
+- Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **130/130 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
+- **Заметка для Шага 10:** обобщённая финализация экзаменов (`finalizeExamIfReady`), перепроверка и удаление записей в очереди, сохранение PIN при `?from=parent`, динамические `heatmap.js` и `analytics.js` (средний `%`), исправление `resetTopicProgress()` при `pending_review`, управление профилями и двухшаговый полный сброс прогресса.

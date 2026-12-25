@@ -1,22 +1,38 @@
-import { buildRussianExamPart } from '../../engine/exam-builder.js';
+import {
+  buildRussianExamPart,
+  getCompletedVariantIds,
+} from '../../engine/exam-builder.js';
 import {
   createExamSession,
-  formatExamTime,
   generateSessionTasks,
   getExamElapsedSeconds,
   getExamRemainingSeconds,
 } from '../../engine/exam-session.js';
+import {
+  getPart1Variants,
+  getPart2Variants,
+  isRussianBanksLoaded,
+} from '../../engine/russian-bank.js';
 import { enqueueReviewItem, finalizeRussianExamIfReady } from '../../state/parent-store.js';
-import { createStateSnapshot, restoreStateSnapshot } from '../../state/storage.js';
 import { createInputRenderer, isEmptyAnswer } from '../widgets/input-renderer.js';
 import { createTextReader } from '../widgets/text-reader.js';
 import { createElement, resolveContainer } from './shared.js';
+import { evaluateExamSession } from './exam.js';
 import {
-  evaluateExamSession,
+  countSessionProgress,
+  createExamTimer,
   loadExamConfig,
+  openSubmitConfirmation,
   randomExamSeed,
+  renderExamError,
+  renderExamHeader,
+  renderExamNavigation,
+  renderExpiredExamPanel,
+  runWithStateRollback,
+  toggleExamTaskFlag,
   uniqueExamId,
-} from './exam.js';
+  updateExamNavigation,
+} from './exam-shared.js';
 
 const PART_LABELS = {
   part1: 'Часть 1',
@@ -37,6 +53,15 @@ function needsParentReview(task, evaluation, answer) {
   return task.taskId === 'rus_10'
     && evaluation?.needsManualReview === true
     && !isEmptyAnswer(answer);
+}
+
+function getVariantsForPart(part) {
+  if (!isRussianBanksLoaded()) return [];
+  try {
+    return (part === 'part1' ? getPart1Variants : getPart2Variants)({ verifiedOnly: true });
+  } catch {
+    return [];
+  }
 }
 
 export function evaluateRussianExamSession(session, tasks = generateSessionTasks(session), answers = session.answers ?? {}) {
@@ -135,6 +160,64 @@ function queueExamReviews(state, entry, evaluation, now) {
   }
 }
 
+export function renderRussianExamChooser(container, context) {
+  const root = resolveContainer(container);
+  const document = root.ownerDocument;
+  root.replaceChildren();
+  const active = context.state?.activeExam ?? null;
+  const activePart = active?.subject === 'russian' ? active.part : null;
+
+  const panel = createElement(document, 'section', 'panel exam-intro russian-exam-chooser');
+  panel.append(
+    createElement(document, 'span', 'page-header__eyebrow', 'Боевой ВПР · Русский язык'),
+    createElement(document, 'h1', '', 'Выбери часть пробного ВПР'),
+    createElement(
+      document,
+      'p',
+      'exam-intro__lead',
+      'Работа состоит из двух отдельных частей по 45 минут. Сводная оценка появится после проверки обеих частей.',
+    ),
+  );
+
+  const grid = createElement(document, 'div', 'russian-exam-chooser__grid');
+  for (const [partId, title, description, maxPoints] of [
+    ['part1', 'Часть 1 · Диктант и разбор', '3 задания · диктант в тетради, однородные члены и синтаксический разбор', 12],
+    ['part2', 'Часть 2 · Текст и языковые нормы', '12 заданий · ударения, фонетика, работа с текстом, морфемы и части речи', 26],
+  ]) {
+    const variants = getVariantsForPart(partId);
+    const completedIds = getCompletedVariantIds(context.state?.examHistory, 'russian', partId);
+    const card = createElement(document, 'article', 'russian-exam-chooser__card');
+    card.append(
+      createElement(document, 'h2', '', title),
+      createElement(document, 'p', '', description),
+      createElement(
+        document,
+        'p',
+        'russian-exam-chooser__meta',
+        `Макс. балл: ${maxPoints} · 45 минут${variants.length > 0 ? ` · Пройдено ${completedIds.size} из ${variants.length} вариантов` : ''}`,
+      ),
+    );
+    const link = createElement(
+      document,
+      'a',
+      activePart === partId ? 'primary-button' : 'secondary-button',
+      activePart === partId ? `Продолжить ${PART_LABELS[partId]}` : `Открыть ${PART_LABELS[partId]}`,
+    );
+    link.href = `#/exam/russian/${partId}`;
+    card.append(link);
+    grid.append(card);
+  }
+  panel.append(grid);
+
+  const actions = createElement(document, 'div', 'exam-intro__actions');
+  const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
+  homeLink.href = '#/home';
+  actions.append(homeLink);
+  panel.append(actions);
+  root.append(panel);
+  return null;
+}
+
 export function renderRussianExam(container, context) {
   const root = resolveContainer(container);
   const document = root.ownerDocument;
@@ -148,16 +231,15 @@ export function renderRussianExam(container, context) {
   let currentTask = null;
   let inputRenderer = null;
   let textReader = null;
-  let timerId = null;
-  let timerElement = null;
-  let warningElement = null;
+  let timer = null;
   let progressElement = null;
   let navigationElement = null;
   let statusElement = null;
-  let confirmationElement = null;
+  let confirmation = null;
   let prevButton = null;
   let nextButton = null;
   let finishing = false;
+  let selectedVariantId = '';
 
   function isTaskLocked(task) {
     return part === 'part1' && task.number > 1 && session?.dictationDone !== true;
@@ -187,48 +269,23 @@ export function renderRussianExam(container, context) {
     return result !== false;
   }
 
-  function sessionCounts() {
-    const tasks = session?.tasks ?? [];
-    let answered = 0;
-    let flagged = 0;
-    for (const task of tasks) {
-      const answer = session?.answers?.[task.taskId];
-      if (!isEmptyAnswer(answer)) answered += 1;
-      if ((session?.flagged ?? []).some((item) => String(item) === String(task.taskId)
-        || String(item) === String(task.number))) flagged += 1;
-    }
-    return { total: tasks.length, answered, flagged };
+  function stopTimer() {
+    timer?.stop();
+    timer = null;
+  }
+
+  function removeConfirmation(options) {
+    confirmation?.close(options);
+    confirmation = null;
   }
 
   function updateNavigation() {
-    if (!session) return;
-    const counts = sessionCounts();
-    if (progressElement) {
-      progressElement.textContent = `Отвечено: ${counts.answered} из ${counts.total} · Отмечено флагом: ${counts.flagged}`;
-    }
-    if (navigationElement) {
-      for (const button of navigationElement.querySelectorAll('button[data-exam-task]')) {
-        const number = Number(button.dataset.examTask);
-        const task = session.tasks.find((item) => item.number === number);
-        if (!task) continue;
-        const locked = isTaskLocked(task);
-        const answer = session.answers?.[task.taskId];
-        const answered = !isEmptyAnswer(answer);
-        const flagged = (session.flagged ?? []).some((item) => String(item) === String(task.taskId)
-          || String(item) === String(task.number));
-        button.disabled = locked;
-        button.dataset.status = locked ? 'after-dictation' : (answered ? 'answered' : 'not-started');
-        button.classList.toggle('exam-nav__button--answered', answered && !locked);
-        button.classList.toggle('exam-nav__button--flagged', flagged);
-        button.setAttribute('aria-pressed', String(number === session.currentTaskNumber));
-        const label = button.querySelector('.exam-nav__status');
-        if (label) {
-          label.textContent = locked
-            ? 'После диктанта'
-            : (flagged ? (answered ? 'Отв. · флаг' : 'Флаг') : (answered ? 'Отвечено' : 'Не начато'));
-        }
-      }
-    }
+    updateExamNavigation({
+      session,
+      progressElement,
+      navigationElement,
+      isTaskLocked,
+    });
     if (currentTask && nextButton) {
       const index = session.tasks.findIndex((task) => task.number === currentTask.number);
       nextButton.disabled = index < 0 || index >= session.tasks.length - 1 || isTaskLocked(session.tasks[index + 1]);
@@ -239,21 +296,10 @@ export function renderRussianExam(container, context) {
     }
   }
 
-  function showError(error) {
-    root.replaceChildren();
-    const panel = createElement(document, 'section', 'panel exam-error');
-    panel.append(
-      createElement(document, 'h1', '', 'Не удалось открыть экзамен'),
-      createElement(document, 'p', '', error?.message ?? 'Попробуй вернуться на главную и начать заново.'),
-    );
-    const homeLink = createElement(document, 'a', 'primary-button', 'На главную');
-    homeLink.href = '#/home';
-    panel.append(homeLink);
-    root.append(panel);
-  }
-
   function renderIntro() {
     root.replaceChildren();
+    const variants = getVariantsForPart(part);
+    const completedIds = getCompletedVariantIds(context.state?.examHistory, 'russian', part);
     const panel = createElement(document, 'section', 'panel exam-intro russian-exam-intro');
     panel.append(
       createElement(document, 'span', 'page-header__eyebrow', 'Боевой ВПР · Русский язык'),
@@ -271,13 +317,46 @@ export function renderRussianExam(container, context) {
     for (const [value, label] of [
       [part === 'part1' ? '3 задания' : '12 заданий', `максимум ${part === 'part1' ? 12 : 26} первичных баллов`],
       ['45 минут', 'отдельный таймер на эту часть'],
-      ['Проверка родителем', 'диктант и развёрнутые ответы'],
+      [
+        variants.length > 0 ? `${completedIds.size} из ${variants.length}` : 'Проверка родителем',
+        variants.length > 0 ? 'вариантов уже пройдено' : 'диктант и развёрнутые ответы',
+      ],
     ]) {
       const card = createElement(document, 'div', 'exam-intro__fact');
       card.append(createElement(document, 'strong', '', value), createElement(document, 'span', '', label));
       facts.append(card);
     }
     panel.append(facts);
+
+    if (variants.length > 0) {
+      panel.append(createElement(
+        document,
+        'p',
+        'russian-exam-intro__progress',
+        `Пройдено ${completedIds.size} из ${variants.length} вариантов`,
+      ));
+      const picker = createElement(document, 'label', 'russian-exam-intro__variant-picker');
+      picker.append(createElement(document, 'span', 'russian-exam-intro__variant-label', 'Выбор варианта:'));
+      const select = document.createElement('select');
+      select.className = 'text-input';
+      select.dataset.examSelect = 'variant';
+      const defaultOption = document.createElement('option');
+      defaultOption.value = '';
+      defaultOption.textContent = 'Случайный непройденный';
+      defaultOption.selected = selectedVariantId === '';
+      select.append(defaultOption);
+      variants.forEach((variant, index) => {
+        const option = document.createElement('option');
+        option.value = variant.id;
+        const doneSuffix = completedIds.has(variant.id) ? ' · Пройден' : '';
+        option.textContent = `Вариант ${index + 1} — ${variant.title ?? variant.id}${doneSuffix}`;
+        option.selected = selectedVariantId === variant.id;
+        select.append(option);
+      });
+      picker.append(select);
+      panel.append(picker);
+    }
+
     panel.append(createElement(
       document,
       'p',
@@ -304,7 +383,12 @@ export function renderRussianExam(container, context) {
       const loaded = await (context.examConfig ?? context.config ?? loadExamConfig('russian'));
       const config = loaded?.subject === 'russian' ? loaded : await loadExamConfig('russian');
       if (disposed) return;
-      const variant = buildRussianExamPart(config, part, randomExamSeed(), { requireAll: true });
+      const buildOptions = {
+        requireAll: true,
+        examHistory: context.state?.examHistory ?? [],
+      };
+      if (selectedVariantId) buildOptions.variant = selectedVariantId;
+      const variant = buildRussianExamPart(config, part, randomExamSeed(), buildOptions);
       const nextSession = createExamSession(variant, new Date(), {
         id: uniqueExamId(variant, context.state?.examHistory),
       });
@@ -313,94 +397,47 @@ export function renderRussianExam(container, context) {
       persist();
       renderSession();
     } catch (error) {
-      if (!disposed) showError(error);
+      if (!disposed) renderExamError(root, error);
     }
-  }
-
-  function removeConfirmation() {
-    confirmationElement?.remove();
-    confirmationElement = null;
   }
 
   function requestFinish() {
     if (finishing || !session) return;
     saveCurrentAnswer();
     persist();
-    if (confirmationElement) return;
-    const counts = sessionCounts();
+    if (confirmation) return;
+    const counts = countSessionProgress(session);
     const unanswered = Math.max(0, counts.total - counts.answered);
     const dictationNote = part === 'part1' && session.dictationDone !== true
       ? ' Диктант ещё не отмечен завершённым, поэтому задания 2 и 3 останутся закрытыми.'
       : '';
     const text = `Отвечено на ${counts.answered} из ${counts.total} заданий (без ответа: ${unanswered}). `
       + 'После сдачи диктант и ручные ответы отправятся на проверку родителю.' + dictationNote;
-    confirmationElement = createElement(document, 'div', 'exam-confirmation message message--warning');
-    confirmationElement.setAttribute('role', 'alertdialog');
-    confirmationElement.append(
-      createElement(document, 'strong', 'exam-confirmation__title', 'Подтверждение сдачи работы'),
-      createElement(document, 'p', '', text),
-    );
-    const actions = createElement(document, 'div', 'exam-confirmation__actions');
-    const confirmButton = document.createElement('button');
-    confirmButton.type = 'button';
-    confirmButton.className = 'primary-button';
-    confirmButton.dataset.examAction = 'confirm-submit';
-    confirmButton.textContent = 'Да, сдать работу';
-    const cancelButton = document.createElement('button');
-    cancelButton.type = 'button';
-    cancelButton.className = 'secondary-button';
-    cancelButton.dataset.examAction = 'cancel-submit';
-    cancelButton.textContent = 'Продолжить решение';
-    actions.append(confirmButton, cancelButton);
-    confirmationElement.append(actions);
-    root.append(confirmationElement);
-    confirmButton.focus();
+    confirmation = openSubmitConfirmation(root, {
+      text,
+      onCancel: () => {
+        confirmation = null;
+      },
+    });
   }
 
   function renderExpiredSession() {
     if (disposed || !session) return;
-    if (timerId !== null) {
-      clearInterval(timerId);
-      timerId = null;
-    }
+    stopTimer();
+    removeConfirmation({ restoreFocus: false });
     textReader?.destroy();
     textReader = null;
     inputRenderer?.destroy();
     inputRenderer = null;
-    root.replaceChildren();
-    const counts = sessionCounts();
-    const panel = createElement(document, 'section', 'panel exam-expired russian-exam-expired');
-    panel.append(
-      createElement(document, 'span', 'page-header__eyebrow', `Боевой ВПР · Русский язык · ${PART_LABELS[part]}`),
-      createElement(document, 'h1', '', 'Время незавершённой работы уже вышло'),
-      createElement(
-        document,
-        'p',
-        'exam-intro__lead',
-        `Сохранено ответов: ${counts.answered} из ${counts.total}. Выбери, сдать сохранённые ответы или отменить просроченный пробник без записи результата.`,
-      ),
-    );
-    const actions = createElement(document, 'div', 'exam-intro__actions');
-    const submitButton = document.createElement('button');
-    submitButton.type = 'button';
-    submitButton.className = 'primary-button';
-    submitButton.dataset.examAction = 'submit-expired';
-    submitButton.textContent = 'Сдать сохранённые ответы';
-    const discardButton = document.createElement('button');
-    discardButton.type = 'button';
-    discardButton.className = 'secondary-button';
-    discardButton.dataset.examAction = 'discard-expired';
-    discardButton.textContent = 'Отменить просроченный пробник';
-    actions.append(submitButton, discardButton);
-    panel.append(actions);
-    root.append(panel);
+    renderExpiredExamPanel(root, {
+      eyebrow: `Боевой ВПР · Русский язык · ${PART_LABELS[part]}`,
+      extraClass: 'russian-exam-expired',
+      counts: countSessionProgress(session),
+    });
   }
 
   function discardExpiredSession() {
-    if (timerId !== null) {
-      clearInterval(timerId);
-      timerId = null;
-    }
+    stopTimer();
     delete context.state.activeExam;
     session = null;
     currentTask = null;
@@ -417,32 +454,32 @@ export function renderRussianExam(container, context) {
   async function finishExam() {
     if (finishing || !session) return;
     finishing = true;
-    if (timerId !== null) {
-      clearInterval(timerId);
-      timerId = null;
-    }
-    let snapshot = null;
+    stopTimer();
+    removeConfirmation({ restoreFocus: false });
     try {
       saveCurrentAnswer();
       if (taskWrappers.length === 0) taskWrappers = generateSessionTasks(session);
       const loaded = await (context.examConfig ?? context.config ?? loadExamConfig('russian'));
       const config = loaded?.subject === 'russian' ? loaded : await loadExamConfig('russian');
       if (disposed || !session) return;
-      snapshot = createStateSnapshot(context.state);
-      const evaluation = evaluateRussianExamSession(session, taskWrappers, session.answers);
-      const now = new Date();
-      const entry = createRussianExamHistoryEntry(session, evaluation, now);
-      const history = Array.isArray(context.state.examHistory) ? context.state.examHistory : [];
-      context.state.examHistory = [entry, ...history.filter((item) => item?.id !== entry.id)];
-      queueExamReviews(context.state, entry, evaluation, now);
-      if (evaluation.reviewTasks.length === 0) {
-        const finalized = finalizeRussianExamIfReady(context.state, entry.id, config, now);
-        if (!finalized) throw new Error('Не удалось завершить автоматически проверенную работу.');
-      }
-      delete context.state.activeExam;
-      if (typeof context.save === 'function' && context.save() === false) {
-        throw new Error('Не удалось сохранить результат экзамена.');
-      }
+      const entry = await runWithStateRollback(
+        context.state,
+        typeof context.save === 'function' ? () => context.save() : null,
+        () => {
+          const evaluation = evaluateRussianExamSession(session, taskWrappers, session.answers);
+          const now = new Date();
+          const createdEntry = createRussianExamHistoryEntry(session, evaluation, now);
+          const history = Array.isArray(context.state.examHistory) ? context.state.examHistory : [];
+          context.state.examHistory = [createdEntry, ...history.filter((item) => item?.id !== createdEntry.id)];
+          queueExamReviews(context.state, createdEntry, evaluation, now);
+          if (evaluation.reviewTasks.length === 0) {
+            const finalized = finalizeRussianExamIfReady(context.state, createdEntry.id, config, now);
+            if (!finalized) throw new Error('Не удалось завершить автоматически проверенную работу.');
+          }
+          delete context.state.activeExam;
+          return createdEntry;
+        },
+      );
       session = null;
       currentTask = null;
       textReader?.destroy();
@@ -454,30 +491,15 @@ export function renderRussianExam(container, context) {
       if (typeof context.navigate === 'function') context.navigate(reportHash);
       else if (typeof window !== 'undefined') window.location.hash = reportHash;
     } catch (error) {
-      if (snapshot) {
-        restoreStateSnapshot(context.state, snapshot);
-        session = context.state.activeExam ?? session;
-      } else if (session && context.state) {
-        context.state.activeExam = session;
-      }
+      session = context.state.activeExam ?? session;
       finishing = false;
       if (statusElement) {
         statusElement.textContent = `Не удалось сдать работу: ${error.message ?? 'попробуй ещё раз.'}`;
         statusElement.className = 'exam-save-status exam-save-status--error';
       } else {
-        showError(error);
+        renderExamError(root, error);
       }
     }
-  }
-
-  function updateTimer() {
-    if (disposed || finishing || !session || !timerElement) return;
-    const remaining = getExamRemainingSeconds(session);
-    timerElement.textContent = formatExamTime(remaining);
-    timerElement.classList.toggle('exam-timer--warning', remaining <= 300);
-    timerElement.setAttribute('aria-label', `Осталось ${formatExamTime(remaining)}`);
-    if (warningElement) warningElement.hidden = remaining > 300;
-    if (remaining === 0) finishExam();
   }
 
   function goToTask(number) {
@@ -502,7 +524,7 @@ export function renderRussianExam(container, context) {
     try {
       taskWrappers = generateSessionTasks(session);
     } catch (error) {
-      showError(error);
+      renderExamError(root, error);
       return;
     }
     textReader?.destroy();
@@ -510,7 +532,7 @@ export function renderRussianExam(container, context) {
     inputRenderer?.destroy();
     inputRenderer = null;
     currentTask = null;
-    removeConfirmation();
+    removeConfirmation({ restoreFocus: false });
     root.replaceChildren();
     if (!session.answers || typeof session.answers !== 'object') session.answers = {};
     if (!Array.isArray(session.flagged)) session.flagged = [];
@@ -536,56 +558,16 @@ export function renderRussianExam(container, context) {
       ? session.tasks[currentIndex + 1]
       : null;
 
-    const header = createElement(document, 'section', 'panel exam-header');
-    const heading = createElement(document, 'div', 'exam-header__heading');
-    const info = createElement(document, 'div', 'exam-header__info');
-    info.append(createElement(document, 'h1', '', partTitle(part)));
-    progressElement = createElement(document, 'p', 'exam-header__progress', '');
-    info.append(progressElement);
-    const timerBox = createElement(document, 'div', 'exam-timer-box');
-    timerBox.append(createElement(document, 'span', 'exam-timer-box__label', 'Осталось времени'));
-    timerElement = createElement(document, 'div', 'exam-timer', '45:00');
-    timerElement.setAttribute('role', 'timer');
-    timerElement.setAttribute('aria-live', 'off');
-    timerBox.append(timerElement);
-    heading.append(info, timerBox);
-    warningElement = createElement(
-      document,
-      'p',
-      'exam-timer__warning',
-      'Осталось меньше 5 минут. Проверь незаполненные задания и постарайся закончить работу.',
-    );
-    warningElement.hidden = true;
-    header.append(heading, warningElement);
-    root.append(header);
+    const headerParts = renderExamHeader(document, { title: partTitle(part) });
+    progressElement = headerParts.progressElement;
+    root.append(headerParts.header);
 
-    const navPanel = createElement(document, 'section', 'panel exam-navigation-panel');
-    const legend = createElement(document, 'div', 'exam-legend');
-    for (const [cls, text] of [
-      ['exam-legend__swatch--empty', 'Не начато'],
-      ['exam-legend__swatch--answered', 'Отвечено'],
-      ['exam-legend__swatch--flagged', 'Отмечено флагом'],
-      ['exam-legend__swatch--current', 'Текущее'],
-    ]) {
-      const item = createElement(document, 'span', 'exam-legend__item');
-      item.append(createElement(document, 'span', `exam-legend__swatch ${cls}`), createElement(document, 'span', '', text));
-      legend.append(item);
-    }
-    navigationElement = createElement(document, 'nav', 'exam-navigation');
-    navigationElement.setAttribute('aria-label', `Задания ${PART_LABELS[part]}`);
-    for (const task of session.tasks) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'exam-nav__button';
-      button.dataset.examTask = String(task.number);
-      button.append(
-        createElement(document, 'span', 'exam-nav__number', `№${task.number}`),
-        createElement(document, 'span', 'exam-nav__status', 'Не начато'),
-      );
-      navigationElement.append(button);
-    }
-    navPanel.append(legend, navigationElement);
-    root.append(navPanel);
+    const navParts = renderExamNavigation(document, {
+      tasks: session.tasks,
+      ariaLabel: `Задания ${PART_LABELS[part]}`,
+    });
+    navigationElement = navParts.navigationElement;
+    root.append(navParts.navPanel);
 
     const taskCard = createElement(document, 'article', 'task-card exam-task');
     const taskHeader = createElement(document, 'div', 'task-card__header');
@@ -725,8 +707,16 @@ export function renderRussianExam(container, context) {
       root.append(taskCard, answerPanel);
     }
     updateNavigation();
-    if (timerId === null) timerId = setInterval(updateTimer, 1000);
-    updateTimer();
+    stopTimer();
+    timer = createExamTimer({
+      getSession: () => session,
+      isDisposed: () => disposed,
+      isFinishing: () => finishing,
+      timerElement: headerParts.timerElement,
+      warningElement: headerParts.warningElement,
+      onExpire: () => finishExam(),
+    });
+    timer.start();
   }
 
   function onClick(event) {
@@ -737,7 +727,7 @@ export function renderRussianExam(container, context) {
       return;
     }
     if (button.dataset.examAction === 'cancel-submit') {
-      removeConfirmation();
+      removeConfirmation({ restoreFocus: true });
       return;
     }
     if (button.dataset.examAction === 'confirm-submit' || button.dataset.examAction === 'submit-expired') {
@@ -764,15 +754,8 @@ export function renderRussianExam(container, context) {
     }
     if (button.dataset.examAction === 'flag' && currentTask && session) {
       saveCurrentAnswer();
-      const taskId = currentTask.taskId;
-      const flagged = new Set((session.flagged ?? []).map(String));
-      const wasFlagged = flagged.has(String(taskId)) || flagged.has(String(currentTask.number));
-      for (const value of [...flagged]) {
-        if (value === String(taskId) || value === String(currentTask.number)) flagged.delete(value);
-      }
-      if (!wasFlagged) flagged.add(taskId);
-      session.flagged = [...flagged];
-      button.textContent = wasFlagged ? 'Отметить флагом' : 'Снять флаг';
+      const nowFlagged = toggleExamTaskFlag(session, currentTask);
+      button.textContent = nowFlagged ? 'Снять флаг' : 'Отметить флагом';
       persist();
       updateNavigation();
       return;
@@ -787,6 +770,11 @@ export function renderRussianExam(container, context) {
   }
 
   function onChange(event) {
+    const variantSelect = event.target?.closest?.('select[data-exam-select="variant"]');
+    if (variantSelect && root.contains(variantSelect)) {
+      selectedVariantId = variantSelect.value ?? '';
+      return;
+    }
     if (!currentTask || !session || !root.contains(event.target)) return;
     saveCurrentAnswer();
     updateNavigation();
@@ -801,8 +789,8 @@ export function renderRussianExam(container, context) {
     if (disposed) return;
     if (!finishing && session) persist();
     disposed = true;
-    if (timerId !== null) clearInterval(timerId);
-    timerId = null;
+    stopTimer();
+    removeConfirmation({ restoreFocus: false });
     root.removeEventListener('click', onClick);
     root.removeEventListener('input', onInput);
     root.removeEventListener('change', onChange);

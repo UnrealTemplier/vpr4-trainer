@@ -1,5 +1,4 @@
-import { getGenerator } from '../generators/math/index.js';
-import { getRussianGenerator } from '../generators/russian/index.js';
+import { getSubject, subjectFromTaskId } from './subject-registry.js';
 import {
   getPart1Variants,
   getPart2Variants,
@@ -140,11 +139,12 @@ export function calculateExamScore(perTask = {}, config) {
 function findGenerator(topic, options) {
   const source = options.generators ?? options.registry;
   if (source === undefined || source === null) {
-    const russian = options.subject === 'russian' || String(topic.taskId).startsWith('rus_');
-    if (russian) {
-      return getRussianGenerator(topic.taskId) ?? getRussianGenerator(topic.number);
+    const subject = options.subject ?? subjectFromTaskId(topic.taskId) ?? 'math';
+    const subjectDescriptor = getSubject(subject);
+    if (!subjectDescriptor) {
+      return null;
     }
-    return getGenerator(topic.number) ?? getGenerator(topic.taskId);
+    return subjectDescriptor.getGenerator(topic.taskId) ?? subjectDescriptor.getGenerator(topic.number) ?? null;
   }
   if (source instanceof Map) {
     return source.get(topic.number) ?? source.get(topic.taskId) ?? null;
@@ -230,7 +230,7 @@ export function buildExam(configOrOptions, seed = 1, options = {}) {
   return {
     id: `exam_${normalizedSeed}`,
     seed: normalizedSeed,
-    subject: config.subject === 'russian' ? 'russian' : 'math',
+    subject: config.subject ?? args.options.subject ?? subjectFromTaskId(config.topics[0]?.taskId) ?? 'math',
     title: config.exam.title ?? 'ВПР по математике',
     durationMinutes: config.exam.durationMinutes ?? 45,
     tasks,
@@ -287,6 +287,56 @@ export function getRussianPartConfig(config, part) {
   });
 }
 
+export function getCompletedVariantIds(examHistory = [], subject = 'russian', part = null) {
+  const completed = new Set();
+  const list = Array.isArray(examHistory) ? examHistory : [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const entrySubject = entry.subject ?? 'math';
+    if (entrySubject !== subject) continue;
+    if (part !== null && (entry.part ?? null) !== part) continue;
+    if (typeof entry.variantId === 'string' && entry.variantId.length > 0) {
+      completed.add(entry.variantId);
+    }
+  }
+  return completed;
+}
+
+export function selectUnseenVariant(variants, examHistory = [], subject = 'russian', part = 'part1', seed = 1) {
+  const verified = (Array.isArray(variants) ? variants : []).filter((item) => item && item.verified === true);
+  if (verified.length === 0) {
+    return null;
+  }
+  const history = Array.isArray(examHistory) ? examHistory : [];
+  const lastSeenOrder = new Map();
+  for (let index = 0; index < history.length; index += 1) {
+    const entry = history[index];
+    if (!entry || typeof entry !== 'object') continue;
+    if ((entry.subject ?? 'math') !== subject) continue;
+    if (part !== null && (entry.part ?? null) !== part) continue;
+    const variantId = typeof entry.variantId === 'string' ? entry.variantId : '';
+    if (!variantId) continue;
+    const parsed = entry.date ? Date.parse(entry.date) : Number.NaN;
+    const order = Number.isFinite(parsed) ? parsed : (history.length - index);
+    const prev = lastSeenOrder.get(variantId);
+    if (prev === undefined || order > prev) {
+      lastSeenOrder.set(variantId, order);
+    }
+  }
+  const salt = `exam-variant-${subject}-${part ?? 'all'}`;
+  const unseen = verified.filter((item) => !lastSeenOrder.has(item.id));
+  if (unseen.length > 0) {
+    return sampleUnique(unseen, 1, seed, salt)[0];
+  }
+  let minSeen = Number.POSITIVE_INFINITY;
+  for (const item of verified) {
+    const seenAt = lastSeenOrder.get(item.id);
+    if (seenAt < minSeen) minSeen = seenAt;
+  }
+  const oldest = verified.filter((item) => lastSeenOrder.get(item.id) === minSeen);
+  return sampleUnique(oldest, 1, seed, salt)[0];
+}
+
 export function buildRussianExamPart(config, part, seed = 1, options = {}) {
   const partConfig = getRussianPartConfig(config, part);
   const normalizedSeed = typeof seed === 'number' && Number.isFinite(seed)
@@ -309,6 +359,8 @@ export function buildRussianExamPart(config, part, seed = 1, options = {}) {
     if (!selected) {
       throw new Error(`Верифицированный вариант ${suppliedId} не найден в банке.`);
     }
+  } else if (Array.isArray(options.examHistory)) {
+    selected = selectUnseenVariant(available, options.examHistory, 'russian', part, normalizedSeed);
   } else {
     selected = sampleUnique(available, 1, normalizedSeed, `exam-variant-${part}`)[0];
   }

@@ -7,7 +7,7 @@
 
 - **Этап 1 завершён:** по плану в `docs/stage-1-roadmap.md` выполнены все 8 шагов. Реализованы математика ВПР, тренажёр, боевой экзамен, отчёты, компаньон и консольные проверки.
 - **Этап 2 завершён по плану реализации:** в `docs/stage-2-roadmap.md` отмечены все 15 шагов из 15 + выполнен сквозной аудит (`a40ea6f`).
-- **Этап 2.5 в работе (`8 / 12` шагов):** выполнен **Шаг 8** — исправлены виджеты русского языка (`sentence-markup.js`, `morpheme-builder.js` + `drill-tasks.js`, `stress-picker.js`, `rubric-checker.js`, `text-reader.js` и скрытие рассказа у `rus_15` в экзамене Ч.2) и введены расширяемые реестры `registerWidgetFactory` (`input-renderer.js`) и `registerAnswerFormatter` (`shared.js`). Следующий шаг — **Шаг 9** в `docs/stage-2.5-roadmap.md`.
+- **Этап 2.5 в работе (`9 / 12` шагов):** выполнен **Шаг 9** — обобщены маршруты (`#/exam/:subject`, `#/exam/:subject/:part`, `#/exam/russian`) и `activeExamHash()` через `SubjectRegistry`, добавлена умная кнопка «Пробный ВПР» и повтор загрузки банков, исправлен `trainer.js` (единый конвейер `rus_01`, откат при сбое `save()`, разблокировка `rus_10`, антиповтор `pickNextSeed()`), добавлен выбор непройденных вариантов (`selectUnseenVariant`) и вынесен общий каркас экзаменов в `src/js/ui/views/exam-shared.js`. Следующий шаг — **Шаг 10** в `docs/stage-2.5-roadmap.md`.
 - В репозитории уже есть подготовительные материалы для Этапа 2: три JSON-банка в `src/data/russian/`, фонетический модуль `src/js/engine/phonetics-ru.js` и тест `src/tests/phonetics-ru.test.mjs`. Эти материалы используются как основа шагов: финальные объёмы пяти словарей достигнуты после Шага 4, банк Части 1 доведён до 10 вариантов в Шаге 5, а банк Части 2 расширен до 10 вариантов в Шаге 7. Шаги 2–7 добавили автоматические проверки текущего содержимого.
 - Документация находится в каталоге `docs/`. Файл `CLAUDE.md` остаётся в корне проекта.
 - Перенос документации не относится к шагам Этапа 2 и не меняет статусы `[ ]` в плане реализации.
@@ -333,6 +333,15 @@
 - В `src/js/generators/russian/text-tasks.js`, `drill-tasks.js`, `src/js/ui/widgets/text-reader.js`, `src/js/ui/views/trainer.js` и `src/js/ui/views/russian-exam.js` сохраняется заголовок `readingText.title`, скрыта панель вкладок для 1 задания и скрыт `TextReader` для `rus_15` в экзамене Ч.2.
 - В `src/js/ui/widgets/input-renderer.js` и `src/js/ui/views/shared.js` введены расширяемые реестры `registerWidgetFactory()` (11 виджетов) и `registerAnswerFormatter()` (12 форматеров).
 - Создан тест `src/tests/stage25-widgets.test.mjs` (6 новых тестов). Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **122/122 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK. Коммит этапа: `stage-2.5/step-8`.
+
+### 3.26. Шаг 9 Этапа 2.5 — выполнен (26.12.2026)
+
+- В `src/js/generators/russian/part1-tasks.js` и `src/js/engine/task-runner.js` добавлена поддержка самопроверки `rus_01` (`{ selfCheck: true, k1, k2 }`) и `dictationFullScore` в `makeBadgeContext()`.
+- В `src/js/engine/exam-builder.js` и `src/js/engine/exam-session.js` модули переведены на `SubjectRegistry`, добавлены `getCompletedVariantIds()` и `selectUnseenVariant()`.
+- Создан `src/js/ui/views/exam-shared.js` (`openSubmitConfirmation` с `role="alertdialog"`, `aria-labelledby`, `Escape` и focus trap, `createExamTimer`, `runWithStateRollbackSync`/`runWithStateRollback`); `exam.js` (синхронный `finishExam`) и `russian-exam.js` (счётчик, выбор варианта, `renderRussianExamChooser()`) переведены на общий каркас; стили добавлены в `src/css/app.css`.
+- В `src/js/ui/views/trainer.js` переведён выбор генераторов на `SubjectRegistry`, добавлены декларативные флаги `hasReadingText`/`hasScratchpad`, скрытие сложности для предметов без `supportsDifficulty`, антиповтор `getTaskContentKey()`/`pickNextSeed()`, единый конвейер `completeDictationSelfCheck()`, откат при сбое `save()` и разблокировка `rus_10` при `needsManualReview`.
+- В `src/js/app.js` обобщены `parseHash()` и экспортируемый `activeExamHash()` через `SubjectRegistry`, добавлены умная кнопка «Пробный ВПР» с бейджем «Продолжить» и кнопка «Повторить загрузку» для банков русского языка.
+- Обновлён `src/tests/stage2-integration.test.mjs`, создан `src/tests/stage25-flow.test.mjs` (8 новых тестов). Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **130/130 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK. Коммит этапа: `stage-2.5/step-9`.
 
 ### Повторная сверка документации — 22.12.2026
 

@@ -2919,3 +2919,53 @@
     overflow-x: auto;
   }
 }
+
+.russian-exam-intro__progress {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.russian-exam-intro__variant-picker {
+  display: grid;
+  gap: var(--spacing-xs);
+  max-width: 520px;
+}
+
+.russian-exam-intro__variant-label {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.russian-exam-chooser__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-md);
+}
+
+.russian-exam-chooser__card {
+  display: grid;
+  justify-items: start;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-muted);
+}
+
+.russian-exam-chooser__card h2,
+.russian-exam-chooser__card p {
+  margin: 0;
+}
+
+.russian-exam-chooser__meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .russian-exam-chooser__grid {
+    grid-template-columns: 1fr;
+  }
+}

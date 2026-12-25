@@ -8,6 +8,12 @@ import {
 import { getLevelProgress } from './state/gamification.js';
 import { getRecommendationDetails } from './state/mastery.js';
 import { countPendingReviews, lockParent } from './state/parent-store.js';
+import {
+  getDefaultExamHash,
+  getSubject,
+  hasSubject,
+  parseTaskId,
+} from './engine/subject-registry.js';
 import { isRussianBanksLoaded, preloadRussianBanks } from './engine/russian-bank.js';
 import { pluralize } from './generators/math/validators.js';
 import { renderHome } from './ui/views/home.js';
@@ -15,7 +21,7 @@ import { renderTrainer } from './ui/views/trainer.js';
 import { renderErrors } from './ui/views/errors.js';
 import { renderAvatar } from './ui/views/avatar.js';
 import { renderExam } from './ui/views/exam.js';
-import { renderRussianExam } from './ui/views/russian-exam.js';
+import { renderRussianExam, renderRussianExamChooser } from './ui/views/russian-exam.js';
 import { renderExamReport } from './ui/views/exam-report.js';
 import { renderParent } from './ui/views/parent/parent-dashboard.js';
 import { createElement } from './ui/views/shared.js';
@@ -58,22 +64,32 @@ export function parseHash(hash = '') {
   const params = Object.fromEntries(new URLSearchParams(query));
   const name = parts[0] || 'home';
   if (name === 'train') {
-    if (parts.length === 3 && ['math', 'russian'].includes(parts[1])) {
+    if (parts.length === 3 && hasSubject(parts[1])) {
       return { name, subject: parts[1], taskNumber: Number(parts[2]), params };
     }
-    if (parts.length >= 3 || ['math', 'russian'].includes(parts[1])) {
+    if (parts.length >= 3 || hasSubject(parts[1])) {
       return { name: 'not-found', params };
     }
     const rawTaskNumber = parts[1] ?? '';
-    if (/^rus_\d+$/.test(rawTaskNumber)) {
-      return { name, subject: 'russian', taskNumber: Number(rawTaskNumber.slice(4)), params };
+    const parsedTask = parseTaskId(rawTaskNumber);
+    if (parsedTask) {
+      return { name, subject: parsedTask.subject, taskNumber: parsedTask.number, params };
     }
     return { name, taskNumber: Number(rawTaskNumber), params };
   }
   if (name === 'exam') {
     if (parts.length === 1) return { name, params };
-    if (parts.length === 3 && parts[1] === 'russian' && ['part1', 'part2'].includes(parts[2])) {
-      return { name, subject: 'russian', part: parts[2], params };
+    if (parts.length === 2) {
+      return hasSubject(parts[1])
+        ? { name, subject: parts[1], params }
+        : { name: 'not-found', params };
+    }
+    if (parts.length === 3) {
+      const subjectDescriptor = getSubject(parts[1]);
+      const validPart = subjectDescriptor?.parts?.some((part) => part.id === parts[2]) ?? false;
+      return validPart
+        ? { name, subject: parts[1], part: parts[2], params }
+        : { name: 'not-found', params };
     }
     return { name: 'not-found', params };
   }
@@ -122,11 +138,8 @@ function renderNotFound(root, route) {
   root.append(panel);
 }
 
-function activeExamHash(exam) {
-  if (exam?.subject === 'russian' && ['part1', 'part2'].includes(exam?.part)) {
-    return `#/exam/russian/${exam.part}`;
-  }
-  return '#/exam';
+export function activeExamHash(exam) {
+  return getDefaultExamHash(exam?.subject ?? 'math', exam?.part ?? null);
 }
 
 function renderExamConflict(root, exam) {
@@ -166,10 +179,27 @@ export function startApp() {
   let currentCleanup = null;
   let russianBanksError = null;
   let russianBanksLoading = false;
-  const russianBanksPromise = preloadRussianBanks();
-  russianBanksPromise.catch((error) => {
-    russianBanksError = error;
-  });
+  let russianBanksPromise = null;
+
+  function startRussianBanksPreload() {
+    russianBanksError = null;
+    russianBanksLoading = true;
+    russianBanksPromise = preloadRussianBanks();
+    russianBanksPromise.then(
+      () => {
+        russianBanksLoading = false;
+        if (routeNeedsRussianBanks(parseHash(window.location.hash))) renderRoute();
+      },
+      (error) => {
+        russianBanksLoading = false;
+        russianBanksError = error;
+        if (routeNeedsRussianBanks(parseHash(window.location.hash))) renderRoute();
+      },
+    );
+    return russianBanksPromise;
+  }
+
+  startRussianBanksPreload();
 
   root.innerHTML = `
     <div class="app-shell">
@@ -186,7 +216,7 @@ export function startApp() {
             <nav class="app-header__nav" aria-label="Основная навигация">
               <a href="#/home" data-nav="home">Главная</a>
               <a href="#/errors" data-nav="errors">Ошибки <span class="nav-badge" id="nav-errors-badge" hidden></span></a>
-              <a href="#/exam" data-nav="exam">Пробный ВПР</a>
+              <a href="#/exam" data-nav="exam">Пробный ВПР <span class="nav-badge" id="nav-exam-badge" hidden></span></a>
               <a href="#/avatar" data-nav="avatar">Компаньон</a>
             </nav>
             <div class="app-header__actions" id="header-actions"></div>
@@ -225,6 +255,8 @@ export function startApp() {
   const storageStatus = root.querySelector('#storage-status');
   const recoveryBannerHost = root.querySelector('#recovery-banner-host');
   const navErrorsBadge = root.querySelector('#nav-errors-badge');
+  const navExamLink = root.querySelector('a[data-nav="exam"]');
+  const navExamBadge = root.querySelector('#nav-exam-badge');
   let parentButton = null;
   let parentBadge = null;
   const fileInput = document.createElement('input');
@@ -271,6 +303,23 @@ export function startApp() {
       } else {
         navErrorsBadge.textContent = '';
         navErrorsBadge.hidden = true;
+      }
+    }
+
+    if (navExamLink) {
+      if (state.activeExam) {
+        navExamLink.href = activeExamHash(state.activeExam);
+        if (navExamBadge) {
+          navExamBadge.textContent = 'Продолжить';
+          navExamBadge.hidden = false;
+        }
+      } else {
+        const activeSubject = hasSubject(state.settings?.activeSubject) ? state.settings.activeSubject : 'math';
+        navExamLink.href = activeSubject === 'math' ? '#/exam' : `#/exam/${activeSubject}`;
+        if (navExamBadge) {
+          navExamBadge.textContent = '';
+          navExamBadge.hidden = true;
+        }
       }
     }
 
@@ -409,7 +458,7 @@ export function startApp() {
     currentCleanup = null;
     const route = parseHash(window.location.hash);
     main.replaceChildren();
-    main.className = (route.name === 'train' && !(route.subject === 'russian' && route.taskNumber >= 6 && route.taskNumber <= 9))
+    main.className = route.name === 'train'
       || (route.name === 'exam' && route.subject === 'russian' && route.part === 'part1')
       ? 'main-content main-content--trainer'
       : (route.name === 'parent' ? 'main-content main-content--parent' : 'main-content');
@@ -420,9 +469,17 @@ export function startApp() {
           createElement(document, 'h1', '', 'Не удалось загрузить задания русского языка'),
           createElement(document, 'p', '', russianBanksError.message ?? 'Попробуй обновить страницу.'),
         );
-        const link = createElement(document, 'a', 'primary-button', 'На главную');
+        const actions = createElement(document, 'div', 'exam-intro__actions');
+        const retryButton = createElement(document, 'button', 'primary-button', 'Повторить загрузку');
+        retryButton.type = 'button';
+        retryButton.addEventListener('click', () => {
+          startRussianBanksPreload();
+          renderRoute();
+        });
+        const link = createElement(document, 'a', 'secondary-button', 'На главную');
         link.href = '#/home';
-        panel.append(link);
+        actions.append(retryButton, link);
+        panel.append(actions);
         main.append(panel);
       } else {
         const panel = createElement(document, 'section', 'panel');
@@ -432,18 +489,7 @@ export function startApp() {
         );
         main.append(panel);
         if (!russianBanksLoading) {
-          russianBanksLoading = true;
-          russianBanksPromise.then(
-            () => {
-              russianBanksLoading = false;
-              if (routeNeedsRussianBanks(parseHash(window.location.hash))) renderRoute();
-            },
-            (error) => {
-              russianBanksLoading = false;
-              russianBanksError = error;
-              if (routeNeedsRussianBanks(parseHash(window.location.hash))) renderRoute();
-            },
-          );
+          startRussianBanksPreload();
         }
       }
       renderHeader();
@@ -463,20 +509,40 @@ export function startApp() {
       else if (route.name === 'avatar') currentCleanup = renderAvatar(main, context);
       else if (route.name === 'exam') {
         const active = state.activeExam;
-        const expectedSubject = route.subject === 'russian' ? 'russian' : 'math';
-        const expectedPart = route.subject === 'russian' ? route.part : null;
         const activeSubject = active?.subject ?? 'math';
         const activePart = active?.part ?? null;
-        if (active && (activeSubject !== expectedSubject || activePart !== expectedPart)) {
-          currentCleanup = renderExamConflict(main, active);
-        } else if (route.subject === 'russian') {
-          const examContext = Object.create(context);
-          examContext.subject = 'russian';
-          examContext.part = route.part;
-          examContext.params = route.params;
-          currentCleanup = renderRussianExam(main, examContext);
+        const expectedSubject = route.subject ?? 'math';
+        if (route.subject === 'russian' && !route.part) {
+          if (active && activeSubject !== 'russian') {
+            currentCleanup = renderExamConflict(main, active);
+          } else {
+            currentCleanup = renderRussianExamChooser(main, context);
+          }
+        } else if (expectedSubject !== 'math' && expectedSubject !== 'russian') {
+          const subjectInfo = getSubject(expectedSubject);
+          const panel = createElement(document, 'section', 'panel exam-intro');
+          panel.append(
+            createElement(document, 'span', 'page-header__eyebrow', 'Проверка знаний'),
+            createElement(document, 'h1', '', `Пробный ВПР · ${subjectInfo?.label ?? expectedSubject}`),
+            createElement(document, 'p', 'exam-intro__lead', 'Пробный ВПР по этому предмету скоро появится.'),
+          );
+          const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
+          homeLink.href = '#/home';
+          panel.append(homeLink);
+          main.append(panel);
         } else {
-          currentCleanup = renderExam(main, context);
+          const expectedPart = expectedSubject === 'russian' ? (route.part ?? 'part1') : null;
+          if (active && (activeSubject !== expectedSubject || activePart !== expectedPart)) {
+            currentCleanup = renderExamConflict(main, active);
+          } else if (expectedSubject === 'russian') {
+            const examContext = Object.create(context);
+            examContext.subject = 'russian';
+            examContext.part = expectedPart;
+            examContext.params = route.params;
+            currentCleanup = renderRussianExam(main, examContext);
+          } else {
+            currentCleanup = renderExam(main, context);
+          }
         }
       }
       else if (route.name === 'parent') {

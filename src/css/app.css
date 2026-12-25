@@ -564,6 +564,35 @@
   justify-self: start;
 }
 
+.home-backup-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+}
+
+.home-backup-reminder__text {
+  display: grid;
+  gap: 2px;
+}
+
+.home-backup-reminder__text p {
+  margin: 0;
+}
+
+.home-backup-reminder__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.trainer-feedback__review-status {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
 .summary-card--combined {
   grid-column: 1 / -1;
   border-color: var(--color-primary-border);
@@ -2081,6 +2110,41 @@
 .avatar-shop,
 .avatar-badges {
   margin-bottom: 20px;
+}
+
+.avatar-shop__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.avatar-shop__tab {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.avatar-shop__tab:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.avatar-shop__tab--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.avatar-shop__tab--active:hover {
+  color: #ffffff;
 }
 
 .item-card h3,

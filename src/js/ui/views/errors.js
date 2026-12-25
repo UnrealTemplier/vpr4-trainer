@@ -16,6 +16,16 @@ function formatDate(value) {
   return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).format(date);
 }
 
+export function getReviewSeed(entry, fallbackSeed = undefined) {
+  const baseSeed = Number.isFinite(entry?.seed)
+    ? entry.seed
+    : (Number.isFinite(fallbackSeed) ? fallbackSeed : undefined);
+  if ((Number(entry?.fixesCount) || 0) >= 1) {
+    return (Number.isFinite(baseSeed) && baseSeed > 0 ? baseSeed : 100) + 1009;
+  }
+  return baseSeed;
+}
+
 export function renderErrors(container, context) {
   const root = resolveContainer(container);
   const document = root.ownerDocument;
@@ -77,6 +87,7 @@ export function renderErrors(container, context) {
       const meta = getTaskMeta(recommendation.taskId, subject);
       const queueEntry = context.state.errorQueue?.find((entry) => entry.taskId === recommendation.taskId);
       const isError = recommendation.reason === 'error';
+      const isSpaced = recommendation.reason === 'spaced';
       const item = createElement(document, 'li', 'error-list__item');
 
       const numBadge = createElement(document, 'span', 'error-list__number', String(number).padStart(2, '0'));
@@ -88,18 +99,24 @@ export function renderErrors(container, context) {
         createElement(
           document,
           'span',
-          `status-pill ${isError ? 'status-pill--error' : 'status-pill--warning'}`,
-          isError ? 'Ошибка' : 'Требуется повторение',
+          `status-pill ${isError ? 'status-pill--error' : (isSpaced ? 'status-pill--info' : 'status-pill--warning')}`,
+          isError ? 'Ошибка' : (isSpaced ? 'Давно не повторяли' : 'Требуется повторение'),
         ),
-        createElement(document, 'span', 'meta-tag', formatDate(queueEntry?.failedAt)),
-        createElement(document, 'span', 'meta-tag', `Исправлений: ${queueEntry?.fixesCount ?? 0} из 2`),
       );
+      if (isSpaced) {
+        badges.append(createElement(document, 'span', 'meta-tag', `Не повторяли ${recommendation.daysSince ?? 0} дн.`));
+      } else {
+        badges.append(
+          createElement(document, 'span', 'meta-tag', formatDate(queueEntry?.failedAt)),
+          createElement(document, 'span', 'meta-tag', `Исправлений: ${queueEntry?.fixesCount ?? 0} из 2`),
+        );
+      }
       details.append(badges);
 
       const link = createElement(document, 'a', 'primary-button button--compact', 'Повторить задание →');
       link.href = makeTaskLink(number, {
-        seed: recommendation.seed ?? undefined,
-        review: '1',
+        seed: isSpaced ? undefined : getReviewSeed(queueEntry, recommendation.seed ?? undefined),
+        review: isSpaced ? undefined : '1',
       }, subject);
       item.append(numBadge, details, link);
       list.append(item);

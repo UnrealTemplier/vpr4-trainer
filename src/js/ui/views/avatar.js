@@ -17,6 +17,7 @@ export function renderAvatar(container, context) {
   const root = resolveContainer(container);
   const document = root.ownerDocument;
   let notice = null;
+  let activeShopTab = 'all';
 
   function saveAndRender(message, type = 'info') {
     try {
@@ -97,19 +98,40 @@ export function renderAvatar(container, context) {
     companionPanel.append(avatarHost, controls);
     root.append(companionPanel);
 
-    /* Магазин аксессуаров */
+    /* Магазин аксессуаров и фонов */
     const shop = createElement(document, 'section', 'panel avatar-shop');
     const shopHeader = createElement(document, 'div', 'panel-header');
     shopHeader.append(
-      createElement(document, 'h2', '', 'Магазин аксессуаров'),
+      createElement(document, 'h2', '', 'Магазин аксессуаров и фонов'),
       createElement(document, 'span', 'count-badge', `Куплено ${unlockedCount} из ${COMPANION_ITEMS.length}`),
     );
+    const tabs = createElement(document, 'div', 'avatar-shop__tabs');
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Категории магазина');
+    for (const [tabId, tabLabel] of [['all', 'Все'], ['accessories', 'Аксессуары'], ['backgrounds', 'Фоны']]) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = `avatar-shop__tab${activeShopTab === tabId ? ' avatar-shop__tab--active' : ''}`;
+      tab.dataset.avatarAction = 'shop-tab';
+      tab.dataset.shopTab = tabId;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(activeShopTab === tabId));
+      tab.textContent = tabLabel;
+      tabs.append(tab);
+    }
     shop.append(
       shopHeader,
-      createElement(document, 'p', 'panel-subtitle', 'Купленные предметы можно надеть или снять в любой момент.'),
+      createElement(document, 'p', 'panel-subtitle', 'Купленные предметы можно надеть или снять в любой момент. Одновременно активен один фон.'),
+      tabs,
     );
+    const visibleItems = COMPANION_ITEMS.filter((item) => {
+      if (activeShopTab === 'backgrounds') return item.slot === 'background';
+      if (activeShopTab === 'accessories') return item.slot !== 'background';
+      return true;
+    });
     const items = createElement(document, 'div', 'item-grid');
-    for (const item of COMPANION_ITEMS) {
+    for (const item of visibleItems) {
+      const isBackground = item.slot === 'background';
       const unlocked = avatar.unlockedItems?.includes(item.id) ?? false;
       const equipped = avatar.equipped?.includes(item.id) ?? false;
       const canAfford = stars >= item.cost;
@@ -124,7 +146,7 @@ export function renderAvatar(container, context) {
       preview.innerHTML = item.svg;
       const title = createElement(document, 'h3', '', item.name);
       const statusText = unlocked
-        ? (equipped ? 'Надет на компаньона' : 'Куплен')
+        ? (equipped ? (isBackground ? 'Установлен как фон' : 'Надет на компаньона') : 'Куплен')
         : (canAfford ? `Стоимость: ${item.cost} ${starsWord(item.cost)}` : `Нужно ещё ${item.cost - stars} ${starsWord(item.cost - stars)}`);
       const description = createElement(document, 'p', 'item-card__meta', statusText);
       const action = document.createElement('button');
@@ -141,7 +163,7 @@ export function renderAvatar(container, context) {
       } else {
         action.className = 'primary-button button--compact';
         action.dataset.avatarAction = 'equip';
-        action.textContent = 'Надеть';
+        action.textContent = isBackground ? 'Установить' : 'Надеть';
       }
       action.dataset.itemId = item.id;
       card.append(preview, title, description, action);
@@ -188,6 +210,14 @@ export function renderAvatar(container, context) {
     const button = event.target?.closest?.('[data-avatar-action]');
     if (!button || button.tagName !== 'BUTTON' || !root.contains(button)) return;
     const action = button.dataset.avatarAction;
+    if (action === 'shop-tab') {
+      const nextTab = button.dataset.shopTab;
+      if (['all', 'accessories', 'backgrounds'].includes(nextTab) && nextTab !== activeShopTab) {
+        activeShopTab = nextTab;
+        render();
+      }
+      return;
+    }
     if (action === 'select-base') {
       const baseId = button.dataset.baseId;
       if (!AVATAR_BASES.some((base) => base.id === baseId)) return;
@@ -201,11 +231,13 @@ export function renderAvatar(container, context) {
         purchaseAvatarItem(context.state, itemId);
         saveAndRender(`Предмет «${button.closest('.item-card')?.querySelector('h3')?.textContent ?? itemId}» куплен.`);
       } else if (action === 'equip') {
+        const targetItem = COMPANION_ITEMS.find((entry) => entry.id === itemId);
         equipAvatarItem(context.state, itemId);
-        saveAndRender('Аксессуар надет на компаньона.');
+        saveAndRender(targetItem?.slot === 'background' ? 'Фон установлен.' : 'Аксессуар надет на компаньона.');
       } else if (action === 'unequip') {
+        const targetItem = COMPANION_ITEMS.find((entry) => entry.id === itemId);
         unequipAvatarItem(context.state, itemId);
-        saveAndRender('Аксессуар снят.');
+        saveAndRender(targetItem?.slot === 'background' ? 'Фон снят.' : 'Аксессуар снят.');
       }
     } catch (error) {
       notice = { message: error.message ?? 'Не удалось выполнить действие.', type: 'error' };

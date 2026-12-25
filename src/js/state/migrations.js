@@ -29,6 +29,7 @@ export function createDefaultSettings() {
     ttsRate: 0.85,
     ttsPauseSec: 5,
     lastBackupAt: null,
+    backupReminderSnoozedUntil: null,
   };
 }
 

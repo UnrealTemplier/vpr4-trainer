@@ -270,6 +270,10 @@ function makeBadgeContext(state, taskId, correct) {
     streak: state.gamification?.streak?.current ?? 0,
     masteryLevels,
     task11Correct: state.skills?.math_11?.correct ?? 0,
+    rus04Streak: Math.max(
+      Number(state.skills?.rus_04?.controlStreak) || 0,
+      Number(state.skills?.rus_04?.noHintStreak) || 0,
+    ),
   };
 }
 
@@ -281,6 +285,9 @@ function applyStateResult(state, generator, task, evaluation, options) {
   const hintsUsed = options.hintsUsed;
   const fullAnswerShown = options.fullAnswerShown;
   const clearedBefore = Number(state.gamification.errorQueueClearedCount) || 0;
+  const existingErrorEntry = state.errorQueue.find((entry) => entry.taskId === taskId) ?? null;
+  const hadErrorEntry = Boolean(existingErrorEntry);
+  const previousFixesCount = Number(existingErrorEntry?.fixesCount) || 0;
   const record = {
     correct,
     score: evaluation.points,
@@ -310,6 +317,18 @@ function applyStateResult(state, generator, task, evaluation, options) {
     }
   }
   const errorCleared = (Number(state.gamification.errorQueueClearedCount) || 0) > clearedBefore;
+  let errorFixStatus = null;
+  if (!needsManualReview && hadErrorEntry) {
+    if (errorCleared) {
+      errorFixStatus = 'cleared';
+    } else if (!correct) {
+      errorFixStatus = 'reset';
+    } else {
+      const updatedEntry = state.errorQueue.find((entry) => entry.taskId === taskId);
+      const nextFixesCount = Number(updatedEntry?.fixesCount) || 0;
+      errorFixStatus = nextFixesCount > previousFixesCount ? 'first_fix' : 'already_fixed_today';
+    }
+  }
   if (!needsManualReview) {
     state.gamification.noHintStreak = correct && hintsUsed === 0
       ? (Number(state.gamification.noHintStreak) || 0) + 1
@@ -341,6 +360,7 @@ function applyStateResult(state, generator, task, evaluation, options) {
     xpAwarded,
     badgesAwarded,
     masteryLevel: state.skills?.[taskId]?.masteryLevel ?? null,
+    errorFixStatus,
   };
 }
 

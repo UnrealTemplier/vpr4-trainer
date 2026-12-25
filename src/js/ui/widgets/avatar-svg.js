@@ -106,19 +106,86 @@ function accessoryMarkup(item, base) {
   return `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="0 0 64 64" aria-hidden="true">${inner}</svg>`;
 }
 
+function backgroundMarkup(bgId) {
+  switch (bgId) {
+    case 'bg_classroom':
+      return '<rect width="240" height="240" rx="24" fill="#f5eedc"/>'
+        + '<rect x="26" y="34" width="188" height="104" rx="10" fill="#2d6a4f" stroke="#8d6e63" stroke-width="8"/>'
+        + '<path d="M52 74h78M52 98h54M150 68h40M150 88h32" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".85"/>'
+        + '<rect x="0" y="182" width="240" height="58" fill="#d7ccc8"/>'
+        + '<rect x="24" y="170" width="192" height="14" rx="4" fill="#a1887f"/>';
+    case 'bg_forest':
+      return '<rect width="240" height="240" rx="24" fill="#e6f2ff"/>'
+        + '<circle cx="188" cy="46" r="22" fill="#ffe082" opacity=".9"/>'
+        + '<path d="M0 176c60-20 120 14 240-10v74H0z" fill="#8d9b6a"/>'
+        + '<rect x="44" y="128" width="12" height="58" fill="#6b4226"/>'
+        + '<circle cx="50" cy="108" r="38" fill="#e07a22"/>'
+        + '<rect x="184" y="124" width="12" height="62" fill="#6b4226"/>'
+        + '<circle cx="190" cy="102" r="42" fill="#c85a17"/>';
+    case 'bg_library':
+      return '<rect width="240" height="240" rx="24" fill="#f3ebe1"/>'
+        + '<rect x="18" y="24" width="204" height="192" rx="8" fill="#8d6e63"/>'
+        + '<rect x="30" y="38" width="180" height="44" fill="#5d4037"/>'
+        + '<rect x="30" y="98" width="180" height="44" fill="#5d4037"/>'
+        + '<rect x="30" y="158" width="180" height="44" fill="#5d4037"/>'
+        + '<rect x="40" y="44" width="20" height="38" fill="#356396"/>'
+        + '<rect x="64" y="48" width="16" height="34" fill="#c26a3a"/>'
+        + '<rect x="160" y="44" width="22" height="38" fill="#237a57"/>'
+        + '<rect x="186" y="48" width="16" height="34" fill="#d99a17"/>'
+        + '<rect x="42" y="104" width="18" height="38" fill="#9775d8"/>'
+        + '<rect x="172" y="106" width="24" height="36" fill="#b42318"/>'
+        + '<rect x="40" y="164" width="24" height="38" fill="#168aad"/>'
+        + '<rect x="168" y="164" width="20" height="38" fill="#c26a3a"/>';
+    case 'bg_mountains':
+      return '<rect width="240" height="240" rx="24" fill="#f9d8b4"/>'
+        + '<circle cx="176" cy="58" r="28" fill="#ffe699"/>'
+        + '<path d="M0 208 78 86l66 122z" fill="#5c7ea3"/>'
+        + '<path d="M84 208 166 64l74 144z" fill="#3f628a"/>'
+        + '<path d="M142 106 166 64l24 42-24-12z" fill="#ffffff"/>'
+        + '<path d="M58 118 78 86l20 32-20-9z" fill="#eef4fb"/>'
+        + '<rect x="0" y="198" width="240" height="42" fill="#4f6d7a"/>';
+    case 'bg_night_sky':
+      return '<rect width="240" height="240" rx="24" fill="#1b2b4a"/>'
+        + '<circle cx="182" cy="54" r="24" fill="#f8e3a3"/>'
+        + '<circle cx="194" cy="48" r="20" fill="#1b2b4a"/>'
+        + '<circle cx="44" cy="48" r="4" fill="#fff7cc"/>'
+        + '<circle cx="96" cy="36" r="3" fill="#fff7cc"/>'
+        + '<circle cx="62" cy="112" r="3.5" fill="#fff7cc"/>'
+        + '<circle cx="204" cy="126" r="3" fill="#fff7cc"/>'
+        + '<circle cx="144" cy="84" r="2.5" fill="#fff7cc"/>'
+        + '<path d="M0 192c70-22 140 16 240-14v62H0z" fill="#243a63"/>';
+    case 'bg_space':
+      return '<rect width="240" height="240" rx="24" fill="#121830"/>'
+        + '<circle cx="42" cy="42" r="3.5" fill="#ffffff"/>'
+        + '<circle cx="196" cy="46" r="4" fill="#ffe599"/>'
+        + '<circle cx="184" cy="182" r="3" fill="#ffffff"/>'
+        + '<circle cx="52" cy="176" r="3" fill="#a9d6f5"/>'
+        + '<circle cx="122" cy="28" r="2.5" fill="#ffffff"/>'
+        + '<circle cx="206" cy="108" r="2.5" fill="#a9d6f5"/>'
+        + '<circle cx="54" cy="96" r="22" fill="#5b6ee1" opacity=".85"/>'
+        + '<ellipse cx="54" cy="96" rx="34" ry="8" fill="none" stroke="#a9d6f5" stroke-width="4" transform="rotate(-18 54 96)" opacity=".85"/>';
+    default:
+      return '<rect width="240" height="240" rx="24" fill="#eef4fb"/>';
+  }
+}
+
 export function createAvatarSvg(value = {}) {
   const avatar = avatarSource(value);
   const base = AVATAR_BASES.some((item) => item.id === avatar.base) ? avatar.base : 'owl';
   const baseName = AVATAR_BASES.find((item) => item.id === base)?.name ?? 'Сова';
   const equipped = Array.isArray(avatar.equipped) ? avatar.equipped : [];
-  const accessories = equipped
+  const equippedItems = equipped
     .map((itemId) => getCompanionItem(itemId))
-    .filter(Boolean)
+    .filter(Boolean);
+  const backgroundItem = equippedItems.find((item) => item.slot === 'background') ?? null;
+  const accessories = equippedItems
+    .filter((item) => item.slot !== 'background')
     .map((item) => accessoryMarkup(item, base))
     .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Компаньон: ${escapeText(baseName)}" class="avatar-svg">`
     + `<title>Компаньон: ${escapeText(baseName)}</title>`
-    + '<rect width="240" height="240" rx="24" fill="#eef4fb"/>'
+    + '<defs><clipPath id="avatar-bg-clip"><rect width="240" height="240" rx="24"/></clipPath></defs>'
+    + `<g clip-path="url(#avatar-bg-clip)">${backgroundMarkup(backgroundItem?.id ?? null)}</g>`
     + baseMarkup(base)
     + accessories
     + '</svg>';

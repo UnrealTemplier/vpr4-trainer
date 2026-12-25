@@ -73,9 +73,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2.5 (Укрепление фундамента, закрытие всех замечаний аудита и подготовка к мультипредметности)
-- **Выполнено шагов:** 2 / 12
-- **Следующий шаг к выполнению:** Шаг 3
-- **Последний коммит этапа 2.5:** `stage-2.5/step-2` (надёжность `localStorage`, схема `v3`, мультипрофили и компактный `reviewQueue`)
+- **Выполнено шагов:** 3 / 12
+- **Следующий шаг к выполнению:** Шаг 4
+- **Последний коммит этапа 2.5:** `stage-2.5/step-3` (локальные даты, интервальное повторение, XP, русские бейджи, фоны и бэкап)
 
 ---
 
@@ -172,7 +172,7 @@ node src/qa-cli.mjs
 
 ---
 
-### [ ] Шаг 3: Учебная механика, календарные дни (локальная TZ), интервальное повторение, XP, русские бейджи, фоны компаньона и напоминание о бэкапе
+### [x] Шаг 3: Учебная механика, календарные дни (локальная TZ), интервальное повторение, XP, русские бейджи, фоны компаньона и напоминание о бэкапе
 
 **Проблемы, которые решает шаг:**
 1. `toDateKey()` (`src/js/state/gamification.js:49-51`) использует UTC (`toISOString().slice(0, 10)`), из-за чего занятия после полуночи по местному времени в РФ засчитываются за вчерашний день.
@@ -191,34 +191,34 @@ node src/qa-cli.mjs
 - Создать: `src/tests/stage25-mechanics.test.mjs` (и при необходимости синхронизировать ожидания в старых тестах, если они проверяли `0.6` или UTC).
 
 **Подробный план действий:**
-- [ ] **Локальная дата и защита стрика (`gamification.js`):**
+- [x] **Локальная дата и защита стрика (`gamification.js`):**
   - Перевести `toDateKey(value)` на локальные `getFullYear()`, `getMonth() + 1`, `getDate()` (если передана уже строка `'YYYY-MM-DD'`, возвращать её напрямую без сдвига TZ).
   - В `registerQualifiedDay()` при `gap <= 0` не сбрасывать `streak.current` (при `gap < 0` просто игнорировать сдвиг часов назад, сохраняя текущий стрик).
-- [ ] **Календарные дни в работе над ошибками (`mastery.js`, `errors.js`, `trainer.js`):**
+- [x] **Календарные дни в работе над ошибками (`mastery.js`, `errors.js`, `trainer.js`):**
   - В `recordErrorFix()` сравнивать календарные дни `toDateKey(dateValue) > toDateKey(entry.lastFixAt)` (строго следующий или более поздний календарный день) + `sessionId !== entry.lastSessionId`.
   - Возвращать детальный результат (или добавить `recordErrorFixDetailed` с сохранением булева возврата `recordErrorFix` для совместимости): было ли это 1-е исправление, закрыта ли ошибка (`2/2`), или сегодня уже зачтено исправление и нужно вернуться завтра.
   - В `trainer.js` при `review=1` показывать понятный статус ученику: «1 из 2 исправлений зачтено! Возвращайся завтра, чтобы полностью закрыть эту ошибку» или «Ошибка уже засчитана сегодня — закрепи её завтра в новый день».
   - В `errors.js`: если `fixesCount >= 1`, генерировать для второго закрепления новый детерминированный `seed` (например, `(entry.seed || 100) + 1009`), чтобы ученик решал **новую задачу той же темы**, а не повторял запомненный ответ!
-- [ ] **Уровни мастерства и интервальное повторение (`mastery.js`, `home.js`):**
+- [x] **Уровни мастерства и интервальное повторение (`mastery.js`, `home.js`):**
   - Поднять порог уровня 2 («Практика») в `calculateMasteryLevel()` до `correctCount / history.length > 0.7` (т.е. минимум 4 из 5 в окне 5, при `withoutFullAnswer >= 3`).
   - В `recordExamResult()` при ошибке понижать освоенную тему: `4 -> 3` (со сбросом `examMastered = false`) и `3 -> 2` (со сбросом `noHintStreak = 0`), выставляя `needsReview = true`.
   - Добавить интервальное повторение по `skill.lastPracticed` в `getRecommendationDetails(state, now = new Date())`: если `masteryLevel >= 2` и с `lastPracticed` прошло ≥ интервала (`level 2: 7 дней`, `level 3: 14 дней`, `level 4: 21 день`), добавлять рекомендацию `{ taskId, reason: 'spaced', daysSince }` (в `home.js` выводить пилюлю «Давно не повторяли», не больше 3 таких рекомендаций сверх ошибок/закреплённых).
-- [ ] **XP за русский экзамен (`parent-store.js`):**
+- [x] **XP за русский экзамен (`parent-store.js`):**
   - В `finalizeRussianExamIfReady()` начислять помимо `XP_REWARDS.examCompleted (100)` бонусы за школьную оценку (`grade === 4 -> +50 XP`, `grade === 5 -> +100 XP`) и `errorWorkBonus` (`+20 XP` за каждую закрытую ошибку из очереди), передавая полный контекст в `awardXp()` (включая `subject`, `grade`, `examCompleted`, `errorQueueCleared`).
-- [ ] **Бейджи по русскому языку (`gamification.js`):**
+- [x] **Бейджи по русскому языку (`gamification.js`):**
   - Добавить 5 новых бейджей в `BADGE_DEFINITIONS` и логику в `checkBadges()`:
     - `dictation_master` («Мастер диктанта» — `rus_01` достигла статуса «Мастер ВПР» или диктант на 7 из 7 баллов),
     - `stress_master` («Знаток ударений» — `rus_04` со статусом «Мастер ВПР» или 5 верных подряд),
     - `morpheme_architect` («Архитектор слов» — `rus_11` со статусом «Мастер ВПР»),
     - `russian_excellent` («Грамотей на «5»» — проверенный ВПР по русскому с оценкой «5»),
     - `full_ready_russian` («Полная готовность: Русский» — все `rus_01`–`rus_15` не ниже «Уверенно»), а существующий `full_ready` оставить для математики (с обновлённым описанием «Полная готовность: Математика»).
-- [ ] **Фоны для компаньона (`gamification.js`, `avatar-svg.js`, `avatar.js`):**
+- [x] **Фоны для компаньона (`gamification.js`, `avatar-svg.js`, `avatar.js`):**
   - Добавить 6 процедурных SVG-фонов в `COMPANION_ITEMS` со слотом `'background'` (например: `bg_classroom` «Уютный класс», `bg_forest` «Осенний лес», `bg_night_sky` «Звёздное небо», `bg_library` «Библиотека», `bg_mountains` «Горный рассвет», `bg_space` «Космос», цены 15–45 звёздочек).
   - Отрисовывать экипированный фон в `createAvatarSvg()` (позади персонажа) и добавить категорию «Фоны» в магазине на странице `avatar.js`.
-- [ ] **Еженедельное напоминание о резервной копии (`home.js`, `storage.js`, `migrations.js`):**
+- [x] **Еженедельное напоминание о резервной копии (`home.js`, `storage.js`, `migrations.js`):**
   - Добавить поле `settings.backupReminderSnoozedUntil` (ISO-дата).
   - Если у ученика есть хотя бы 1 решённая задача или экзамен, и `lastBackupAt` отсутствует либо старше 7 дней (и не отложено `backupReminderSnoozedUntil > now`), показывать на главной аккуратный баннер «Давно не сохраняли прогресс» с кнопками «Сохранить сейчас» (скачивает JSON и обновляет `lastBackupAt`) и «Напомнить через 3 дня».
-- [ ] Добавить тесты в `src/tests/stage25-mechanics.test.mjs` на все пункты шага и убедиться, что старые тесты обновлены и проходят.
+- [x] Добавить тесты в `src/tests/stage25-mechanics.test.mjs` на все пункты шага и убедиться, что старые тесты обновлены и проходят.
 
 **Проверка Шага 3:**
 ```bash
@@ -662,3 +662,15 @@ git diff --check
 - Обновлён `src/tests/stage2-state.test.mjs` и создан `src/tests/stage25-storage.test.mjs` (7 новых тестов, включая динамически зарегистрированный предмет с номером `> 15`).
 - Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **81/81 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
 - **Заметка для Шага 3:** локальная дата в `toDateKey()`, защита стрика при отрицательном `gap`, календарные дни и новый `seed` в работе над ошибками, порог уровня 2 `> 0.7`, понижение `3 -> 2`, интервальное повторение, бонусы XP за русский экзамен, 5 русских бейджей, 6 фонов компаньона и напоминание о бэкапе.
+
+### Шаг 3 — выполнен (25.12.2026)
+
+- В `src/js/state/gamification.js`: `toDateKey()` переведён на локальную дату (строки `YYYY-MM-DD` возвращаются без сдвига TZ); в `registerQualifiedDay()` добавлена защита от `gap <= 0` при переводе часов назад; разделён `full_ready` («Полная готовность: Математика») и добавлены 5 русских бейджей (`dictation_master`, `stress_master`, `morpheme_architect`, `russian_excellent`, `full_ready_russian`); добавлены 6 процедурных SVG-фонов (`bg_classroom`, `bg_forest`, `bg_library`, `bg_mountains`, `bg_night_sky`, `bg_space`) со `slot: 'background'` и взаимоисключением в `equipAvatarItem()`.
+- В `src/js/state/mastery.js`: порог уровня 2 поднят до `> 0.7` (минимум 4 из 5); в `recordExamResult()` добавлено понижение `3 -> 2` со сбросом `noHintStreak`; добавлена `recordErrorFixDetailed()` с проверкой календарных дней (`day > toDateKey(entry.lastFixAt)`, булев `recordErrorFix` сохранён); в `getRecommendationDetails(state, now)` добавлено интервальное повторение (`SPACED_REPETITION_DAYS = { 2: 7, 3: 14, 4: 21 }`, `MAX_SPACED_RECOMMENDATIONS = 3`).
+- В `src/js/engine/task-runner.js`: в `makeBadgeContext()` добавлен `rus04Streak`, в `stateUpdate` возвращается `errorFixStatus`.
+- В `src/js/state/parent-store.js`: в `finalizeRussianExamIfReady()` добавлены бонусы `grade4` (+50 XP), `grade5` (+100 XP) и `errorWorkBonus` (+20 XP за закрытую ошибку), в `awardXp` передаётся расширенный контекст (`subject`, `grade`, `russianExamGrade`, `dictationFullScore`, `errorQueueCleared`).
+- В `src/js/state/migrations.js` и `src/js/state/storage.js`: добавлено и нормализовано поле `settings.backupReminderSnoozedUntil`.
+- В UI: `avatar-svg.js` (отрисовка фонов позади персонажа через `clipPath`), `avatar.js` (вкладки магазина «Все» / «Аксессуары» / «Фоны»), `home.js` (`shouldShowBackupReminder()`, баннер `.home-backup-reminder` с сохранением и отложением на 3 дня, пилюля «Давно не повторяли»), `errors.js` (`getReviewSeed()` со сдвигом `+1009` при `fixesCount >= 1`, отображение `spaced`), `trainer.js` (сообщения о статусе исправления ошибки при `review=1` и `dictationFullScore` при самопроверке диктанта), `src/css/app.css` (стили баннера, вкладок магазина и статуса исправления).
+- Обновлены `src/tests/stage2-state.test.mjs` (`+200 XP` за «5») и `src/tests/stage2-audit.test.mjs` (`full_ready_russian`), добавлен `src/tests/stage25-mechanics.test.mjs` (9 новых тестов).
+- Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **90/90 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
+- **Заметка для Шага 4:** исправить частичное оценивание в `task03.js` и `task08.js`, нормализацию `step_solution` в `task-runner.js`, добавить `Scratchpad` в `exam.js`, экран просроченного `activeExam` и откат через `createStateSnapshot` / `restoreStateSnapshot`, клавиатурную поддержку `grid-draw.js`.

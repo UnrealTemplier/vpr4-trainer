@@ -178,7 +178,7 @@ test('full_ready бейдж открывается для русского яз�
     hintsUsed: 0,
     now: NOW,
   });
-  assert.ok(state.gamification.badges.includes('full_ready'));
+  assert.ok(state.gamification.badges.includes('full_ready_russian'));
 });
 
 test('аналитика не удваивает сводные пары в сводке фильтра "all"', () => {

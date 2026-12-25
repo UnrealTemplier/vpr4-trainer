@@ -1,5 +1,12 @@
-import { toDateKey } from './gamification.js';
+import { daysBetween, toDateKey } from './gamification.js';
 import { getAllTaskIds, isValidTaskId } from '../engine/subject-registry.js';
+
+export const SPACED_REPETITION_DAYS = Object.freeze({
+  2: 7,
+  3: 14,
+  4: 21,
+});
+export const MAX_SPACED_RECOMMENDATIONS = 3;
 
 export const MASTERY_LEVELS = Object.freeze([
   { level: 0, name: 'Не начато', color: 'gray' },
@@ -129,7 +136,7 @@ export function calculateMasteryLevel(skill) {
   if (level >= 1 && history.length === 5) {
     const correctCount = history.filter(Boolean).length;
     const withoutFullAnswer = details.filter((detail) => detail.correct && !detail.fullAnswerShown).length;
-    if (correctCount / history.length >= 0.6 && withoutFullAnswer >= 3) {
+    if (correctCount / history.length > 0.7 && withoutFullAnswer >= 3) {
       level = 2;
     }
   }
@@ -205,14 +212,14 @@ export function addErrorToQueue(state, taskId, details = {}) {
   return upsertErrorQueue(state, { ...details, taskId });
 }
 
-export function recordErrorFix(state, taskId, result = {}) {
+export function recordErrorFixDetailed(state, taskId, result = {}) {
   assertTaskId(taskId);
   if (!Array.isArray(state.errorQueue)) {
     state.errorQueue = [];
   }
   const entry = state.errorQueue.find((item) => item.taskId === taskId);
   if (!entry) {
-    return false;
+    return { inQueue: false, status: 'not_in_queue', cleared: false, fixesCount: 0 };
   }
   const correct = result.correct !== false && result.isCorrect !== false;
   const sessionId = String(result.sessionId ?? 'default-session');
@@ -224,18 +231,18 @@ export function recordErrorFix(state, taskId, result = {}) {
     entry.lastSessionId = null;
     entry.failedAt = day;
     getSkill(state, taskId).needsReview = true;
-    return false;
+    return { inQueue: true, status: 'reset', cleared: false, fixesCount: 0 };
   }
   if (!entry.lastFixAt) {
     entry.fixesCount = 1;
-    entry.lastFixAt = toIsoDate(dateValue);
+    entry.lastFixAt = day;
     entry.lastSessionId = sessionId;
-    return false;
+    return { inQueue: true, status: 'first_fix', cleared: false, fixesCount: 1 };
   }
-  const elapsed = dateTimestamp(dateValue) - dateTimestamp(entry.lastFixAt);
-  if (sessionId !== entry.lastSessionId && elapsed >= DAY_MS) {
+  const lastDay = toDateKey(entry.lastFixAt);
+  if (sessionId !== entry.lastSessionId && day > lastDay) {
     entry.fixesCount = nonNegativeInteger(entry.fixesCount, 1) + 1;
-    entry.lastFixAt = toIsoDate(dateValue);
+    entry.lastFixAt = day;
     entry.lastSessionId = sessionId;
     if (entry.fixesCount >= 2) {
       state.errorQueue = state.errorQueue.filter((item) => item.taskId !== taskId);
@@ -244,10 +251,20 @@ export function recordErrorFix(state, taskId, result = {}) {
       if (state.gamification && typeof state.gamification === 'object') {
         state.gamification.errorQueueClearedCount = nonNegativeInteger(state.gamification.errorQueueClearedCount) + 1;
       }
-      return true;
+      return { inQueue: true, status: 'cleared', cleared: true, fixesCount: 2 };
     }
+    return { inQueue: true, status: 'first_fix', cleared: false, fixesCount: entry.fixesCount };
   }
-  return false;
+  return {
+    inQueue: true,
+    status: 'already_fixed_today',
+    cleared: false,
+    fixesCount: nonNegativeInteger(entry.fixesCount, 1),
+  };
+}
+
+export function recordErrorFix(state, taskId, result = {}) {
+  return recordErrorFixDetailed(state, taskId, result).cleared;
 }
 
 export function recordTrainingResult(state, taskId, result = {}) {
@@ -275,6 +292,10 @@ export function recordExamResult(state, taskId, result = {}) {
     if (previousLevel === 4) {
       skill.masteryLevel = 3;
       skill.examMastered = false;
+      skill.needsReview = true;
+    } else if (previousLevel === 3) {
+      skill.masteryLevel = 2;
+      skill.noHintStreak = 0;
       skill.needsReview = true;
     } else {
       raiseMasteryIfEarned(skill);
@@ -308,7 +329,7 @@ export function handleExamError(state, taskId, details = {}) {
   return recordExamResult(state, taskId, { ...details, correct: false, fullScore: false });
 }
 
-export function getRecommendationDetails(state) {
+export function getRecommendationDetails(state, now = new Date()) {
   const details = new Map();
   if (Array.isArray(state.errorQueue)) {
     for (const entry of state.errorQueue) {
@@ -326,6 +347,35 @@ export function getRecommendationDetails(state) {
         details.set(taskId, { taskId, reason: 'review', seed: null, subType: '' });
       }
     }
+    const pinnedSet = new Set(Array.isArray(state.parent?.pinnedTopics) ? state.parent.pinnedTopics : []);
+    const todayKey = toDateKey(now);
+    const spacedCandidates = [];
+    for (const taskId of getAllTaskIds()) {
+      if (details.has(taskId) || pinnedSet.has(taskId)) continue;
+      const skill = state.skills[taskId];
+      const level = Number(skill?.masteryLevel) || 0;
+      const intervalDays = SPACED_REPETITION_DAYS[level];
+      if (!intervalDays || !skill?.lastPracticed) continue;
+      let daysSince = 0;
+      try {
+        daysSince = daysBetween(toDateKey(skill.lastPracticed), todayKey);
+      } catch {
+        continue;
+      }
+      if (daysSince >= intervalDays) {
+        spacedCandidates.push({
+          taskId,
+          reason: 'spaced',
+          seed: null,
+          subType: '',
+          daysSince,
+        });
+      }
+    }
+    spacedCandidates
+      .sort((first, second) => second.daysSince - first.daysSince)
+      .slice(0, MAX_SPACED_RECOMMENDATIONS)
+      .forEach((item) => details.set(item.taskId, item));
   }
   return [...details.values()];
 }

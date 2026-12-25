@@ -3,7 +3,7 @@ import { getGenerator } from '../../generators/math/index.js';
 import { getRussianGenerator } from '../../generators/russian/index.js';
 import { pluralize } from '../../generators/math/validators.js';
 import { getBadgeDefinition, XP_REWARDS, awardXp } from '../../state/gamification.js';
-import { recordTrainingResult } from '../../state/mastery.js';
+import { recordErrorFixDetailed, recordTrainingResult } from '../../state/mastery.js';
 import { enqueueReviewItem } from '../../state/parent-store.js';
 import { createInputRenderer, isEmptyAnswer } from '../widgets/input-renderer.js';
 import { createScratchpad } from '../widgets/scratchpad.js';
@@ -371,12 +371,34 @@ export function renderTrainer(container, context) {
     }
   }
 
+  function reviewStatusMessage(status) {
+    if (status === 'first_fix') {
+      return '1 из 2 исправлений зачтено! Возвращайся завтра, чтобы полностью закрыть эту ошибку.';
+    }
+    if (status === 'already_fixed_today') {
+      return 'Ошибка уже засчитана сегодня — закрепи её завтра в новый день.';
+    }
+    if (status === 'cleared') {
+      return 'Отлично! Ошибка закрыта (2 из 2) и убрана из очереди.';
+    }
+    if (status === 'reset') {
+      return 'Счётчик исправлений сброшен — попробуй закрепить эту тему ещё раз.';
+    }
+    return '';
+  }
+
   function showResult(answer, starsBefore) {
     if (!result || result.needsManualReview === true) return;
     const fullCorrect = result.isFullCorrect;
     const partial = result.points > 0 && !fullCorrect;
     feedback.className = `trainer-feedback trainer-feedback--${fullCorrect ? 'success' : partial ? 'partial' : 'error'}`;
     feedback.textContent = `${result.feedback} Баллы: ${pointsText(result.points, generator.meta.maxPoints)}.`;
+    if (isReview) {
+      const reviewNote = reviewStatusMessage(result.stateUpdate?.errorFixStatus);
+      if (reviewNote) {
+        feedback.append(createElement(document, 'div', 'trainer-feedback__review-status', reviewNote));
+      }
+    }
     feedback.hidden = false;
     solution.replaceChildren();
     solution.append(
@@ -528,6 +550,7 @@ export function renderTrainer(container, context) {
     const canSave = Boolean(context.state && typeof context.save === 'function');
     let xpAwarded = 0;
     let badgesAwarded = [];
+    let errorFixStatus = null;
     if (canSave) {
       const now = new Date();
       const previousBadges = new Set(context.state.gamification?.badges ?? []);
@@ -542,12 +565,20 @@ export function renderTrainer(container, context) {
         subType: task.subType ?? '',
         sessionId,
       });
+      if (isReview) {
+        errorFixStatus = recordErrorFixDetailed(context.state, 'rus_01', {
+          correct: fullCorrect,
+          sessionId,
+          date: now,
+        }).status;
+      }
       xpAwarded = fullCorrect ? XP_REWARDS.correctWithoutHints : XP_REWARDS.incorrectWithReview;
       awardXp(context.state, xpAwarded, {
         now,
         context: {
           subject: 'russian',
           tasksSolved: fullCorrect ? 1 : 0,
+          dictationFullScore: fullCorrect && maxPoints === 7,
           masteryLevels: Object.fromEntries(
             Object.entries(context.state.skills ?? {}).map(([id, skill]) => [id, skill?.masteryLevel ?? 0]),
           ),
@@ -562,7 +593,7 @@ export function renderTrainer(container, context) {
       isFullCorrect: fullCorrect,
       needsManualReview: false,
       feedback: `Самопроверка диктанта завершена (К1: ${checkerResult.k1} из 4, К2: ${checkerResult.k2} из 3).`,
-      stateUpdate: { xpAwarded, badgesAwarded },
+      stateUpdate: { xpAwarded, badgesAwarded, errorFixStatus },
     };
     dictationSelfCheckButton.hidden = true;
     parentButton.hidden = true;
@@ -571,6 +602,12 @@ export function renderTrainer(container, context) {
     difficultySelect.disabled = true;
     feedback.className = `trainer-feedback trainer-feedback--${fullCorrect ? 'success' : (points > 0 ? 'partial' : 'error')}`;
     feedback.textContent = `${result.feedback} Баллы: ${pointsText(points, maxPoints)}.`;
+    if (isReview) {
+      const reviewNote = reviewStatusMessage(errorFixStatus);
+      if (reviewNote) {
+        feedback.append(createElement(document, 'div', 'trainer-feedback__review-status', reviewNote));
+      }
+    }
     feedback.hidden = false;
     nextLink.hidden = false;
     updateHintButton();

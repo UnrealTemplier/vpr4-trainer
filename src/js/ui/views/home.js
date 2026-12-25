@@ -5,6 +5,7 @@ import { pluralize } from '../../generators/math/validators.js';
 import { getRussianConfig } from '../../engine/russian-bank.js';
 import { calculateCombinedRussianScore } from '../../engine/exam-builder.js';
 import { dismissNotification } from '../../state/parent-store.js';
+import { downloadState } from '../../state/storage.js';
 import { AVATAR_BASES, createAvatarSvg } from '../widgets/avatar-svg.js';
 import {
   createElement,
@@ -82,6 +83,56 @@ function renderSubjectSwitch(container, context, activeSubject) {
   container.append(section);
 }
 
+const BACKUP_REMINDER_DAYS = 7;
+const BACKUP_SNOOZE_DAYS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function shouldShowBackupReminder(state, now = new Date()) {
+  if (!state || typeof state !== 'object') return false;
+  const nowMs = (now instanceof Date ? now : new Date(now)).getTime();
+  if (!Number.isFinite(nowMs)) return false;
+  const hasExam = Array.isArray(state.examHistory) && state.examHistory.length > 0;
+  const hasSolved = Object.values(state.skills ?? {}).some((skill) => Number(skill?.attempts) > 0);
+  if (!hasExam && !hasSolved) return false;
+  const snoozedUntil = state.settings?.backupReminderSnoozedUntil;
+  if (typeof snoozedUntil === 'string') {
+    const snoozedMs = Date.parse(snoozedUntil);
+    if (Number.isFinite(snoozedMs) && snoozedMs > nowMs) return false;
+  }
+  const lastBackupAt = state.settings?.lastBackupAt;
+  if (!lastBackupAt) return true;
+  const lastBackupMs = Date.parse(lastBackupAt);
+  if (!Number.isFinite(lastBackupMs)) return true;
+  return (nowMs - lastBackupMs) >= BACKUP_REMINDER_DAYS * DAY_MS;
+}
+
+function renderBackupReminder(container, context) {
+  const state = context.state;
+  if (!shouldShowBackupReminder(state)) return;
+  const document = container.ownerDocument;
+  const banner = createElement(document, 'section', 'message message--warning home-backup-reminder');
+  banner.setAttribute('role', 'status');
+  const text = createElement(document, 'div', 'home-backup-reminder__text');
+  text.append(
+    createElement(document, 'strong', '', 'Давно не сохраняли прогресс'),
+    createElement(document, 'p', '', 'Скачай резервную копию (.json), чтобы не потерять достижения и историю экзаменов.'),
+  );
+  const actions = createElement(document, 'div', 'home-backup-reminder__actions');
+  const saveNowButton = document.createElement('button');
+  saveNowButton.type = 'button';
+  saveNowButton.className = 'primary-button button--compact';
+  saveNowButton.dataset.backupAction = 'save-now';
+  saveNowButton.textContent = 'Сохранить сейчас';
+  const snoozeButton = document.createElement('button');
+  snoozeButton.type = 'button';
+  snoozeButton.className = 'secondary-button button--compact';
+  snoozeButton.dataset.backupAction = 'snooze';
+  snoozeButton.textContent = 'Напомнить через 3 дня';
+  actions.append(saveNowButton, snoozeButton);
+  banner.append(text, actions);
+  container.append(banner);
+}
+
 function renderNotifications(container, context) {
   const state = context.state;
   const notification = Array.isArray(state.pendingNotifications) ? state.pendingNotifications[0] : null;
@@ -150,11 +201,18 @@ function renderRecommendations(container, context) {
     const info = createElement(document, 'div', 'recommendation-list__info');
     const isError = recommendation.reason === 'error';
     const isPinned = recommendation.reason === 'pinned';
+    const isSpaced = recommendation.reason === 'spaced';
+    const badgeClass = isError
+      ? 'status-pill--error'
+      : (isSpaced ? 'status-pill--info' : 'status-pill--warning');
+    const badgeText = isError
+      ? 'Ошибка'
+      : (isPinned ? 'В плане' : (isSpaced ? 'Давно не повторяли' : 'Повторить'));
     const badge = createElement(
       document,
       'span',
-      `status-pill ${isError ? 'status-pill--error' : 'status-pill--warning'}`,
-      isError ? 'Ошибка' : (isPinned ? 'В плане' : 'Повторить'),
+      `status-pill ${badgeClass}`,
+      badgeText,
     );
     const title = createElement(
       document,
@@ -307,6 +365,7 @@ export function renderHome(container, context) {
 
   root.replaceChildren();
   renderSubjectSwitch(root, context, subject);
+  renderBackupReminder(root, context);
   renderNotifications(root, context);
 
   const welcome = createElement(document, 'section', 'panel home-welcome');
@@ -424,6 +483,38 @@ export function renderHome(container, context) {
       if (typeof context.navigate === 'function') context.navigate('#/home');
       else rerender();
       return;
+    }
+    const backupButton = event.target?.closest?.('button[data-backup-action]');
+    if (backupButton && root.contains(backupButton)) {
+      if (!state.settings) state.settings = {};
+      if (backupButton.dataset.backupAction === 'save-now') {
+        const previousBackupAt = state.settings.lastBackupAt ?? null;
+        const previousSnooze = state.settings.backupReminderSnoozedUntil ?? null;
+        try {
+          state.settings.lastBackupAt = new Date().toISOString();
+          state.settings.backupReminderSnoozedUntil = null;
+          if (typeof context.save === 'function' && context.save() === false) {
+            state.settings.lastBackupAt = previousBackupAt;
+            state.settings.backupReminderSnoozedUntil = previousSnooze;
+            return;
+          }
+          downloadState(state);
+          context.refreshHeader?.();
+          rerender();
+        } catch {
+          state.settings.lastBackupAt = previousBackupAt;
+          state.settings.backupReminderSnoozedUntil = previousSnooze;
+          if (typeof context.save === 'function') context.save();
+        }
+        return;
+      }
+      if (backupButton.dataset.backupAction === 'snooze') {
+        state.settings.backupReminderSnoozedUntil = new Date(Date.now() + BACKUP_SNOOZE_DAYS * DAY_MS).toISOString();
+        if (typeof context.save === 'function') context.save();
+        context.refreshHeader?.();
+        rerender();
+        return;
+      }
     }
     const dismissButton = event.target?.closest?.('[data-notification-dismiss]');
     if (dismissButton && root.contains(dismissButton)) {

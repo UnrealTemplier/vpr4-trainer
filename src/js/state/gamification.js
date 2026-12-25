@@ -19,7 +19,12 @@ export const BADGE_DEFINITIONS = Object.freeze([
   { id: 'excellent_grade', name: 'Отличник ВПР', description: 'Получить оценку «5» на пробном ВПР.' },
   { id: 'grid_master', name: 'Повелитель клеточек', description: 'Получить статус «Мастер ВПР» в задании №5.' },
   { id: 'logic_master', name: 'Железная логика', description: 'Решить пять задач №11 без ошибок.' },
-  { id: 'full_ready', name: 'Полная готовность', description: 'Получить уровень не ниже «Уверенно» во всех заданиях.' },
+  { id: 'full_ready', name: 'Полная готовность: Математика', description: 'Получить уровень не ниже «Уверенно» во всех заданиях по математике.' },
+  { id: 'dictation_master', name: 'Мастер диктанта', description: 'Получить статус «Мастер ВПР» в задании №1 по русскому или написать диктант на 7 из 7 баллов.' },
+  { id: 'stress_master', name: 'Знаток ударений', description: 'Получить статус «Мастер ВПР» в задании №4 по русскому или решить 5 подряд верно.' },
+  { id: 'morpheme_architect', name: 'Архитектор слов', description: 'Получить статус «Мастер ВПР» в задании №11 по русскому языку.' },
+  { id: 'russian_excellent', name: 'Грамотей на «5»', description: 'Получить оценку «5» на проверенном ВПР по русскому языку.' },
+  { id: 'full_ready_russian', name: 'Полная готовность: Русский', description: 'Получить уровень не ниже «Уверенно» во всех заданиях по русскому языку.' },
 ]);
 
 export const XP_REWARDS = Object.freeze({
@@ -44,7 +49,14 @@ function asDate(value = new Date()) {
 }
 
 export function toDateKey(value = new Date()) {
-  return asDate(value).toISOString().slice(0, 10);
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    return value.trim();
+  }
+  const date = asDate(value);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export function toMonthKey(value = new Date()) {
@@ -170,6 +182,9 @@ function registerQualifiedDay(game, day) {
     streak.current = 1;
   } else {
     const gap = daysBetween(streak.lastActiveDate, day);
+    if (gap <= 0) {
+      return;
+    }
     if (gap === 1) {
       streak.current += 1;
     } else if (gap > 1 && gap - 1 <= streak.freezesLeft) {
@@ -253,9 +268,25 @@ export function checkBadges(target, context = {}) {
   const mastery = context.masteryLevels && typeof context.masteryLevels === 'object' ? context.masteryLevels : {};
   grant(Number(mastery.math_05) >= 4, 'grid_master');
   grant(Number(context.task11Correct) >= 5, 'logic_master');
-  const requestedSubject = context.subject ?? context.activeSubject ?? target?.settings?.activeSubject;
-  const readinessTaskIds = getSubject(requestedSubject)?.taskIds ?? MATH_TASK_IDS;
-  grant(readinessTaskIds.every((taskId) => Number(mastery[taskId]) >= 3), 'full_ready');
+  grant(MATH_TASK_IDS.every((taskId) => Number(mastery[taskId]) >= 3), 'full_ready');
+  grant(RUSSIAN_TASK_IDS.every((taskId) => Number(mastery[taskId]) >= 3), 'full_ready_russian');
+  grant(
+    Number(mastery.rus_01) >= 4 || Boolean(context.dictationFullScore) || Number(context.rus01Score) >= 7,
+    'dictation_master',
+  );
+  grant(
+    Number(mastery.rus_04) >= 4
+      || Number(context.rus04Streak) >= 5
+      || Number(target?.skills?.rus_04?.controlStreak) >= 5
+      || Number(target?.skills?.rus_04?.noHintStreak) >= 5,
+    'stress_master',
+  );
+  grant(Number(mastery.rus_11) >= 4, 'morpheme_architect');
+  grant(
+    (context.subject === 'russian' && Number(context.examGrade ?? context.grade) === 5)
+      || Number(context.russianExamGrade) === 5,
+    'russian_excellent',
+  );
   return awarded;
 }
 
@@ -280,6 +311,12 @@ function createItemSvg(item) {
     moon: '<path d="M42 8a24 24 0 1 0 14 38A26 26 0 0 1 42 8z" fill="COLOR"/>',
     vest: '<path d="M20 8h24l12 12-8 36H16L8 20z" fill="COLOR"/><path d="M26 8 32 26 38 8M32 26v30" fill="none" stroke="white" stroke-width="3"/>',
     hat: '<path d="M14 42V22l18-14 18 14v20z" fill="COLOR"/><path d="M8 42h48v10H8z" fill="COLOR" opacity=".75"/><circle cx="32" cy="12" r="5" fill="COLOR"/>',
+    bg_classroom: '<rect width="64" height="64" rx="10" fill="#f5eedc"/><rect x="8" y="8" width="48" height="28" rx="4" fill="#2d6a4f" stroke="#8d6e63" stroke-width="3"/><path d="M16 20h18M16 27h12" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><rect x="0" y="46" width="64" height="18" fill="#d7ccc8"/>',
+    bg_forest: '<rect width="64" height="64" rx="10" fill="#e6f2ff"/><path d="M0 44c16-6 32 4 64-2v22H0z" fill="#8d9b6a"/><circle cx="16" cy="28" r="12" fill="#e07a22"/><circle cx="48" cy="26" r="13" fill="#c85a17"/><rect x="14" y="34" width="4" height="14" fill="#6b4226"/><rect x="46" y="34" width="4" height="14" fill="#6b4226"/>',
+    bg_library: '<rect width="64" height="64" rx="10" fill="#f3ebe1"/><rect x="6" y="8" width="52" height="48" fill="#8d6e63"/><rect x="10" y="12" width="44" height="12" fill="#5d4037"/><rect x="10" y="28" width="44" height="12" fill="#5d4037"/><rect x="12" y="14" width="6" height="10" fill="#356396"/><rect x="20" y="14" width="5" height="10" fill="#c26a3a"/><rect x="27" y="14" width="7" height="10" fill="#237a57"/><rect x="14" y="30" width="6" height="10" fill="#d99a17"/><rect x="22" y="30" width="7" height="10" fill="#9775d8"/><rect x="31" y="30" width="6" height="10" fill="#b42318"/>',
+    bg_mountains: '<rect width="64" height="64" rx="10" fill="#f9d8b4"/><circle cx="46" cy="18" r="9" fill="#ffe699"/><path d="M0 54 20 22l18 32z" fill="#5c7ea3"/><path d="M22 54 44 18l20 36z" fill="#3f628a"/><path d="M38 29 44 18l6 11-6-3z" fill="#ffffff"/>',
+    bg_night_sky: '<rect width="64" height="64" rx="10" fill="#1b2b4a"/><circle cx="48" cy="16" r="8" fill="#f8e3a3"/><circle cx="52" cy="14" r="7" fill="#1b2b4a"/><circle cx="14" cy="14" r="2" fill="#fff7cc"/><circle cx="28" cy="22" r="1.8" fill="#fff7cc"/><circle cx="18" cy="36" r="1.5" fill="#fff7cc"/><circle cx="42" cy="34" r="2" fill="#fff7cc"/><path d="M0 50c18-6 36 4 64-4v18H0z" fill="#243a63"/>',
+    bg_space: '<rect width="64" height="64" rx="10" fill="#121830"/><circle cx="14" cy="14" r="1.6" fill="#ffffff"/><circle cx="50" cy="12" r="1.8" fill="#ffe599"/><circle cx="44" cy="48" r="1.5" fill="#ffffff"/><circle cx="16" cy="44" r="1.4" fill="#a9d6f5"/><circle cx="32" cy="32" r="14" fill="#5b6ee1"/><ellipse cx="32" cy="32" rx="22" ry="6" fill="none" stroke="#a9d6f5" stroke-width="3" transform="rotate(-18 32 32)"/>',
   };
   const shape = shapes[item.shape] ?? shapes.star;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img"><title>${item.name}</title>${shape.replace(/COLOR/g, item.color)}</svg>`;
@@ -304,6 +341,12 @@ const itemDefinitions = [
   { id: 'moon_patch', name: 'Лунная нашивка', shape: 'moon', color: '#5b9bd5', cost: 50, category: 'нашивка' },
   { id: 'vest_orange', name: 'Оранжевый жилет', shape: 'vest', color: '#c26a3a', cost: 65, category: 'жилет' },
   { id: 'robot_hat', name: 'Шлем робота', shape: 'hat', color: '#5d6b7a', cost: 75, category: 'головной убор' },
+  { id: 'bg_classroom', name: 'Уютный класс', shape: 'bg_classroom', color: '#2d6a4f', cost: 15, category: 'фон', slot: 'background' },
+  { id: 'bg_forest', name: 'Осенний лес', shape: 'bg_forest', color: '#e07a22', cost: 20, category: 'фон', slot: 'background' },
+  { id: 'bg_library', name: 'Библиотека', shape: 'bg_library', color: '#8d6e63', cost: 25, category: 'фон', slot: 'background' },
+  { id: 'bg_mountains', name: 'Горный рассвет', shape: 'bg_mountains', color: '#5c7ea3', cost: 30, category: 'фон', slot: 'background' },
+  { id: 'bg_night_sky', name: 'Звёздное небо', shape: 'bg_night_sky', color: '#1b2b4a', cost: 35, category: 'фон', slot: 'background' },
+  { id: 'bg_space', name: 'Космос', shape: 'bg_space', color: '#5b6ee1', cost: 45, category: 'фон', slot: 'background' },
 ];
 
 export const COMPANION_ITEMS = Object.freeze(itemDefinitions.map((item) => Object.freeze({
@@ -341,7 +384,8 @@ export function purchaseAvatarItem(state, itemId) {
 }
 
 export function equipAvatarItem(state, itemId) {
-  if (!state?.profile?.avatar || !getCompanionItem(itemId)) {
+  const item = getCompanionItem(itemId);
+  if (!state?.profile?.avatar || !item) {
     return false;
   }
   const avatar = state.profile.avatar;
@@ -350,6 +394,9 @@ export function equipAvatarItem(state, itemId) {
   }
   if (!Array.isArray(avatar.equipped)) {
     avatar.equipped = [];
+  }
+  if (item.slot === 'background') {
+    avatar.equipped = avatar.equipped.filter((id) => getCompanionItem(id)?.slot !== 'background');
   }
   if (!avatar.equipped.includes(itemId)) {
     avatar.equipped.push(itemId);

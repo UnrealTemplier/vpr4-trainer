@@ -280,18 +280,18 @@ test('финализация начисляет XP один раз и созда
   assert.equal(finalized.perTask.rus_01, 7);
   assert.equal(finalized.combinedScore, 35);
   assert.equal(finalized.combinedGrade, 5);
-  assert.equal(state.gamification.xp, beforeXp + 100);
+  assert.equal(state.gamification.xp, beforeXp + 200);
   assert.equal(state.pendingNotifications.length, 1);
-  assert.equal(state.pendingNotifications[0].xpAwarded, 100);
+  assert.equal(state.pendingNotifications[0].xpAwarded, 200);
   assert.match(state.pendingNotifications[0].message, /Часть 1/);
   assert.equal(finalizeRussianExamIfReady(state, 'part1-pending', config, NOW), null);
-  assert.equal(state.gamification.xp, beforeXp + 100);
+  assert.equal(state.gamification.xp, beforeXp + 200);
   assert.equal(state.pendingNotifications.length, 1);
   const notificationId = state.pendingNotifications[0].id;
   assert.equal(dismissNotification(state, notificationId), true);
   assert.equal(state.pendingNotifications.length, 0);
   assert.equal(dismissNotification(state, notificationId), false);
-  assert.equal(state.gamification.xp, beforeXp + 100);
+  assert.equal(state.gamification.xp, beforeXp + 200);
 });
 
 test('сохранение и загрузка используют прежний ключ', () => {

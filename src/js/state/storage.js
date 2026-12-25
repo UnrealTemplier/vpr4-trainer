@@ -446,6 +446,10 @@ function normalizeSettings(raw) {
     && !Number.isNaN(new Date(source.lastBackupAt).getTime())
     ? new Date(source.lastBackupAt).toISOString()
     : null;
+  settings.backupReminderSnoozedUntil = typeof source.backupReminderSnoozedUntil === 'string'
+    && !Number.isNaN(new Date(source.backupReminderSnoozedUntil).getTime())
+    ? new Date(source.backupReminderSnoozedUntil).toISOString()
+    : null;
   return settings;
 }
 

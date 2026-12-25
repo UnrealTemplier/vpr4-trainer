@@ -646,6 +646,7 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
   const masteryLevelsBefore = Object.fromEntries(
     Object.entries(state.skills ?? {}).map(([taskId, skill]) => [taskId, skill?.masteryLevel ?? 0]),
   );
+  const clearedBefore = Number(state.gamification?.errorQueueClearedCount) || 0;
   for (const topic of topics) {
     const score = scores[topic.taskId];
     if (score === undefined) continue;
@@ -662,6 +663,7 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
       sessionId: exam.id,
     });
   }
+  const clearedCount = Math.max(0, (Number(state.gamification?.errorQueueClearedCount) || 0) - clearedBefore);
 
   const combined = combinedResult(state, config);
   const examInCombined = exam === combined.part1 || exam === combined.part2;
@@ -678,7 +680,9 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
       && Number.isInteger(item?.xpAwarded) && item.xpAwarded > 0)
     : null;
   const alreadyAwarded = previousXpAwarded ?? existingNotification?.xpAwarded ?? null;
-  const xpAwarded = alreadyAwarded ?? XP_REWARDS.examCompleted;
+  const gradeBonus = grade === 5 ? XP_REWARDS.grade5 : (grade === 4 ? XP_REWARDS.grade4 : 0);
+  const errorWorkBonus = clearedCount * XP_REWARDS.errorWork;
+  const xpAwarded = alreadyAwarded ?? (XP_REWARDS.examCompleted + gradeBonus + errorWorkBonus);
   if (!alreadyAwarded) {
     const masteryLevels = Object.fromEntries(
       Object.entries(state.skills ?? {}).map(([taskId, skill]) => [taskId, skill?.masteryLevel ?? 0]),
@@ -689,6 +693,9 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
         subject: 'russian',
         examCompleted: true,
         examGrade: grade,
+        grade,
+        russianExamGrade: grade,
+        dictationFullScore: scores.rus_01 === 7,
         tasksSolved: topics.filter((topic) => scores[topic.taskId] === topic.maxPoints).length,
         errorQueueCleared: Number(state.gamification?.errorQueueClearedCount) || 0,
         masteryLevels: { ...masteryLevelsBefore, ...masteryLevels },

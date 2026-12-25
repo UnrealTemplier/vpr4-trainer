@@ -218,67 +218,160 @@ function makeCandidates(order, relativeFilter) {
   return candidates;
 }
 
+function pruneConstraints(items, positions, constraints) {
+  let result = constraints.slice();
+  for (let index = result.length - 1; index >= 0; index -= 1) {
+    const candidate = result[index];
+    if (candidate.locked) continue;
+    const without = result.filter((_, i) => i !== index);
+    if (solveAssignment({ items, positions, constraints: without }).length === 1) {
+      result = without;
+    }
+  }
+  return result;
+}
+
 function buildUniqueAssignment(rng, config, order) {
-  const initialConstraints = config.initialConstraints ?? [];
-  const candidates = makeCandidates(order, config.relativeFilter ?? (() => true));
-  const relative = rng.shuffle(candidates.filter((candidate) => candidate.type !== 'fixed'));
-  const fixed = rng.shuffle(candidates.filter((candidate) => candidate.type === 'fixed'));
-  let constraints = initialConstraints.slice();
-  let solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
+  const initialConstraints = (config.initialConstraints ?? []).map((item) => ({ ...item, locked: true }));
+  const relativeFilter = config.relativeFilter ?? (() => true);
+  const candidates = makeCandidates(order, relativeFilter);
+  const notFixedCandidates = [];
+  for (let itemIdx = 0; itemIdx < config.items.length; itemIdx += 1) {
+    const item = config.items[itemIdx];
+    const actualPos = order.indexOf(item);
+    for (let posIdx = 0; posIdx < config.positions.length; posIdx += 1) {
+      if (posIdx === actualPos) continue;
+      if (initialConstraints.some((c) => c.type === 'notFixed' && c.item === item && c.positionIndex === posIdx)) {
+        continue;
+      }
+      notFixedCandidates.push({
+        type: 'notFixed',
+        item,
+        positionIndex: posIdx,
+        key: `notFixed:${item}:${posIdx}`,
+      });
+    }
+  }
+  const maxFixed = Math.max(1, config.items.length - 2);
+  const baseRelative = candidates.filter((candidate) => candidate.type !== 'fixed');
+  const baseFixed = candidates.filter((candidate) => candidate.type === 'fixed');
 
-  if (solutions.length !== 1) {
-    for (const candidate of relative) {
-      if (constraints.length >= 3 + initialConstraints.length) {
-        break;
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const relative = rng.shuffle(baseRelative);
+    const notFixed = rng.shuffle(notFixedCandidates);
+    const fixed = rng.shuffle(baseFixed);
+    const constraints = initialConstraints.slice();
+    let solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
+
+    const fixedPool = fixed.slice(0, Math.min(maxFixed, 2));
+    const mixedPool = rng.shuffle([...relative, ...notFixed.slice(0, 4)]);
+    const queue = attempt % 2 === 0
+      ? [...relative, ...notFixed.slice(0, 3), ...fixedPool]
+      : [...mixedPool, ...fixedPool];
+
+    for (const candidate of queue) {
+      if (solutions.length === 1) break;
+      const fixedCount = constraints.filter((c) => c.type === 'fixed').length;
+      if (candidate.type === 'fixed' && fixedCount >= maxFixed) continue;
+      if (constraints.some((c) => c.key === candidate.key)) continue;
+      const next = [...constraints, candidate];
+      const nextSolutions = solveAssignment({ items: config.items, positions: config.positions, constraints: next });
+      if (nextSolutions.length >= 1 && nextSolutions.length < solutions.length) {
+        constraints.push(candidate);
+        solutions = nextSolutions;
       }
-      constraints.push(candidate);
-      solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
-      if (solutions.length === 1) {
-        break;
-      }
+    }
+
+    if (solutions.length === 1) {
+      const pruned = pruneConstraints(config.items, config.positions, constraints);
+      return {
+        kind: config.kind,
+        items: config.items,
+        positions: config.positions,
+        constraints: pruned,
+        order: solutions[0],
+        solutionCount: 1,
+      };
     }
   }
 
-  if (solutions.length !== 1) {
-    for (const candidate of fixed) {
-      if (constraints.length >= 6 + initialConstraints.length) {
-        break;
-      }
-      constraints.push(candidate);
-      solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
-      if (solutions.length === 1) {
-        break;
-      }
+  // Детерминированный запасной набор из относительных ограничений (без N−1 fixed).
+  const chainConstraints = initialConstraints.slice();
+  for (let index = 0; index < order.length - 1; index += 1) {
+    const nextCandidate = {
+      type: 'next',
+      first: order[index],
+      second: order[index + 1],
+      key: `chain:${index}`,
+    };
+    if (relativeFilter(nextCandidate)) {
+      chainConstraints.push(nextCandidate);
+    } else {
+      chainConstraints.push({
+        type: 'before',
+        first: order[index],
+        second: order[index + 1],
+        key: `chain-before:${index}`,
+      });
     }
   }
-
-  // Если случайный набор ещё не однозначен, оставляем N−1 фиксированных позиции.
-  // Последний элемент тогда занимает единственную оставшуюся позицию.
-  if (solutions.length !== 1) {
-    constraints = initialConstraints.concat(order.slice(0, -1).map((item, index) => ({
-      type: 'fixed', item, positionIndex: index, key: `fallback:${index}`,
-    })));
-    if (relative.length > 0) {
-      constraints.push(relative[0]);
-    }
-    solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
+  let fallbackSolutions = solveAssignment({ items: config.items, positions: config.positions, constraints: chainConstraints });
+  if (fallbackSolutions.length !== 1) {
+    chainConstraints.push({
+      type: 'fixed',
+      item: order[0],
+      positionIndex: 0,
+      key: 'chain-anchor:0',
+    });
+    fallbackSolutions = solveAssignment({ items: config.items, positions: config.positions, constraints: chainConstraints });
   }
-
-  if (solutions.length !== 1) {
-    constraints = initialConstraints.concat(order.map((item, index) => ({
-      type: 'fixed', item, positionIndex: index, key: `last:${index}`,
-    })));
-    solutions = solveAssignment({ items: config.items, positions: config.positions, constraints });
-  }
-
+  const prunedFallback = pruneConstraints(config.items, config.positions, chainConstraints);
   return {
     kind: config.kind,
     items: config.items,
     positions: config.positions,
-    constraints,
-    order: solutions[0],
-    solutionCount: solutions.length,
+    constraints: prunedFallback,
+    order: fallbackSolutions[0],
+    solutionCount: fallbackSolutions.length,
   };
+}
+
+function buildDeductionSteps(data, answerLine) {
+  const ordered = [
+    ...data.constraints.filter((c) => c.type === 'fixed'),
+    ...data.constraints.filter((c) => c.type === 'notFixed'),
+    ...data.constraints.filter((c) => c.type === 'next'),
+    ...data.constraints.filter((c) => c.type === 'before'),
+  ];
+  const steps = [];
+  let remaining = permutations(data.items);
+  let stepNum = 1;
+  for (const constraint of ordered) {
+    const beforeCount = remaining.length;
+    remaining = remaining.filter((order) => constraintSatisfied(order, constraint));
+    const description = describeConstraint(data, constraint);
+    const narrowed = [];
+    for (let posIdx = 0; posIdx < data.positions.length; posIdx += 1) {
+      const possible = new Set(remaining.map((order) => order[posIdx]));
+      if (possible.size === 1) {
+        const item = [...possible][0];
+        const posLabel = data.kind === 'floors'
+          ? floorPhrase(posIdx)
+          : dayWithPreposition(data.positions[posIdx]);
+        narrowed.push(`${item} — ${posLabel}`);
+      }
+    }
+    const hint = remaining.length === 1
+      ? 'Теперь все позиции определены однозначно!'
+      : (narrowed.length > 0 && beforeCount !== remaining.length
+        ? `Уже точно известно: ${narrowed.join(', ')}.`
+        : 'Исключаем неподходящие варианты.');
+    steps.push(`${stepNum}) По условию «${description}» ${hint}`);
+    stepNum += 1;
+  }
+  steps.push(`${stepNum}) Итоговое распределение: ${assignmentText(data)}.`);
+  steps.push(`${stepNum + 1}) ${answerLine}`);
+  return steps;
 }
 
 function describeConstraint(data, constraint) {
@@ -296,6 +389,12 @@ function describeConstraint(data, constraint) {
     const day = data.positions[constraint.positionIndex];
     if (data.kind === 'schedule' && constraint.item === FREE_DAY) {
       return `${capitalize(dayWithPreposition(day))} свободного дня нет.`;
+    }
+    if (data.kind === 'excursions') {
+      return `${capitalize(dayWithPreposition(day))} у экскурсии «${constraint.item}» выходной (она не проводится).`;
+    }
+    if (data.kind === 'floors') {
+      return `${constraint.item} живёт не ${floorPhrase(constraint.positionIndex)}.`;
     }
     return `${constraint.item} не ${dayWithPreposition(day)}.`;
   }
@@ -366,16 +465,11 @@ function makeScheduleTask(rng) {
   )).join('');
   const promptHtml = `<p><b>Расписание кружков</b></p><p>${escapeHtml(intro)}</p><ul>${conditions}</ul><p><b>9.1.</b> В какой день ученик ходит на рисование?</p><p><b>9.2.</b> Какой кружок у него в четверг?</p>`;
   const hints = [
-    'Перебери все варианты размещения трёх кружков и свободного дня.',
-    'Проверяй каждый вариант сразу по всем условиям.',
-    'Сначала используй условия про свободный день в четверг и порядок кружков.',
+    'Начни с самых жёстких условий: где элемент стоит точно или точно стоять не может.',
+    'Затем отметь, какие занятия идут строго подряд или раньше другого.',
+    'Свободного дня в четверг быть не может — исключи его из четвёртого дня.',
   ];
-  const totalVariants = permutations(items).length;
-  const solutionSteps = [
-    `1) Перебираем все ${totalVariants} ${variantWord(totalVariants)} размещения.`,
-    `2) После проверки условий остаётся один вариант: ${assignmentText(data)}.`,
-    `3) 9.1 — ${first}; 9.2 — ${second}.`,
-  ];
+  const solutionSteps = buildDeductionSteps(data, `Ответы: 9.1 — ${first}; 9.2 — ${second}.`);
   return makeTaskResult(
     'schedule', data, promptHtml, { first, second },
     [
@@ -403,16 +497,11 @@ function makeFloorsTask(rng, level) {
   )).join('');
   const promptHtml = `<p><b>Этажи в доме</b></p><p>${escapeHtml(intro)}</p><ul>${conditions}</ul><p><b>9.1.</b> На каком этаже живёт ${escapeHtml(firstItem)}? Ответ — номер этажа.</p><p><b>9.2.</b> Кто живёт ${floorPhrase(secondIndex)}?</p>`;
   const hints = [
-    'Перебери все варианты распределения жителей по этажам.',
-    'Сопоставь каждый вариант с условиями «выше», «ниже» и «сразу выше».',
-    'Не забывай, что на каждом этаже живёт только один житель.',
+    'Нарисуй столбик из этажей и сначала внеси жителей с известными или запрещёнными этажами.',
+    'Пару жителей из условия «сразу выше» удобнее рассматривать как один блок.',
+    'Помни, что на каждом этаже живёт ровно один житель.',
   ];
-  const totalVariants = permutations(items).length;
-  const solutionSteps = [
-    `1) Перебираем все ${totalVariants} ${variantWord(totalVariants)} распределения.`,
-    `2) Условия оставляют только один вариант: ${assignmentText(data)}.`,
-    `3) 9.1 — этаж ${first}; 9.2 — ${second}.`,
-  ];
+  const solutionSteps = buildDeductionSteps(data, `Ответы: 9.1 — этаж ${first}; 9.2 — ${second}.`);
   return makeTaskResult(
     'floors', data, promptHtml, { first, second },
     [
@@ -428,27 +517,37 @@ function makeExcursionsTask(rng) {
   const positions = WEEKDAYS.slice(start, start + 4);
   const items = rng.shuffle(ROUTES).slice(0, 4);
   const order = rng.shuffle(items);
-  const data = buildUniqueAssignment(rng, { kind: 'excursions', items, positions }, order);
+  // Добавляем реальное музейное правило: выходной день у одной из экскурсий
+  const closedItem = order[rng.int(0, 3)];
+  const closedPosOptions = [0, 1, 2, 3].filter((idx) => idx !== order.indexOf(closedItem));
+  const closedPosIndex = rng.pick(closedPosOptions);
+  const initialConstraints = [{
+    type: 'notFixed',
+    item: closedItem,
+    positionIndex: closedPosIndex,
+    key: `museum-closed:${closedItem}:${closedPosIndex}`,
+  }];
+  const data = buildUniqueAssignment(rng, {
+    kind: 'excursions',
+    items,
+    positions,
+    initialConstraints,
+  }, order);
   const firstItem = rng.pick(items);
   const first = positions[data.order.indexOf(firstItem)];
   const secondIndex = rng.int(0, positions.length - 1);
   const second = data.order[secondIndex];
-  const intro = `Музей предлагает четыре экскурсии. Дни расписания: ${formatList(positions)}. Для каждой экскурсии действуют правила работы музея.`;
+  const intro = `Музей предлагает четыре экскурсии. Дни расписания: ${formatList(positions)}. Каждый день проходит одна экскурсия, но у некоторых экскурсий есть выходные дни и правила порядка посещения.`;
   const conditions = data.constraints.map((constraint) => (
     `<li>${escapeHtml(describeConstraint(data, constraint))}</li>`
   )).join('');
   const promptHtml = `<p><b>Экскурсии по музею</b></p><p>${escapeHtml(intro)}</p><ul>${conditions}</ul><p><b>9.1.</b> В какой день проходит экскурсия «${escapeHtml(firstItem)}»?</p><p><b>9.2.</b> Какая экскурсия проходит ${dayWithPreposition(positions[secondIndex])}?</p>`;
   const hints = [
-    'Перебери все варианты размещения экскурсий по дням.',
-    'Проверяй каждое правило расписания для каждого варианта.',
-    'После одного оставшегося варианта прочитай ответы на оба вопроса.',
+    'Сначала вычеркни из таблицы выходные дни экскурсий.',
+    'Затем отметь пары экскурсий, которые идут строго одна за другой.',
+    'Проверь, что все правила музея выполняются одновременно.',
   ];
-  const totalVariants = permutations(items).length;
-  const solutionSteps = [
-    `1) Перебираем все ${totalVariants} ${variantWord(totalVariants)} расписания.`,
-    `2) Правила оставляют только один вариант: ${assignmentText(data)}.`,
-    `3) 9.1 — ${first}; 9.2 — ${second}.`,
-  ];
+  const solutionSteps = buildDeductionSteps(data, `Ответы: 9.1 — ${first}; 9.2 — ${second}.`);
   return makeTaskResult(
     'excursions', data, promptHtml, { first, second },
     [

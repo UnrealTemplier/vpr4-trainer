@@ -123,8 +123,8 @@ test('языковые и содержательные правки в №3, №
 
     const t9 = task09.generate(seed, difficulty);
     assert.equal(/в (вторник|среда|пятница)\b/.test(t9.promptHtml), false, t9.promptHtml);
-    assert.equal(t9.solutionSteps.some((s) => /24 вариантов/.test(s)), false, t9.solutionSteps.join(' | '));
-    assert.equal(t9.solutionSteps.some((s) => /24 варианта|120 вариантов/.test(s)), true, t9.solutionSteps.join(' | '));
+    assert.equal(t9.solutionSteps.some((s) => /Перебираем все/.test(s)), false, t9.solutionSteps.join(' | '));
+    assert.equal(t9.solutionSteps.some((s) => /По условию/.test(s)), true, t9.solutionSteps.join(' | '));
     if (t9.subType === 'floors') {
       sawTask9Floors = true;
       assert.equal(t9.promptHtml.includes('Этаж «'), false, t9.promptHtml);

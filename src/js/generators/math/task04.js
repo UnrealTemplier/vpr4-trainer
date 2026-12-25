@@ -134,24 +134,40 @@ function makeEventEnd(rng, difficulty) {
   const maximumDuration = Math.min(240, DAY_END - start);
   const duration = randomStep(rng, minimumDuration, maximumDuration, difficulty);
   const end = start + duration;
-  const untilNextHour = 60 - startMinute;
-  const remaining = duration - untilNextHour;
   const startText = timeText(start);
   const endText = timeText(end);
   const durationText = `${duration} ${minuteWord(duration)}`;
+  const wholeHours = Math.floor(duration / 60);
+  const extraMinutes = duration % 60;
+  let hints;
+  if (startMinute === 0) {
+    hints = [
+      'Событие началось ровно в начале часа, поэтому удобно сначала прибавить целые часы.',
+      extraMinutes === 0
+        ? `В ${durationText} ровно ${wholeHours} ${pluralize(wholeHours, ['полный час', 'полных часа', 'полных часов'])}.`
+        : `Разбей длительность: ${wholeHours} ${pluralize(wholeHours, ['час', 'часа', 'часов'])} и ${extraMinutes} ${minuteWord(extraMinutes)}.`,
+      'Прибавь сначала часы к началу события, затем оставшиеся минуты.',
+    ];
+  } else {
+    const untilNextHour = 60 - startMinute;
+    const remaining = duration - untilNextHour;
+    hints = [
+      'Сначала определи, сколько минут остаётся до конца часа.',
+      `До следующего часа: ${untilNextHour} ${minuteWord(untilNextHour)}.`,
+      `После перехода через час останется ${remaining} ${minuteWord(remaining)}.`,
+    ];
+  }
   return {
     subType: 'event_end',
     promptHtml: `Событие началось в <b>${startText}</b> и длилось <b>${durationText}</b>. Во сколько оно закончилось?`,
     inputSchema: timeInputSchema(),
     correctAnswer: timeObject(end),
-    hints: [
-      'Сначала определи, сколько минут остаётся до конца часа.',
-      `До следующего часа: ${untilNextHour} ${minuteWord(untilNextHour)}.`,
-      `После перехода через час останется ${remaining} ${minuteWord(remaining)}.`,
-    ],
+    hints,
     solutionSteps: [
       `1) ${startText} + ${durationText} = ${endText}.`,
-      '2) Переход через час учтён.',
+      startMinute === 0
+        ? '2) Начало ровно в начале часа: прибавляем целые часы и остаток минут.'
+        : '2) Переход через час учтён.',
       `3) Ответ: ${endText}.`,
     ],
   };
@@ -250,6 +266,154 @@ function makeCalendar(rng) {
   };
 }
 
+function makeLength(rng, difficulty) {
+  const variant = rng.pick(['sum_cm', 'diff_cm', 'km_m']);
+  if (variant === 'sum_cm') {
+    const m1 = rng.int(1, difficulty === 1 ? 4 : 8);
+    const cm1 = rng.int(10, 95);
+    const m2 = rng.int(1, difficulty === 1 ? 3 : 6);
+    const cm2 = rng.int(10, 95);
+    const total1 = m1 * 100 + cm1;
+    const total2 = m2 * 100 + cm2;
+    const answer = total1 + total2;
+    return {
+      subType: 'length',
+      promptHtml: `Найди сумму длин: <b>${m1} м ${cm1} см + ${m2} м ${cm2} см</b>. Ответ вырази в сантиметрах.`,
+      inputSchema: numberInputSchema('Длина в сантиметрах'),
+      correctAnswer: answer,
+      hints: [
+        'Вспомни: в 1 метре 100 сантиметров.',
+        'Переведи обе длины в сантиметры.',
+        'Сложи полученные значения в сантиметрах.',
+      ],
+      solutionSteps: [
+        `1) ${m1} м ${cm1} см = ${total1} см.`,
+        `2) ${m2} м ${cm2} см = ${total2} см.`,
+        `3) ${total1} + ${total2} = ${answer} см. Ответ: ${answer} см.`,
+      ],
+    };
+  }
+  if (variant === 'diff_cm') {
+    const totalM = rng.int(2, difficulty === 1 ? 5 : 9);
+    const totalDm = rng.int(1, 9);
+    const totalCm = totalM * 100 + totalDm * 10;
+    const cutM = rng.int(1, totalM - 1);
+    const cutCm = rng.int(10, 90);
+    const cutTotal = cutM * 100 + cutCm;
+    const answer = totalCm - cutTotal;
+    return {
+      subType: 'length',
+      promptHtml: `От ленты длиной <b>${totalM} м ${totalDm} дм</b> отрезали <b>${cutM} м ${cutCm} см</b>. Сколько сантиметров ленты осталось?`,
+      inputSchema: numberInputSchema('Остаток в сантиметрах'),
+      correctAnswer: answer,
+      hints: [
+        'Вспомни: 1 м = 100 см, 1 дм = 10 см.',
+        'Переведи длину всей ленты и отрезанного куска в сантиметры.',
+        'Вычти длину отрезанного куска из общей длины.',
+      ],
+      solutionSteps: [
+        `1) ${totalM} м ${totalDm} дм = ${totalCm} см.`,
+        `2) ${cutM} м ${cutCm} см = ${cutTotal} см.`,
+        `3) ${totalCm} − ${cutTotal} = ${answer} см. Ответ: ${answer} см.`,
+      ],
+    };
+  }
+  const km = rng.int(1, difficulty === 1 ? 3 : 7);
+  const m1 = rng.int(100, 900);
+  const m2 = rng.int(150, 850);
+  const total1 = km * 1000 + m1;
+  const answer = total1 + m2;
+  return {
+    subType: 'length',
+    promptHtml: `Туристы прошли <b>${km} км ${m1} м</b> до привала и ещё <b>${m2} м</b> после привала. Сколько всего метров прошли туристы?`,
+    inputSchema: numberInputSchema('Путь в метрах'),
+    correctAnswer: answer,
+    hints: [
+      'Вспомни: в 1 километре 1000 метров.',
+      'Переведи первый участок пути в метры.',
+      'Сложи оба участка пути в метрах.',
+    ],
+    solutionSteps: [
+      `1) ${km} км ${m1} м = ${total1} м.`,
+      `2) ${total1} + ${m2} = ${answer} м. Ответ: ${answer} м.`,
+    ],
+  };
+}
+
+function makeMass(rng, difficulty) {
+  const variant = rng.pick(['sum_g', 'diff_g', 't_c_kg']);
+  if (variant === 'sum_g') {
+    const kg1 = rng.int(1, difficulty === 1 ? 4 : 7);
+    const g1 = rng.int(100, 900);
+    const kg2 = rng.int(1, difficulty === 1 ? 3 : 5);
+    const g2 = rng.int(100, 900);
+    const total1 = kg1 * 1000 + g1;
+    const total2 = kg2 * 1000 + g2;
+    const answer = total1 + total2;
+    return {
+      subType: 'mass',
+      promptHtml: `Найди общую массу покупок: <b>${kg1} кг ${g1} г + ${kg2} кг ${g2} г</b>. Ответ вырази в граммах.`,
+      inputSchema: numberInputSchema('Масса в граммах'),
+      correctAnswer: answer,
+      hints: [
+        'Вспомни: в 1 килограмме 1000 граммов.',
+        'Переведи обе массы в граммы.',
+        'Сложи полученные значения в граммах.',
+      ],
+      solutionSteps: [
+        `1) ${kg1} кг ${g1} г = ${total1} г.`,
+        `2) ${kg2} кг ${g2} г = ${total2} г.`,
+        `3) ${total1} + ${total2} = ${answer} г. Ответ: ${answer} г.`,
+      ],
+    };
+  }
+  if (variant === 'diff_g') {
+    const kg = rng.int(2, difficulty === 1 ? 4 : 8);
+    const g = rng.int(100, 800);
+    const totalG = kg * 1000 + g;
+    const usedKg = rng.int(1, kg - 1);
+    const usedG = rng.int(150, 950);
+    const usedTotal = usedKg * 1000 + usedG;
+    const answer = totalG - usedTotal;
+    return {
+      subType: 'mass',
+      promptHtml: `В мешке было <b>${kg} кг ${g} г</b> крупы. Израсходовали <b>${usedKg} кг ${usedG} г</b>. Сколько граммов крупы осталось?`,
+      inputSchema: numberInputSchema('Остаток в граммах'),
+      correctAnswer: answer,
+      hints: [
+        'Вспомни: в 1 килограмме 1000 граммов.',
+        'Переведи обе массы в граммы.',
+        'Вычти израсходованную массу из начальной.',
+      ],
+      solutionSteps: [
+        `1) ${kg} кг ${g} г = ${totalG} г.`,
+        `2) ${usedKg} кг ${usedG} г = ${usedTotal} г.`,
+        `3) ${totalG} − ${usedTotal} = ${answer} г. Ответ: ${answer} г.`,
+      ],
+    };
+  }
+  const tons = rng.int(1, difficulty === 1 ? 3 : 6);
+  const centners = rng.int(1, 9);
+  const kg = rng.int(10, 90) * 5;
+  const answer = tons * 1000 + centners * 100 + kg;
+  return {
+    subType: 'mass',
+    promptHtml: `Грузовик привёз <b>${tons} т ${centners} ц ${kg} кг</b> овощей. Вырази массу груза в килограммах.`,
+    inputSchema: numberInputSchema('Масса в килограммах'),
+    correctAnswer: answer,
+    hints: [
+      'Вспомни: 1 т = 1000 кг, 1 ц = 100 кг.',
+      'Переведи тонны и центнеры в килограммы.',
+      'Сложи все части массы в килограммах.',
+    ],
+    solutionSteps: [
+      `1) ${tons} т = ${tons * 1000} кг.`,
+      `2) ${centners} ц = ${centners * 100} кг.`,
+      `3) ${tons * 1000} + ${centners * 100} + ${kg} = ${answer} кг. Ответ: ${answer} кг.`,
+    ],
+  };
+}
+
 const META = {
   id: 'math_04',
   subject: 'math',
@@ -261,7 +425,7 @@ const META = {
   widgetType: 'time_input',
   codifierTopic: '2.1 Единицы времени, длины, массы и расписание',
   supportsDifficulty: true,
-  subTypes: ['event_end', 'departure_time', 'duration', 'calendar'],
+  subTypes: ['event_end', 'departure_time', 'duration', 'calendar', 'length', 'mass'],
 };
 
 export default {
@@ -270,7 +434,7 @@ export default {
   generate(seed, difficulty = 2) {
     const level = normalizedDifficulty(difficulty);
     const rng = createRng(seed);
-    const builders = [makeEventEnd, makeDeparture, makeDuration, makeCalendar];
+    const builders = [makeEventEnd, makeDeparture, makeDuration, makeCalendar, makeLength, makeMass];
     const data = rng.pick(builders)(rng, level);
     return attachTaskPassport({
       id: 'math_04',

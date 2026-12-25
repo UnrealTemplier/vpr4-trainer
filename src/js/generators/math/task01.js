@@ -79,7 +79,15 @@ function makeDivision(rng, difficulty) {
   return { a: quotient * divisor, b: divisor, operation: 'divide', quotient };
 }
 
-function decompose(value) {
+const PLACE_NAMES = [
+  { name: 'единицы', genitive: 'единиц', singular: 'единицу', oneMore: '1 единица' },
+  { name: 'десятки', genitive: 'десятков', singular: 'десяток', oneMore: '1 десяток' },
+  { name: 'сотни', genitive: 'сотен', singular: 'сотню', oneMore: '1 сотня' },
+  { name: 'тысячи', genitive: 'тысяч', singular: 'тысячу', oneMore: '1 тысяча' },
+  { name: 'десятки тысяч', genitive: 'десятков тысяч', singular: 'десяток тысяч', oneMore: '1 десяток тысяч' },
+];
+
+function decomposeParts(value) {
   const text = String(value);
   const parts = [];
   for (let index = 0; index < text.length; index += 1) {
@@ -88,7 +96,106 @@ function decompose(value) {
       parts.push(digit * (10 ** (text.length - index - 1)));
     }
   }
-  return parts.join(' + ');
+  return parts;
+}
+
+function decompose(value) {
+  return decomposeParts(value).join(' + ');
+}
+
+function placeLabel(index) {
+  return PLACE_NAMES[index] ?? {
+    name: `разряд 10^${index}`,
+    genitive: `разряда 10^${index}`,
+    singular: `единицу разряда 10^${index}`,
+    oneMore: `1 единица разряда 10^${index}`,
+  };
+}
+
+function buildAddSteps(a, b, answer) {
+  const length = Math.max(String(a).length, String(b).length);
+  const steps = [`1) Складываем столбиком по разрядам: ${a} + ${b}.`];
+  let carry = 0;
+  let stepNum = 2;
+  for (let index = 0; index < length; index += 1) {
+    const div = 10 ** index;
+    const da = Math.floor(a / div) % 10;
+    const db = Math.floor(b / div) % 10;
+    const sum = da + db + carry;
+    const place = placeLabel(index);
+    const nextPlace = placeLabel(index + 1);
+    const carryText = carry > 0 ? ` + ${carry} (из переноса)` : '';
+    if (sum >= 10) {
+      const digit = sum % 10;
+      const nextCarry = Math.floor(sum / 10);
+      steps.push(
+        `${stepNum}) ${place.name[0].toUpperCase()}${place.name.slice(1)}: ${da} + ${db}${carryText} = ${sum} — пишем ${digit}, переносим ${nextCarry} в ${nextPlace.name}.`,
+      );
+      carry = nextCarry;
+    } else {
+      steps.push(
+        `${stepNum}) ${place.name[0].toUpperCase()}${place.name.slice(1)}: ${da} + ${db}${carryText} = ${sum} — пишем ${sum}.`,
+      );
+      carry = 0;
+    }
+    stepNum += 1;
+  }
+  if (carry > 0) {
+    const topPlace = placeLabel(length);
+    steps.push(`${stepNum}) В разряд «${topPlace.name}» записываем перенесённую ${carry}.`);
+    stepNum += 1;
+  }
+  steps.push(`${stepNum}) Ответ: ${answer}.`);
+  return steps;
+}
+
+function buildSubtractSteps(a, b, answer) {
+  const length = Math.max(String(a).length, String(b).length);
+  const steps = [`1) Вычитаем столбиком по разрядам: ${a} − ${b}.`];
+  let borrow = 0;
+  let stepNum = 2;
+  for (let index = 0; index < length; index += 1) {
+    const div = 10 ** index;
+    const rawDa = Math.floor(a / div) % 10;
+    const daAfterBorrow = rawDa - borrow;
+    const db = Math.floor(b / div) % 10;
+    const place = placeLabel(index);
+    const nextPlace = placeLabel(index + 1);
+    if (index === length - 1 && daAfterBorrow === 0 && db === 0) {
+      continue;
+    }
+    const borrowNote = borrow > 0 ? ` (после займа осталось ${daAfterBorrow})` : '';
+    if (daAfterBorrow < db) {
+      const value = daAfterBorrow + 10;
+      const diff = value - db;
+      steps.push(
+        `${stepNum}) ${place.name[0].toUpperCase()}${place.name.slice(1)}: ${rawDa}${borrowNote} меньше ${db}, занимаем 1 у разряда «${nextPlace.name}»: ${value} − ${db} = ${diff}.`,
+      );
+      borrow = 1;
+    } else {
+      const diff = daAfterBorrow - db;
+      steps.push(
+        `${stepNum}) ${place.name[0].toUpperCase()}${place.name.slice(1)}: ${daAfterBorrow}${borrowNote} − ${db} = ${diff}.`,
+      );
+      borrow = 0;
+    }
+    stepNum += 1;
+  }
+  steps.push(`${stepNum}) Проверка сложением: ${answer} + ${b} = ${a}.`);
+  steps.push(`${stepNum + 1}) Ответ: ${answer}.`);
+  return steps;
+}
+
+function buildMultiplySteps(a, b, answer) {
+  const parts = decomposeParts(a);
+  const products = parts.map((part) => part * b);
+  const steps = [
+    `1) Разложим ${a} на разрядные слагаемые: ${a} = ${parts.join(' + ')}.`,
+    `2) Умножим каждое слагаемое на ${b}: ${parts.map((part, index) => `${part} × ${b} = ${products[index]}`).join('; ')}.`,
+    `3) Сложим полученные произведения: ${products.join(' + ')} = ${answer}.`,
+    `4) Ответ: ${answer}.`,
+  ];
+  return steps;
 }
 
 function makeHints(item) {
@@ -124,25 +231,13 @@ function makeHints(item) {
 function makeSolution(item, answer) {
   const { a, b, operation } = item;
   if (operation === 'add') {
-    return [
-      `1) Сложи разрядные слагаемые: ${a} + ${b}.`,
-      `2) Получается ${answer}.`,
-      `3) Ответ: ${answer}.`,
-    ];
+    return buildAddSteps(a, b, answer);
   }
   if (operation === 'subtract') {
-    return [
-      `1) Вычти разрядные слагаемые: ${a} − ${b}.`,
-      `2) Получается ${answer}.`,
-      `3) Ответ: ${answer}.`,
-    ];
+    return buildSubtractSteps(a, b, answer);
   }
   if (operation === 'multiply') {
-    return [
-      `1) ${a} = ${decompose(a)}.`,
-      `2) ${a} × ${b} = ${answer}.`,
-      `3) Ответ: ${answer}.`,
-    ];
+    return buildMultiplySteps(a, b, answer);
   }
   return [
     `1) Раздели ${a} на ${b} столбиком.`,

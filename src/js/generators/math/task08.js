@@ -152,34 +152,154 @@ function makeMassTask(rng, level) {
   };
 }
 
+function makeEvenSpeed(rng, range) {
+  const start = Math.ceil(range[0] / 2);
+  const end = Math.floor(range[1] / 2);
+  return start <= end ? rng.int(start, end) * 2 : rng.int(range[0], range[1]);
+}
+
+function formatDurationText(halfHours) {
+  const wholeHours = Math.floor(halfHours / 2);
+  const hasHalf = halfHours % 2 === 1;
+  if (!hasHalf) return hoursWord(wholeHours);
+  return `${wholeHours} ${pluralize(wholeHours, ['час', 'часа', 'часов'])} 30 мин`;
+}
+
 function makeMovementTask(rng, level) {
   const pair = rng.pick(MOVEMENT_PAIRS);
+  const variant = rng.pick(['opposite_distance', 'meeting_distance', 'find_speed', 'find_time']);
+  if (variant === 'opposite_distance') {
+    const halfHours = rng.pick(level === 1 ? [2, 4] : [2, 3, 4, 5, 6]);
+    const isHalf = halfHours % 2 === 1;
+    const firstSpeed = isHalf
+      ? makeEvenSpeed(rng, pair.firstRange)
+      : rng.int(pair.firstRange[0], pair.firstRange[1]);
+    const secondSpeed = isHalf
+      ? makeEvenSpeed(rng, pair.secondRange)
+      : rng.int(pair.secondRange[0], pair.secondRange[1]);
+    const firstDistance = (firstSpeed * halfHours) / 2;
+    const secondDistance = (secondSpeed * halfHours) / 2;
+    const answer = firstDistance + secondDistance;
+    const durationText = formatDurationText(halfHours);
+    const totalMinutes = halfHours * 30;
+    const promptTime = isHalf ? durationText : `${totalMinutes} ${pluralize(totalMinutes, ['минута', 'минуты', 'минут'])}`;
+    const solutionSteps = [
+      `1) Время в часах: ${promptTime} = ${isHalf ? `${Math.floor(halfHours / 2)} ч 30 мин (полтора/два с половиной часа)` : `${halfHours / 2} ${pluralize(halfHours / 2, ['час', 'часа', 'часов'])}`}.`,
+      `2) Расстояние ${MOVEMENT_GENITIVE[pair.first]}: ${firstDistance} км.`,
+      `3) Расстояние ${MOVEMENT_GENITIVE[pair.second]}: ${secondDistance} км.`,
+      `4) Складываем расстояния: ${firstDistance} + ${secondDistance} = ${answer} км.`,
+      `5) Ответ: ${kilometers(answer)}.`,
+    ];
+    return {
+      subType: 'movement',
+      movementVariant: variant,
+      answer,
+      answerLabel: 'Расстояние в километрах',
+      promptHtml: `<p>${pair.title} двинулись из одной точки в противоположных направлениях. Скорость ${MOVEMENT_GENITIVE[pair.first]} — ${firstSpeed} км/ч, скорость ${MOVEMENT_GENITIVE[pair.second]} — ${secondSpeed} км/ч.</p><p>Какое расстояние будет между ними через ${promptTime}? <b>Ответ вырази в километрах.</b></p>`,
+      intermediateResults: [firstDistance, secondDistance],
+      hints: [
+        `Найди, сколько километров прошёл каждый объект за ${promptTime}.`,
+        'Если время равно 30 минут — это половина часа, значит путь за 30 минут равен половине скорости.',
+        'Сложи расстояния, потому что объекты движутся в противоположные стороны.',
+      ],
+      solutionSteps,
+      explanation: solutionSteps.join(' '),
+      parameters: { pair: pair.title, variant, firstSpeed, secondSpeed, halfHours, firstDistance, secondDistance },
+    };
+  }
+  if (variant === 'meeting_distance') {
+    const halfHours = rng.pick(level === 1 ? [2, 4] : [2, 3, 4, 5, 6]);
+    const isHalf = halfHours % 2 === 1;
+    const firstSpeed = isHalf
+      ? makeEvenSpeed(rng, pair.firstRange)
+      : rng.int(pair.firstRange[0], pair.firstRange[1]);
+    const secondSpeed = isHalf
+      ? makeEvenSpeed(rng, pair.secondRange)
+      : rng.int(pair.secondRange[0], pair.secondRange[1]);
+    const firstDistance = (firstSpeed * halfHours) / 2;
+    const secondDistance = (secondSpeed * halfHours) / 2;
+    const answer = firstDistance + secondDistance;
+    const durationText = formatDurationText(halfHours);
+    const solutionSteps = [
+      `1) ${pair.first[0].toUpperCase()}${pair.first.slice(1)} до встречи прошёл: ${firstDistance} км.`,
+      `2) ${pair.second[0].toUpperCase()}${pair.second.slice(1)} до встречи прошёл: ${secondDistance} км.`,
+      `3) Исходное расстояние: ${firstDistance} + ${secondDistance} = ${answer} км.`,
+      `4) Ответ: ${kilometers(answer)}.`,
+    ];
+    return {
+      subType: 'movement',
+      movementVariant: variant,
+      answer,
+      answerLabel: 'Расстояние между пунктами в километрах',
+      promptHtml: `<p>${pair.title} одновременно вышли навстречу друг другу из двух пунктов и встретились через ${durationText}. Скорость ${MOVEMENT_GENITIVE[pair.first]} — ${firstSpeed} км/ч, скорость ${MOVEMENT_GENITIVE[pair.second]} — ${secondSpeed} км/ч.</p><p>Какое расстояние было между пунктами? <b>Ответ вырази в километрах.</b></p>`,
+      intermediateResults: [firstDistance, secondDistance],
+      hints: [
+        `Найди, сколько километров до встречи преодолел каждый участник за ${durationText}.`,
+        'Встречные участники вместе проходят всё расстояние между пунктами.',
+        'Сложи оба пройденных пути.',
+      ],
+      solutionSteps,
+      explanation: solutionSteps.join(' '),
+      parameters: { pair: pair.title, variant, firstSpeed, secondSpeed, halfHours, firstDistance, secondDistance },
+    };
+  }
+  if (variant === 'find_speed') {
+    const hours = rng.int(2, level === 1 ? 3 : 4);
+    const firstSpeed = rng.int(pair.firstRange[0], pair.firstRange[1]);
+    const secondSpeed = rng.int(pair.secondRange[0], pair.secondRange[1]);
+    const firstDistance = firstSpeed * hours;
+    const secondDistance = secondSpeed * hours;
+    const totalDistance = firstDistance + secondDistance;
+    const solutionSteps = [
+      `1) Путь ${MOVEMENT_GENITIVE[pair.first]}: ${firstSpeed} × ${hours} = ${firstDistance} км.`,
+      `2) Путь ${MOVEMENT_GENITIVE[pair.second]}: ${totalDistance} − ${firstDistance} = ${secondDistance} км.`,
+      `3) Скорость ${MOVEMENT_GENITIVE[pair.second]}: ${secondDistance} : ${hours} = ${secondSpeed} км/ч.`,
+      `4) Проверка: (${firstSpeed} + ${secondSpeed}) × ${hours} = ${totalDistance} км. Ответ: ${secondSpeed} км/ч.`,
+    ];
+    return {
+      subType: 'movement',
+      movementVariant: variant,
+      answer: secondSpeed,
+      answerLabel: 'Скорость в км/ч',
+      promptHtml: `<p>Расстояние между двумя пунктами — ${kilometers(totalDistance)}. Из них одновременно навстречу друг другу выехали ${pair.first} и ${pair.second} и встретились через ${hoursWord(hours)}. Скорость ${MOVEMENT_GENITIVE[pair.first]} — ${firstSpeed} км/ч.</p><p>Найди скорость ${MOVEMENT_GENITIVE[pair.second]}. <b>Ответ вырази в км/ч.</b></p>`,
+      intermediateResults: [firstDistance, secondDistance],
+      hints: [
+        `Найди, сколько километров проехал ${pair.first} за ${hoursWord(hours)}.`,
+        'Вычти этот путь из общего расстояния, чтобы узнать путь второго участника.',
+        `Раздели оставшийся путь на время ${hoursWord(hours)}.`,
+      ],
+      solutionSteps,
+      explanation: solutionSteps.join(' '),
+      parameters: { pair: pair.title, variant, firstSpeed, secondSpeed, hours, firstDistance, secondDistance, totalDistance },
+    };
+  }
   const firstSpeed = rng.int(pair.firstRange[0], pair.firstRange[1]);
-  const secondSpeed = rng.int(pair.secondRange[0], pair.secondRange[1]);
-  const minutes = rng.pick(level === 1 ? [60, 120] : [60, 120, 180]);
-  const hours = minutes / 60;
-  const firstDistance = firstSpeed * hours;
-  const secondDistance = secondSpeed * hours;
-  const answer = firstDistance + secondDistance;
+  const delta = rng.int(pair.secondRange[0] - firstSpeed, pair.secondRange[1] - firstSpeed);
+  const secondSpeed = firstSpeed + Math.max(2, delta);
+  const combinedSpeed = firstSpeed + secondSpeed;
+  const hours = rng.int(2, level === 1 ? 4 : 5);
+  const totalDistance = combinedSpeed * hours;
+  const solutionSteps = [
+    `1) Скорость ${MOVEMENT_GENITIVE[pair.second]}: ${firstSpeed} + ${secondSpeed - firstSpeed} = ${secondSpeed} км/ч.`,
+    `2) Скорость сближения: ${firstSpeed} + ${secondSpeed} = ${combinedSpeed} км/ч.`,
+    `3) Время до встречи: ${totalDistance} : ${combinedSpeed} = ${hours} ${pluralize(hours, ['час', 'часа', 'часов'])}.`,
+    `4) Ответ: ${hoursWord(hours)}.`,
+  ];
   return {
     subType: 'movement',
-    answer,
-    answerLabel: 'Расстояние в километрах',
-    promptHtml: `<p>${pair.title} двинулись из одной точки в противоположных направлениях. Скорость ${MOVEMENT_GENITIVE[pair.first]} — ${firstSpeed} км/ч, скорость ${MOVEMENT_GENITIVE[pair.second]} — ${secondSpeed} км/ч.</p><p>Какое расстояние будет между ними через ${minutes} ${pluralize(minutes, ['минута', 'минуты', 'минут'])}? <b>Ответ вырази в километрах.</b></p>`,
-    intermediateResults: [hours, firstDistance, secondDistance],
+    movementVariant: variant,
+    answer: hours,
+    answerLabel: 'Время в часах',
+    promptHtml: `<p>Расстояние между двумя пунктами — ${kilometers(totalDistance)}. Из них одновременно навстречу друг другу двинулись ${pair.first} и ${pair.second}. Скорость ${MOVEMENT_GENITIVE[pair.first]} — ${firstSpeed} км/ч, а скорость ${MOVEMENT_GENITIVE[pair.second]} на ${secondSpeed - firstSpeed} км/ч больше.</p><p>Через сколько часов они встретятся? <b>Ответ вырази в часах.</b></p>`,
+    intermediateResults: [secondSpeed, combinedSpeed],
     hints: [
-      `Переведи ${minutes} минут в часы.`,
-      `Найди расстояние каждого объекта за ${hoursWord(hours)}.`,
-      'Сложи расстояния, потому что объекты движутся в противоположные стороны.',
+      `Сначала найди скорость ${MOVEMENT_GENITIVE[pair.second]}.`,
+      'Найди скорость сближения: сложи скорости обоих участников.',
+      'Раздели общее расстояние на скорость сближения.',
     ],
-    solutionSteps: [
-      `1) ${minutes} мин = ${hours} ${pluralize(hours, ['час', 'часа', 'часов'])}.`,
-      `2) Расстояние ${MOVEMENT_GENITIVE[pair.first]}: ${firstSpeed} × ${hours} = ${firstDistance} км.`,
-      `3) Расстояние ${MOVEMENT_GENITIVE[pair.second]}: ${secondSpeed} × ${hours} = ${secondDistance} км.`,
-      `4) ${firstDistance} + ${secondDistance} = ${answer} ${pluralize(answer, ['километр', 'километра', 'километров'])}.`,
-      `5) Ответ: ${kilometers(answer)}.`,
-    ],
-    parameters: { pair: pair.title, firstSpeed, secondSpeed, minutes, hours, firstDistance, secondDistance },
+    solutionSteps,
+    explanation: solutionSteps.join(' '),
+    parameters: { pair: pair.title, variant, firstSpeed, secondSpeed, combinedSpeed, hours, totalDistance },
   };
 }
 
@@ -318,6 +438,8 @@ export default {
       intermediateResults: data.intermediateResults,
       hints: data.hints,
       solutionSteps: data.solutionSteps,
+      explanation: data.explanation ?? data.solutionSteps.join(' '),
+      movementVariant: data.movementVariant ?? null,
       parameters: data.parameters,
     }, META);
   },

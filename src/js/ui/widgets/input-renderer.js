@@ -100,6 +100,7 @@ export class InputRenderer {
       ? this.schema.fields
       : [];
     this.inputs = new Map();
+    this.choiceGroups = new Map();
     this.gridWidgets = [];
     this.stepInputs = [];
     this.specialWidget = null;
@@ -200,11 +201,87 @@ export class InputRenderer {
     this.specialWidget = widget;
   }
 
+  renderChoiceCardsField(field, index) {
+    const wrapper = this.document.createElement('div');
+    wrapper.className = 'input-renderer__field input-renderer__field--choice-cards';
+    const label = this.document.createElement('div');
+    label.className = 'widget__label';
+    const labelId = `choice-cards-label-${this.type}-${index}-${field.name ?? 'answer'}`;
+    label.id = labelId;
+    label.textContent = field.label ?? `Варианты ответа`;
+    const group = this.document.createElement('div');
+    group.className = 'choice-cards';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-labelledby', labelId);
+    const rawOptions = Array.isArray(field.options) ? field.options : [];
+    const options = rawOptions.map((option, optIndex) => {
+      if (isObject(option)) {
+        return {
+          value: option.value,
+          label: String(option.label ?? option.value ?? ''),
+          badge: option.badge !== undefined ? String(option.badge) : null,
+        };
+      }
+      return { value: option, label: String(option), badge: null, index: optIndex };
+    });
+    const state = {
+      name: field.name ?? `field_${index}`,
+      field,
+      options,
+      selectedValue: null,
+      buttons: [],
+      group,
+    };
+    const updateButtons = () => {
+      for (const item of state.buttons) {
+        const isSelected = state.selectedValue !== null
+          && String(item.option.value) === String(state.selectedValue);
+        item.button.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        item.button.classList.toggle('choice-card--selected', isSelected);
+      }
+    };
+    for (const option of options) {
+      const button = this.document.createElement('button');
+      button.type = 'button';
+      button.className = 'choice-card';
+      button.setAttribute('aria-pressed', 'false');
+      button.dataset.value = String(option.value);
+      if (option.badge) {
+        const badge = this.document.createElement('span');
+        badge.className = 'choice-card__badge';
+        badge.textContent = option.badge;
+        button.append(badge);
+      }
+      const text = this.document.createElement('span');
+      text.className = 'choice-card__label';
+      text.textContent = option.label;
+      button.append(text);
+      button.addEventListener('click', () => {
+        if (this.disabled) return;
+        state.selectedValue = option.value;
+        updateButtons();
+        if (typeof this.options.onChange === 'function') this.options.onChange(this.getValue());
+      });
+      group.append(button);
+      state.buttons.push({ option, button });
+    }
+    state.updateButtons = updateButtons;
+    wrapper.append(label, group);
+    this.root.append(wrapper);
+    this.choiceGroups.set(state.name, state);
+  }
+
   renderField(field, index) {
     const isGrid = field.widgetType === 'grid_draw'
       || (this.type === 'grid_draw' && field.name === 'construction');
     if (isGrid) {
       this.renderGridField(field, index);
+      return;
+    }
+    const isChoiceCards = field.widgetType === 'choice_cards'
+      || (this.type === 'choice_cards' && Array.isArray(field.options) && field.options.length > 0);
+    if (isChoiceCards) {
+      this.renderChoiceCardsField(field, index);
       return;
     }
     const wrapper = this.document.createElement('div');
@@ -322,6 +399,9 @@ export class InputRenderer {
     for (const [name, { input, field }] of this.inputs) {
       values[name] = parseInputValue(input, field);
     }
+    for (const [name, group] of this.choiceGroups) {
+      values[name] = group.selectedValue;
+    }
     for (const { name, widget } of this.gridWidgets) {
       values[name] = widget.getValue();
     }
@@ -331,10 +411,14 @@ export class InputRenderer {
     if (this.type === 'time_input') return values;
     if (this.type === 'multi_input') return values;
     if (this.type === 'step_solution') {
+      const steps = this.stepInputs.map(({ input }) => parseInputValue(input, { type: 'number' }));
+      const hasSteps = steps.some((step) => step !== null);
+      if (this.fields.length > 1) {
+        return hasSteps ? { ...values, steps } : { ...values };
+      }
       const answer = values.answer ?? Object.values(values)[0] ?? null;
       const result = { answer };
-      const steps = this.stepInputs.map(({ input }) => parseInputValue(input, { type: 'number' }));
-      if (steps.some((step) => step !== null)) result.steps = steps;
+      if (hasSteps) result.steps = steps;
       return result;
     }
     if (this.fields.length === 1 && this.gridWidgets.length === 0) {
@@ -357,6 +441,13 @@ export class InputRenderer {
       }
       input.value = nextValue === null || nextValue === undefined ? '' : String(nextValue);
     }
+    for (const [name, group] of this.choiceGroups) {
+      const nextValue = fieldValue(value, name, this.fields.indexOf(group.field), singleField);
+      group.selectedValue = nextValue === null || nextValue === undefined || nextValue === ''
+        ? null
+        : nextValue;
+      group.updateButtons();
+    }
     for (let index = 0; index < this.gridWidgets.length; index += 1) {
       const { name, widget } = this.gridWidgets[index];
       const nextValue = fieldValue(value, name, index, singleField);
@@ -378,6 +469,9 @@ export class InputRenderer {
       return;
     }
     for (const { input } of this.inputs.values()) input.disabled = this.disabled;
+    for (const group of this.choiceGroups.values()) {
+      for (const { button } of group.buttons) button.disabled = this.disabled;
+    }
     for (const { input } of this.stepInputs) input.disabled = this.disabled;
     for (const { widget } of this.gridWidgets) {
       widget.readOnly = this.disabled || widget.readOnly;
@@ -395,10 +489,23 @@ export class InputRenderer {
       }
       return;
     }
+    const singleField = this.fields.length === 1;
+    for (const [name, group] of this.choiceGroups) {
+      const expected = fieldValue(task?.correctAnswer, name, this.fields.indexOf(group.field), singleField);
+      const actual = fieldValue(userValue, name, this.fields.indexOf(group.field), singleField);
+      for (const { option, button } of group.buttons) {
+        const isCorrect = expected !== null && expected !== undefined
+          && String(option.value).toLocaleLowerCase('ru-RU') === String(expected).toLocaleLowerCase('ru-RU');
+        const isChosen = actual !== null && actual !== undefined
+          && String(option.value).toLocaleLowerCase('ru-RU') === String(actual).toLocaleLowerCase('ru-RU');
+        button.classList.toggle('choice-card--correct', isCorrect);
+        button.classList.toggle('choice-card--wrong', isChosen && !isCorrect);
+      }
+    }
     for (const { name, widget, field } of this.gridWidgets) {
       const index = this.gridWidgets.findIndex((item) => item.widget === widget);
-      const singleField = this.fields.length <= 1;
-      const userDrawing = fieldValue(userValue, name, index, singleField);
+      const gridSingle = this.fields.length <= 1;
+      const userDrawing = fieldValue(userValue, name, index, gridSingle);
       const reference = task?.correctAnswer && isObject(task.correctAnswer)
         ? task.correctAnswer[name]
         : task?.correctAnswer ?? task?.construction?.reference;
@@ -407,7 +514,7 @@ export class InputRenderer {
   }
 
   focusFirst() {
-    const selector = this.specialWidget
+    const selector = this.specialWidget || this.choiceGroups.size > 0
       ? 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
       : 'input:not(:disabled), select:not(:disabled)';
     const first = this.root?.querySelector(selector);

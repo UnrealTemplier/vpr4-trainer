@@ -69,8 +69,86 @@
   gap: 6px;
 }
 
-.input-renderer__field:not(.input-renderer__field--grid) {
+.input-renderer__field:not(.input-renderer__field--grid):not(.input-renderer__field--choice-cards) {
   max-width: 340px;
+}
+
+/* Карточки выбора варианта (task10 mirror / route и расширяемые задания) */
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.choice-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 10px 16px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-small);
+  background: #ffffff;
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.choice-card:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft, #eef4fa);
+}
+
+.choice-card:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.choice-card[aria-pressed="true"],
+.choice-card--selected {
+  border-color: var(--color-primary);
+  background: #e6eff8;
+  color: #1e3a5f;
+}
+
+.choice-card--correct {
+  border-color: #15803d;
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.choice-card--wrong {
+  border-color: #b91c1c;
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.choice-card:disabled {
+  cursor: not-allowed;
+}
+
+.choice-card__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #edf2f7;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.choice-card[aria-pressed="true"] .choice-card__badge,
+.choice-card--selected .choice-card__badge {
+  background: var(--color-primary);
+  color: #ffffff;
 }
 
 .input-renderer--time_input {

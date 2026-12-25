@@ -205,6 +205,8 @@ export function formatAnswer(value, taskOrSubject = null) {
     construction: 'Построение',
     first: 'Первый ответ',
     second: 'Второй ответ',
+    verdict: 'Хватит ли денег',
+    difference: 'Разница (руб.)',
     hours: 'Часы',
     minutes: 'Минуты',
     steps: 'Промежуточные шаги',

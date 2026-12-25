@@ -533,7 +533,14 @@ function makeCells(x, y, width, height, excluded = null) {
   const cells = [];
   for (let row = 0; row < height; row += 1) {
     for (let column = 0; column < width; column += 1) {
-      if (excluded && excluded.column === column && excluded.row === row) continue;
+      if (excluded) {
+        if ('colStart' in excluded) {
+          if (column >= excluded.colStart && column < excluded.colEnd
+            && row >= excluded.rowStart && row < excluded.rowEnd) continue;
+        } else if (excluded.column === column && excluded.row === row) {
+          continue;
+        }
+      }
       cells.push({ x: x + column, y: y + row });
     }
   }
@@ -558,12 +565,23 @@ function makeFigure(rng, grid, difficulty) {
   } else if (type === 'l_shape') {
     width = rng.int(3, Math.min(6, grid.columns - 2));
     height = rng.int(3, Math.min(5, grid.rows - 2));
+    const cutOptions = [[1, 1]];
+    if (width >= 4) cutOptions.push([2, 1]);
+    if (height >= 4) cutOptions.push([1, 2]);
+    if (width >= 4 && height >= 4) cutOptions.push([2, 2]);
+    const [cutWidth, cutHeight] = rng.pick(cutOptions);
     const corner = rng.int(0, 3);
+    const colStart = corner % 2 === 0 ? 0 : width - cutWidth;
+    const rowStart = corner < 2 ? 0 : height - cutHeight;
     excluded = {
-      column: corner % 2 === 0 ? 0 : width - 1,
-      row: corner < 2 ? 0 : height - 1,
+      colStart,
+      colEnd: colStart + cutWidth,
+      rowStart,
+      rowEnd: rowStart + cutHeight,
     };
     parameters.corner = corner;
+    parameters.cutWidth = cutWidth;
+    parameters.cutHeight = cutHeight;
   } else {
     const configurations = [];
     for (const barWidth of [3, 4, 5, 6, 7]) {
@@ -699,9 +717,15 @@ function calculationSteps(figure, metric) {
   }
   if (figure.type === 'l_shape') {
     const fullArea = figure.bounds.width * figure.bounds.height;
+    const cutWidth = figure.parameters?.cutWidth ?? 1;
+    const cutHeight = figure.parameters?.cutHeight ?? 1;
+    const cutArea = cutWidth * cutHeight;
+    const cutLabel = cutArea === 1
+      ? `Удалённая ${pluralize(1, ['клетка', 'клетки', 'клеток'])} имеет площадь 1 см²`
+      : `Вырез ${cutWidth} × ${cutHeight} имеет площадь ${cutArea} см²`;
     return [
       `1) Площадь большого прямоугольника: ${figure.bounds.width} × ${figure.bounds.height} = ${fullArea} см².`,
-      `2) Удалённая ${pluralize(1, ['клетка', 'клетки', 'клеток'])} имеет площадь 1 см²: ${fullArea} − 1 = ${value} см².`,
+      `2) ${cutLabel}: ${fullArea} − ${cutArea} = ${value} см².`,
       `3) Ответ: ${value} см².`,
     ];
   }

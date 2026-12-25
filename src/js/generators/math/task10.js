@@ -134,7 +134,7 @@ function makeMirrorTask(rng) {
   return {
     subType: 'mirror',
     questionType: 'mirror',
-    promptHtml: `На стекле написано слово «${word}». Какой вариант показывает его зеркальное отражение? Впиши номер варианта от 1 до 4.`,
+    promptHtml: `На стекле написано слово «${word}». Какой вариант показывает его зеркальное отражение? Выбери номер верного варианта.`,
     visualSvg: makeMirrorSvg(word, optionTypes, colors),
     correctAnswer,
     intermediateResults: [word.length],
@@ -308,7 +308,7 @@ function makeRouteTask(rng) {
   return {
     subType: 'route',
     questionType: 'route',
-    promptHtml: `Маршрут начинается у школы. ${data.instructions.join(' ')} Какой объект ты найдёшь в конце маршрута? Впиши его название.`,
+    promptHtml: `Маршрут начинается у школы. ${data.instructions.join(' ')} Какой объект ты найдёшь в конце маршрута? Выбери его название.`,
     visualSvg: makeRouteSvg(data),
     solutionSvg: makeRouteSvg(data, { showRoute: true }),
     correctAnswer: data.targetName,
@@ -478,6 +478,24 @@ export default {
     } else {
       data = makeCubeTask(rng, level);
     }
+    const routeOptions = data.subType === 'route'
+      ? data.placements
+        .map((placement) => placement.name)
+        .filter((name) => name !== 'школа')
+        .sort((first, second) => first.localeCompare(second, 'ru-RU'))
+        .map((name, index) => ({
+          value: name,
+          label: name[0].toUpperCase() + name.slice(1),
+          badge: ['А', 'Б', 'В'][index] ?? String(index + 1),
+        }))
+      : null;
+    const mirrorOptions = data.subType === 'mirror'
+      ? [1, 2, 3, 4].map((num) => ({
+        value: num,
+        label: `Вариант ${num}`,
+        badge: String(num),
+      }))
+      : null;
     return attachTaskPassport({
       id: 'math_10',
       seed,
@@ -489,11 +507,13 @@ export default {
           fields: [{ name: 'answer', label: 'Количество кубиков', type: 'number' }],
         }
         : {
-          widgetType: 'choice_or_text',
+          widgetType: 'choice_cards',
           fields: [{
             name: data.subType === 'route' ? 'object' : 'choice',
-            label: data.subType === 'route' ? 'Название объекта' : 'Номер варианта',
+            label: data.subType === 'route' ? 'Выбери объект в конце маршрута' : 'Выбери номер варианта',
             type: data.subType === 'route' ? 'text' : 'number',
+            widgetType: 'choice_cards',
+            options: data.subType === 'route' ? routeOptions : mirrorOptions,
           }],
         },
     }, META);

@@ -2,15 +2,47 @@ import { createRng } from '../../engine/rng.js';
 import { attachTaskPassport } from '../../engine/task-passport.js';
 import { normalizeIntegerInput, pluralize } from './validators.js';
 
-const PRODUCTS = [
-  { name: 'тетрадь', forms: ['тетрадь', 'тетради', 'тетрадей'], icon: 'notebook', min: 15, max: 60 },
-  { name: 'ручка', forms: ['ручка', 'ручки', 'ручек'], icon: 'pen', min: 15, max: 50 },
-  { name: 'карандаш', forms: ['карандаш', 'карандаша', 'карандашей'], icon: 'pencil', min: 15, max: 45 },
-  { name: 'альбом', forms: ['альбом', 'альбома', 'альбомов'], icon: 'album', min: 45, max: 120 },
-  { name: 'линейка', forms: ['линейка', 'линейки', 'линеек'], icon: 'ruler', min: 20, max: 80 },
-  { name: 'папка', forms: ['папка', 'папки', 'папок'], icon: 'folder', min: 55, max: 150 },
-  { name: 'калькулятор', forms: ['калькулятор', 'калькулятора', 'калькуляторов'], icon: 'calculator', min: 150, max: 650 },
-  { name: 'ластик', forms: ['ластик', 'ластика', 'ластиков'], icon: 'eraser', min: 25, max: 90 },
+const PRODUCT_THEMES = [
+  {
+    id: 'stationery',
+    title: 'Ценники в магазине канцтоваров',
+    products: [
+      { name: 'тетрадь', forms: ['тетрадь', 'тетради', 'тетрадей'], icon: 'notebook', min: 15, max: 60 },
+      { name: 'ручка', forms: ['ручка', 'ручки', 'ручек'], icon: 'pen', min: 15, max: 50 },
+      { name: 'карандаш', forms: ['карандаш', 'карандаша', 'карандашей'], icon: 'pencil', min: 15, max: 45 },
+      { name: 'альбом', forms: ['альбом', 'альбома', 'альбомов'], icon: 'album', min: 45, max: 120 },
+      { name: 'линейка', forms: ['линейка', 'линейки', 'линеек'], icon: 'ruler', min: 20, max: 80 },
+      { name: 'папка', forms: ['папка', 'папки', 'папок'], icon: 'folder', min: 55, max: 150 },
+      { name: 'калькулятор', forms: ['калькулятор', 'калькулятора', 'калькуляторов'], icon: 'calculator', min: 150, max: 650 },
+      { name: 'ластик', forms: ['ластик', 'ластика', 'ластиков'], icon: 'eraser', min: 25, max: 90 },
+    ],
+  },
+  {
+    id: 'grocery',
+    title: 'Ценники в продуктовом магазине',
+    products: [
+      { name: 'буханка хлеба', forms: ['буханку хлеба', 'буханки хлеба', 'буханок хлеба'], icon: 'bread', min: 35, max: 75 },
+      { name: 'пакет молока', forms: ['пакет молока', 'пакета молока', 'пакетов молока'], icon: 'milk', min: 65, max: 130 },
+      { name: 'пачка масла', forms: ['пачку масла', 'пачки масла', 'пачек масла'], icon: 'butter', min: 110, max: 220 },
+      { name: 'яблоко', forms: ['яблоко', 'яблока', 'яблок'], icon: 'apple', min: 20, max: 55 },
+      { name: 'пачка печенья', forms: ['пачку печенья', 'пачки печенья', 'пачек печенья'], icon: 'cookie', min: 55, max: 140 },
+      { name: 'батончик', forms: ['батончик', 'батончика', 'батончиков'], icon: 'bar', min: 30, max: 80 },
+      { name: 'банка сока', forms: ['банку сока', 'банки сока', 'банок сока'], icon: 'juice', min: 45, max: 120 },
+    ],
+  },
+  {
+    id: 'canteen',
+    title: 'Меню школьного буфета',
+    products: [
+      { name: 'пирожок', forms: ['пирожок', 'пирожка', 'пирожков'], icon: 'pie', min: 25, max: 65 },
+      { name: 'булочка', forms: ['булочку', 'булочки', 'булочек'], icon: 'bun', min: 20, max: 55 },
+      { name: 'стакан сока', forms: ['стакан сока', 'стакана сока', 'стаканов сока'], icon: 'juice', min: 30, max: 70 },
+      { name: 'йогурт', forms: ['йогурт', 'йогурта', 'йогуртов'], icon: 'yogurt', min: 40, max: 95 },
+      { name: 'бутерброд', forms: ['бутерброд', 'бутерброда', 'бутербродов'], icon: 'sandwich', min: 45, max: 110 },
+      { name: 'компот', forms: ['компот', 'компота', 'компотов'], icon: 'drink', min: 20, max: 50 },
+      { name: 'ватрушка', forms: ['ватрушку', 'ватрушки', 'ватрушек'], icon: 'bun', min: 30, max: 70 },
+    ],
+  },
 ];
 
 const BILLS = [500, 1000, 2000];
@@ -20,15 +52,15 @@ function normalizedDifficulty(difficulty) {
   return [1, 2, 3].includes(difficulty) ? difficulty : 2;
 }
 
-function evaluation(points) {
+function evaluation(points, feedback) {
   return {
     points,
     isFullCorrect: points === 2,
-    feedback: points === 2
+    feedback: feedback ?? (points === 2
       ? 'Ответ верный.'
       : points === 1
         ? 'Частично верно: проверь последний арифметический шаг.'
-        : 'Ответ неверный. Проверь вычисления и посмотри разбор.',
+        : 'Ответ неверный. Проверь вычисления и посмотри разбор.'),
   };
 }
 
@@ -77,10 +109,28 @@ function iconSvg(icon, x, y) {
   if (icon === 'eraser') {
     return `<polygon points="${x + 2},${y + 34} ${x + 30},${y + 10} ${x + 44},${y + 24} ${x + 16},${y + 48}" fill="#bfdbfe" ${common}/><polygon points="${x + 2},${y + 34} ${x + 14},${y + 24} ${x + 28},${y + 38} ${x + 16},${y + 48}" fill="#fca5a5" ${common}/>`;
   }
+  if (icon === 'bread' || icon === 'pie' || icon === 'bun') {
+    return `<ellipse cx="${x + 22}" cy="${y + 32}" rx="20" ry="14" fill="#fde68a" ${common}/><path d="M ${x + 12} ${y + 24} L ${x + 16} ${y + 32} M ${x + 22} ${y + 21} L ${x + 25} ${y + 30} M ${x + 31} ${y + 24} L ${x + 33} ${y + 32}" stroke="#b45309" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  if (icon === 'milk' || icon === 'yogurt') {
+    return `<rect x="${x + 8}" y="${y + 14}" width="28" height="36" rx="4" fill="#e0f2fe" ${common}/><polygon points="${x + 8},${y + 14} ${x + 22},${y + 4} ${x + 36},${y + 14}" fill="#bae6fd" ${common}/><rect x="${x + 13}" y="${y + 26}" width="18" height="10" rx="2" fill="#f8fafc" stroke="#33465b" stroke-width="1.5"/>`;
+  }
+  if (icon === 'apple') {
+    return `<circle cx="${x + 22}" cy="${y + 32}" r="16" fill="#fca5a5" ${common}/><path d="M ${x + 22} ${y + 16} Q ${x + 25} ${y + 8} ${x + 30} ${y + 10}" fill="none" stroke="#15803d" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  if (icon === 'butter' || icon === 'sandwich') {
+    return `<rect x="${x + 4}" y="${y + 18}" width="38" height="24" rx="5" fill="#fef08a" ${common}/><line x1="${x + 8}" y1="${y + 30}" x2="${x + 38}" y2="${y + 30}" stroke="#ca8a04" stroke-width="3"/>`;
+  }
+  if (icon === 'cookie' || icon === 'bar') {
+    return `<rect x="${x + 5}" y="${y + 14}" width="36" height="30" rx="8" fill="#fed7aa" ${common}/><circle cx="${x + 15}" cy="${y + 25}" r="2.5" fill="#7c2d12"/><circle cx="${x + 28}" cy="${y + 23}" r="2.5" fill="#7c2d12"/><circle cx="${x + 22}" cy="${y + 34}" r="2.5" fill="#7c2d12"/>`;
+  }
+  if (icon === 'juice' || icon === 'drink') {
+    return `<rect x="${x + 9}" y="${y + 14}" width="26" height="36" rx="4" fill="#ffedd5" ${common}/><line x1="${x + 22}" y1="${y + 14}" x2="${x + 30}" y2="${y + 4}" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/><rect x="${x + 12}" y="${y + 24}" width="20" height="22" rx="2" fill="#fdba74"/>`;
+  }
   return `<rect x="${x}" y="${y}" width="44" height="52" rx="4" fill="#e2e8f0" ${common}/>`;
 }
 
-function storeSvg(products, prices, hiddenIndex = -1) {
+function storeSvg(title, products, prices, hiddenIndex = -1) {
   const cards = products.map((product, index) => {
     const column = index % 2;
     const row = Math.floor(index / 2);
@@ -90,13 +140,13 @@ function storeSvg(products, prices, hiddenIndex = -1) {
     const note = index === hiddenIndex
       ? '<text x="' + (x + 85) + '" y="' + (y + 112) + '" font-size="14" fill="#64748b">цена закрыта</text>'
       : '';
-    return `<g><rect x="${x}" y="${y}" width="360" height="140" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>${iconSvg(product.icon, x + 20, y + 35)}<text x="${x + 85}" y="${y + 48}" font-size="21" fill="#1e293b">${product.name}</text><text x="${x + 85}" y="${y + 86}" font-size="24" font-weight="bold" fill="#0f766e">${priceText}</text>${note}</g>`;
+    return `<g><rect x="${x}" y="${y}" width="360" height="140" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>${iconSvg(product.icon, x + 20, y + 35)}<text x="${x + 85}" y="${y + 48}" font-size="20" fill="#1e293b">${product.name}</text><text x="${x + 85}" y="${y + 86}" font-size="24" font-weight="bold" fill="#0f766e">${priceText}</text>${note}</g>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 430" role="img" aria-label="Ценники в магазине"><rect width="800" height="430" fill="#ffffff"/><text x="400" y="36" text-anchor="middle" font-size="25" font-weight="bold" fill="#1e293b">Ценники в магазине</text>${cards}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 430" role="img" aria-label="${title}"><rect width="800" height="430" fill="#ffffff"/><text x="400" y="36" text-anchor="middle" font-size="25" font-weight="bold" fill="#1e293b">${title}</text>${cards}</svg>`;
 }
 
-function makeAttempt(rng, difficulty, subType) {
-  const products = rng.shuffle(PRODUCTS).slice(0, rng.int(3, 4));
+function makeAttempt(rng, difficulty, subType, theme) {
+  const products = rng.shuffle(theme.products).slice(0, rng.int(3, 4));
   const prices = products.map((product) => randomPrice(rng, product));
   const firstCount = randomQuantity(rng, difficulty);
   const secondCount = randomQuantity(rng, difficulty);
@@ -107,6 +157,7 @@ function makeAttempt(rng, difficulty, subType) {
     ? [firstCost, secondCost, total]
     : [firstCost, secondCost];
   const base = {
+    theme,
     products,
     prices,
     firstCount,
@@ -153,13 +204,18 @@ function makeAttempt(rng, difficulty, subType) {
     ...base,
     available,
     enough,
-    answer: Math.abs(available - total),
+    verdict: enough ? 'Хватит' : 'Не хватит',
+    difference: Math.abs(available - total),
+    answer: {
+      verdict: enough ? 'Хватит' : 'Не хватит',
+      difference: Math.abs(available - total),
+    },
     hiddenIndex: -1,
   };
 }
 
-function fallbackAttempt(rng, subType) {
-  const products = PRODUCTS.slice(0, 3);
+function fallbackAttempt(rng, subType, theme) {
+  const products = theme.products.slice(0, 3);
   const prices = products.map((product) => randomPrice(rng, product));
   const firstCount = 2;
   const secondCount = 2;
@@ -170,6 +226,7 @@ function fallbackAttempt(rng, subType) {
     ? [firstCost, secondCost, total]
     : [firstCost, secondCost];
   const base = {
+    theme,
     products,
     prices,
     firstCount,
@@ -188,11 +245,17 @@ function fallbackAttempt(rng, subType) {
   }
   const enough = rng.chance(0.5);
   const available = enough ? total + 20 : Math.max(0, total - 20);
+  const difference = Math.abs(available - total);
   return {
     ...base,
     available,
     enough,
-    answer: Math.abs(available - total),
+    verdict: enough ? 'Хватит' : 'Не хватит',
+    difference,
+    answer: {
+      verdict: enough ? 'Хватит' : 'Не хватит',
+      difference,
+    },
     hiddenIndex: -1,
   };
 }
@@ -206,7 +269,7 @@ function makePrompt(data, subType) {
   if (subType === 'unit_price') {
     return `Купили ${first} и ${second}. Одна штука первого товара стоит ${rubles(data.prices[0])}, а вся покупка обошлась в ${rubles(data.total)}. Цена второго товара на ценнике закрыта. Сколько стоит одна штука товара «${data.products[1].name}»?`;
   }
-  return `Купили ${first} и ${second}. У ученика есть ${rubles(data.available)}. Хватит ли этих денег? Если да, сколько останется; если нет, сколько не хватит? Впиши только сумму в рублях.`;
+  return `Купили ${first} и ${second}. У ученика есть ${rubles(data.available)}. Выбери, хватит ли денег, и запиши, на сколько рублей останется или не хватит.`;
 }
 
 function makeHints(data, subType) {
@@ -228,7 +291,7 @@ function makeHints(data, subType) {
   return [
     common,
     `Сравни общую стоимость покупки с суммой ${rubles(data.available)}.`,
-    'Если денег не хватает, найди разницу между стоимостью покупки и имеющейся суммой.',
+    'Если денег больше или столько же — выбери «Хватит», если меньше — «Не хватит», а затем найди разницу сумм.',
   ];
 }
 
@@ -253,10 +316,11 @@ function makeSolution(data, subType) {
   }
   const difference = Math.abs(data.available - data.total);
   return [
-    `1) Общая стоимость: ${data.firstCost} + ${data.secondCost} = ${data.total} ${unit(data.total)}.`,
-    `2) Денег ${data.enough ? 'хватает' : 'не хватает'}.`,
-    `3) Разница сумм: ${difference} ${unit(difference)}.`,
-    `4) Ответ: ${data.answer} ${unit(data.answer)}.`,
+    `1) Стоимость первого товара: ${data.firstCount} × ${data.prices[0]} = ${data.firstCost} ${unit(data.firstCost)}.`,
+    `2) Стоимость второго товара: ${data.secondCount} × ${data.prices[1]} = ${data.secondCost} ${unit(data.secondCost)}.`,
+    `3) Общая стоимость: ${data.firstCost} + ${data.secondCost} = ${data.total} ${unit(data.total)}.`,
+    `4) Сравниваем с суммой ${data.available} ${unit(data.available)}: денег ${data.enough ? 'хватит' : 'не хватит'}.`,
+    `5) Разница сумм: ${difference} ${unit(difference)}. Ответ: ${data.verdict}, ${difference} ${unit(difference)}.`,
   ];
 }
 
@@ -292,10 +356,19 @@ function stepsAllowPartialCredit(userAnswer, task) {
   return true;
 }
 
+function normalizeVerdict(value) {
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLocaleLowerCase('ru-RU').replace(/\s+/g, ' ');
+  if (normalized === 'хватит' || normalized === 'да' || normalized === 'хватает') return true;
+  if (normalized === 'не хватит' || normalized === 'нет' || normalized === 'не хватает') return false;
+  return null;
+}
+
 function readNumericAnswer(userAnswer) {
   if (userAnswer && typeof userAnswer === 'object' && !Array.isArray(userAnswer)) {
-    const value = userAnswer.answer ?? userAnswer.amount ?? userAnswer.change
-      ?? userAnswer.shortage ?? userAnswer.value;
+    const value = userAnswer.difference ?? userAnswer.answer ?? userAnswer.amount
+      ?? userAnswer.change ?? userAnswer.shortage ?? userAnswer.value;
     return normalizeIntegerInput(value);
   }
   return normalizeIntegerInput(userAnswer);
@@ -322,26 +395,34 @@ export default {
     const level = normalizedDifficulty(difficulty);
     const rng = createRng(seed);
     const subType = rng.pick(SUBTYPES);
+    const theme = rng.pick(PRODUCT_THEMES);
     let data = null;
     for (let attempt = 0; attempt < 80; attempt += 1) {
-      data = makeAttempt(rng, level, subType);
+      data = makeAttempt(rng, level, subType, theme);
       if (data) {
         break;
       }
     }
     if (!data) {
-      data = fallbackAttempt(rng, subType);
+      data = fallbackAttempt(rng, subType, theme);
     }
+    const fields = subType === 'budget'
+      ? [
+        { name: 'verdict', label: 'Хватит ли денег?', type: 'text', options: ['Хватит', 'Не хватит'] },
+        { name: 'difference', label: 'На сколько рублей останется / не хватит', type: 'number' },
+      ]
+      : [{ name: 'answer', label: 'Итоговый ответ в рублях', type: 'number' }];
     return attachTaskPassport({
       id: 'math_03',
       seed,
       difficulty: level,
       subType,
+      themeId: theme.id,
       promptHtml: makePrompt(data, subType),
-      visualSvg: storeSvg(data.products, data.prices, data.hiddenIndex),
+      visualSvg: storeSvg(theme.title, data.products, data.prices, data.hiddenIndex),
       inputSchema: {
         widgetType: 'step_solution',
-        fields: [{ name: 'answer', label: 'Итоговый ответ в рублях', type: 'number' }],
+        fields,
         scratchpad: true,
       },
       correctAnswer: data.answer,
@@ -359,6 +440,23 @@ export default {
   },
 
   evaluate(userAnswer, task) {
+    if (task?.subType === 'budget') {
+      const expectedVerdict = normalizeVerdict(task.correctAnswer?.verdict ?? task.enough);
+      const expectedDiff = normalizeIntegerInput(task.correctAnswer?.difference ?? task.correctAnswer);
+      const actualVerdict = userAnswer && typeof userAnswer === 'object' && !Array.isArray(userAnswer)
+        ? normalizeVerdict(userAnswer.verdict)
+        : null;
+      const actualDiff = readNumericAnswer(userAnswer);
+      const verdictMatches = actualVerdict !== null && expectedVerdict !== null && actualVerdict === expectedVerdict;
+      const diffMatches = actualDiff !== null && expectedDiff !== null && actualDiff === expectedDiff;
+      if (verdictMatches && diffMatches) {
+        return evaluation(2);
+      }
+      if (verdictMatches && stepsAllowPartialCredit(userAnswer, task)) {
+        return evaluation(1, 'Вывод «Хватит / Не хватит» и промежуточные шаги верны, но проверь разницу сумм.');
+      }
+      return evaluation(0);
+    }
     const actual = readNumericAnswer(userAnswer);
     const expected = task && normalizeIntegerInput(task.correctAnswer);
     if (actual !== null && expected !== null && actual === expected) {

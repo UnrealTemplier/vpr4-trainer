@@ -46,6 +46,7 @@ const THEMES = [
 ];
 
 const VALUE_CANDIDATES = Array.from({ length: 37 }, (_, index) => 20 + index * 5);
+const CHART_SCALE_STEPS = [10, 20, 50];
 const SCALE_STEPS = [5, 10, 20, 50, 100];
 
 function normalizedDifficulty(difficulty) {
@@ -109,13 +110,19 @@ function makeData(rng, difficulty) {
   const columnCount = rng.int(3, Math.min(4, theme.columns.length));
   const rowNames = rng.shuffle(theme.rows).slice(0, rowCount);
   const columnNames = rng.shuffle(theme.columns).slice(0, columnCount);
-  const fullMatrix = makeMatrix(rng, rowCount, columnCount);
-  let matrix = fullMatrix;
+  let matrix;
   let columns = columnNames;
+  let chartStep = null;
   if (mode === 'chart') {
+    chartStep = rng.pick(CHART_SCALE_STEPS);
+    const halfStep = chartStep / 2;
+    const candidates = Array.from({ length: 14 }, (_, index) => (index + 2) * halfStep);
+    const pickedValues = rng.shuffle(candidates).slice(0, rowCount);
+    matrix = pickedValues.map((value) => [value]);
     const selectedColumn = rng.int(0, columnCount - 1);
-    matrix = fullMatrix.map((row) => [row[selectedColumn]]);
     columns = [columnNames[selectedColumn]];
+  } else {
+    matrix = makeMatrix(rng, rowCount, columnCount);
   }
   return {
     title: theme.title,
@@ -123,6 +130,7 @@ function makeData(rng, difficulty) {
     cellUnit: theme.cellUnit,
     unit: theme.unit,
     mode,
+    chartStep,
     rows: rowNames.map((name, index) => ({ name, values: matrix[index] })),
     columns,
   };
@@ -319,10 +327,16 @@ function coordinate(value) {
   return Number(value.toFixed(2));
 }
 
+function chooseChartScale(data, maxValue) {
+  const step = data.chartStep ?? chooseScale(maxValue).step;
+  const intervals = Math.max(4, Math.ceil(maxValue / step));
+  return { step, intervals, axisMax: step * intervals };
+}
+
 function makeChartSvg(data) {
   const values = data.rows.map((row) => row.values[0]);
   const maximum = Math.max(...values);
-  const scale = chooseScale(maximum);
+  const scale = chooseChartScale(data, maximum);
   const left = 80;
   const right = 740;
   const top = 70;
@@ -332,11 +346,16 @@ function makeChartSvg(data) {
   const barWidth = Math.floor(Math.min(70, slot * 0.55));
   const yForValue = (value) => coordinate(bottom - (value / scale.axisMax) * plotHeight);
   const grid = [];
+  for (let index = 0; index < scale.intervals; index += 1) {
+    const halfValue = index * scale.step + scale.step / 2;
+    const halfY = yForValue(halfValue);
+    grid.push(`<line x1="60" y1="${halfY}" x2="740" y2="${halfY}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>`);
+  }
   for (let index = 0; index <= scale.intervals; index += 1) {
     const value = index * scale.step;
     const y = yForValue(value);
-    grid.push(`<line x1="60" y1="${y}" x2="740" y2="${y}" stroke="#cbd5e1" stroke-width="1"/>`);
-    grid.push(`<text x="50" y="${coordinate(y + 4)}" text-anchor="end" font-size="14" fill="#475569">${value}</text>`);
+    grid.push(`<line x1="60" y1="${y}" x2="740" y2="${y}" stroke="#94a3b8" stroke-width="1.2"/>`);
+    grid.push(`<text x="50" y="${coordinate(y + 5)}" text-anchor="end" font-size="14" font-weight="bold" fill="#334155">${value}</text>`);
   }
   const bars = data.rows.map((row, index) => {
     const value = row.values[0];
@@ -344,9 +363,9 @@ function makeChartSvg(data) {
     const y = yForValue(value);
     const height = coordinate(bottom - y);
     const center = coordinate(x + barWidth / 2);
-    return `<rect x="${x}" y="${y}" width="${barWidth}" height="${height}" fill="#60a5fa" stroke="#1d4ed8" stroke-width="2"/><text x="${center}" y="${coordinate(Math.max(60, y - 8))}" text-anchor="middle" font-size="14" fill="#1e293b">${value}</text><text x="${center}" y="405" text-anchor="middle" font-size="14" fill="#1e293b">${escapeHtml(row.name)}</text>`;
+    return `<rect x="${x}" y="${y}" width="${barWidth}" height="${height}" fill="#60a5fa" stroke="#1d4ed8" stroke-width="2"/><text x="${center}" y="405" text-anchor="middle" font-size="14" fill="#1e293b">${escapeHtml(row.name)}</text>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="${escapeHtml(data.title)}"><rect width="800" height="480" fill="#ffffff"/><text x="400" y="35" text-anchor="middle" font-size="24" font-weight="bold" fill="#1e293b">${escapeHtml(data.title)}</text>${grid.join('')}<line x1="60" y1="${bottom}" x2="740" y2="${bottom}" stroke="#334155" stroke-width="2"/>${bars}<text x="400" y="450" text-anchor="middle" font-size="16" fill="#334155">Цена деления: ${scale.step} ${pluralize(scale.step, data.unit)}</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="${escapeHtml(data.title)}"><rect width="800" height="480" fill="#ffffff"/><text x="400" y="35" text-anchor="middle" font-size="24" font-weight="bold" fill="#1e293b">${escapeHtml(data.title)}</text>${grid.join('')}<line x1="60" y1="${top}" x2="60" y2="${bottom}" stroke="#334155" stroke-width="2"/><line x1="60" y1="${bottom}" x2="740" y2="${bottom}" stroke="#334155" stroke-width="2"/>${bars}<text x="400" y="450" text-anchor="middle" font-size="16" fill="#334155">Цена деления: ${scale.step} ${pluralize(scale.step, data.unit)} (пунктир — половина деления)</text></svg>`;
 }
 
 function makePrompt(data, specs) {
@@ -356,11 +375,8 @@ function makePrompt(data, specs) {
   if (data.mode === 'table') {
     return `<p><b>${escapeHtml(data.title)}</b></p>${makeTableHtml(data)}${questions}`;
   }
-  const values = data.rows.map((row) => row.values[0]);
-  const minimum = Math.min(...values);
-  const maximum = Math.max(...values);
   const categories = data.rows.map((row) => quoted(row.name)).join(', ');
-  return `<p><b>${escapeHtml(data.title)}</b></p><p>На диаграмме наименьшее значение — ${unitText(minimum, data)}, наибольшее — ${unitText(maximum, data)}. Категории: ${categories}.</p>${questions}`;
+  return `<p><b>${escapeHtml(data.title)}</b></p><p>Используй столбчатую диаграмму и шкалу слева. Категории: ${categories}.</p>${questions}`;
 }
 
 function makeHints(data, specs) {
@@ -506,6 +522,12 @@ export default {
       throw new Error('Не удалось построить однозначные данные для задания №6.');
     }
     const { data, specs, answers, solutionCount } = built;
+    const rowNames = data.rows.map((row) => row.name);
+    const makeField = (name, label, answer) => (
+      typeof answer === 'number'
+        ? { name, label, type: 'number' }
+        : { name, label, type: 'text', options: rowNames }
+    );
     return attachTaskPassport({
       id: 'math_06',
       seed,
@@ -517,8 +539,8 @@ export default {
       inputSchema: {
         widgetType: 'multi_input',
         fields: [
-          { name: 'first', label: 'Ответ на 6.1', type: typeof answers[0] === 'number' ? 'number' : 'text' },
-          { name: 'second', label: 'Ответ на 6.2', type: typeof answers[1] === 'number' ? 'number' : 'text' },
+          makeField('first', 'Ответ на 6.1', answers[0]),
+          makeField('second', 'Ответ на 6.2', answers[1]),
         ],
       },
       correctAnswer: { first: answers[0], second: answers[1] },

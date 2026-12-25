@@ -229,8 +229,12 @@ test('task03: частичное оценивание для change, unit_price 
 
   const budgetTask = findSeedBySubtype(task03, 'budget');
   assert.equal(budgetTask.intermediateResults.length, 2);
-  assert.equal(task03.evaluate({ answer: budgetTask.correctAnswer + 5, steps: budgetTask.intermediateResults }, budgetTask).points, 1);
-  assert.equal(task03.evaluate({ answer: budgetTask.correctAnswer + 5, steps: [1, 2] }, budgetTask).points, 0);
+  const { verdict, difference } = budgetTask.correctAnswer;
+  const wrongVerdict = verdict === 'Хватит' ? 'Не хватит' : 'Хватит';
+  assert.equal(task03.evaluate({ verdict, difference }, budgetTask).points, 2);
+  assert.equal(task03.evaluate({ verdict, difference: difference + 5, steps: budgetTask.intermediateResults }, budgetTask).points, 1);
+  assert.equal(task03.evaluate({ verdict, difference: difference + 5, steps: [1, 2] }, budgetTask).points, 0);
+  assert.equal(task03.evaluate({ verdict: wrongVerdict, difference, steps: budgetTask.intermediateResults }, budgetTask).points, 0);
 });
 
 test('task08: intermediateResults не содержит ответ, частичный балл работает для всех подтипов', () => {

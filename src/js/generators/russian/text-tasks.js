@@ -22,7 +22,12 @@ function variantFields(variant) {
     title: variant.title,
   };
   if (variant.readingText !== undefined) {
-    fields.readingText = clone(variant.readingText);
+    const readingText = clone(variant.readingText);
+    if (readingText && typeof readingText === 'object' && !Array.isArray(readingText)
+      && !readingText.title && variant.title) {
+      readingText.title = variant.title;
+    }
+    fields.readingText = readingText;
   }
   return fields;
 }

@@ -28,7 +28,12 @@ function variantFields(variant) {
     title: variant.title,
   };
   if (variant.readingText !== undefined) {
-    fields.readingText = clone(variant.readingText);
+    const readingText = clone(variant.readingText);
+    if (readingText && typeof readingText === 'object' && !Array.isArray(readingText)
+      && !readingText.title && variant.title) {
+      readingText.title = variant.title;
+    }
+    fields.readingText = readingText;
   }
   return fields;
 }
@@ -88,11 +93,14 @@ function evaluateLexical(userAnswer, task) {
 }
 
 function normalizeMorphemes(values) {
-  if (!Array.isArray(values)) {
+  const source = values && !Array.isArray(values) && typeof values === 'object'
+    ? values.morphemes
+    : values;
+  if (!Array.isArray(source)) {
     return null;
   }
   const result = [];
-  for (const value of values) {
+  for (const value of source) {
     if (!value || typeof value !== 'object' || typeof value.type !== 'string' || typeof value.text !== 'string') {
       return null;
     }
@@ -100,7 +108,11 @@ function normalizeMorphemes(values) {
     if (!MORPHEME_TYPES.has(type)) {
       return null;
     }
-    result.push({ type, text: normalizeText(value.text) });
+    const text = normalizeText(value.text);
+    if (type !== 'ending' && text.length === 0) {
+      return null;
+    }
+    result.push({ type, text });
   }
   return result;
 }
@@ -123,7 +135,7 @@ function morphemeEqual(first, second) {
   return first.type === second.type && first.text === second.text;
 }
 
-function morphemeEditDistance(first, second) {
+export function morphemeEditDistance(first, second) {
   const rows = first.length + 1;
   const cols = second.length + 1;
   const dp = Array.from({ length: rows }, () => new Array(cols).fill(0));
@@ -142,16 +154,26 @@ function morphemeEditDistance(first, second) {
   return dp[first.length][second.length];
 }
 
-function evaluateMorphemes(userAnswer, task) {
-  const actual = normalizeMorphemes(userAnswer);
+export function scoreMorphemeAnswer(actualValue, expectedValue, alternatives = []) {
+  const actual = normalizeMorphemes(actualValue);
   if (!actual) {
-    return makeEvaluation(0, 2, 'Ответ неверный. Разбей слово на морфемы и укажи их тип.');
+    return {
+      points: 0,
+      maxPoints: 2,
+      isFullCorrect: false,
+      feedback: 'Ответ неверный. Проверь типы и границы морфем.',
+    };
   }
-  const expectedVariants = [task?.correctAnswer, ...(Array.isArray(task?.alternatives) ? task.alternatives : [])]
+  const expectedVariants = [expectedValue, ...(Array.isArray(alternatives) ? alternatives : [])]
     .map((variant) => normalizeMorphemes(variant))
     .filter(Boolean);
   if (expectedVariants.some((expected) => sameMorphemes(actual, expected))) {
-    return makeEvaluation(2, 2, 'Ответ верный: состав слова разобран правильно.');
+    return {
+      points: 2,
+      maxPoints: 2,
+      isFullCorrect: true,
+      feedback: 'Ответ верный: состав слова разобран правильно.',
+    };
   }
   const actualRoot = singleRoot(actual);
   const partial = actualRoot !== null && expectedVariants.some((expected) => {
@@ -160,9 +182,19 @@ function evaluateMorphemes(userAnswer, task) {
       && actualRoot.text === expectedRoot.text
       && morphemeEditDistance(actual, expected) <= 1;
   });
-  return makeEvaluation(partial ? 1 : 0, 2, partial
-    ? 'Частично верно: корень совпадает, но одна морфема требует исправления.'
-    : 'Ответ неверный. Сверь корень и остальные морфемы с эталоном.');
+  return {
+    points: partial ? 1 : 0,
+    maxPoints: 2,
+    isFullCorrect: false,
+    feedback: partial
+      ? 'Частично верно: корень совпадает, но одна морфема требует исправления.'
+      : 'Ответ неверный. Сверь корень и остальные морфемы с эталоном.',
+  };
+}
+
+function evaluateMorphemes(userAnswer, task) {
+  const scored = scoreMorphemeAnswer(userAnswer, task?.correctAnswer, task?.alternatives);
+  return makeEvaluation(scored.points, 2, scored.feedback);
 }
 
 export const rus04Generator = {

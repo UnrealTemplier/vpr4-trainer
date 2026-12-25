@@ -308,7 +308,7 @@ export function renderTrainer(container, context) {
       task,
       tasks: [task],
       readingText: task.readingText,
-      title: generator.meta.title,
+      title: task.readingText?.title ?? task.title ?? generator.meta.title,
       highlights,
       onHighlightsChange: (next) => {
         highlights = [...next];

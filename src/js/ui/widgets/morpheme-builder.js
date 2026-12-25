@@ -1,3 +1,10 @@
+import {
+  morphemeEditDistance,
+  scoreMorphemeAnswer,
+} from '../../generators/russian/drill-tasks.js';
+
+export { morphemeEditDistance };
+
 export const MORPHEME_TYPES = Object.freeze(['prefix', 'root', 'suffix', 'ending']);
 
 export const MORPHEME_LABELS = Object.freeze({
@@ -118,64 +125,10 @@ export function rangesToMorphemes(word, ranges) {
   return result;
 }
 
-function sameMorphemes(first, second) {
-  return first.length === second.length && first.every((morpheme, index) => (
-    morpheme.type === second[index].type && scoreText(morpheme.text) === scoreText(second[index].text)
-  ));
-}
-
-function singleRoot(morphemes) {
-  const roots = morphemes.filter((morpheme) => morpheme.type === 'root');
-  return roots.length === 1 ? roots[0] : null;
-}
-
-function nonRootDifference(first, second) {
-  const firstRest = first.filter((morpheme) => morpheme.type !== 'root');
-  const secondRest = second.filter((morpheme) => morpheme.type !== 'root');
-  let difference = Math.abs(firstRest.length - secondRest.length);
-  const commonLength = Math.min(firstRest.length, secondRest.length);
-  for (let index = 0; index < commonLength; index += 1) {
-    if (firstRest[index].type !== secondRest[index].type
-      || scoreText(firstRest[index].text) !== scoreText(secondRest[index].text)) difference += 1;
-  }
-  return difference;
-}
-
 /** Повторяет правила оценивания адаптера rus_11, включая альтернативные разборы. */
 export function scoreMorphemeAnswers(actualValue, expectedValue, alternatives = []) {
-  let actual;
-  let variants;
-  try {
-    actual = normalizeMorphemes(actualValue);
-    variants = [expectedValue, ...(Array.isArray(alternatives) ? alternatives : [])]
-      .map((variant) => normalizeMorphemes(variant));
-  } catch {
-    return {
-      points: 0,
-      isFullCorrect: false,
-      feedback: 'Ответ неверный. Проверь типы и границы морфем.',
-    };
-  }
-  if (variants.some((expected) => sameMorphemes(actual, expected))) {
-    return {
-      points: 2,
-      isFullCorrect: true,
-      feedback: 'Ответ верный: состав слова разобран правильно.',
-    };
-  }
-  const actualRoot = singleRoot(actual);
-  const partial = actualRoot !== null && variants.some((expected) => {
-    const expectedRoot = singleRoot(expected);
-    return expectedRoot !== null && scoreText(actualRoot.text) === scoreText(expectedRoot.text)
-      && nonRootDifference(actual, expected) <= 1;
-  });
-  return {
-    points: partial ? 1 : 0,
-    isFullCorrect: false,
-    feedback: partial
-      ? 'Частично верно: корень совпадает, но одна морфема требует исправления.'
-      : 'Ответ неверный. Сверь корень и остальные морфемы с эталоном.',
-  };
+  const { points, isFullCorrect, feedback } = scoreMorphemeAnswer(actualValue, expectedValue, alternatives);
+  return { points, isFullCorrect, feedback };
 }
 
 function rangeContains(range, index) {
@@ -306,8 +259,11 @@ export class MorphemeBuilder {
     const area = makeElement(this.document, 'div', 'morpheme-builder__word-area');
     const hasZero = this.ranges.some((range) => range.zero);
     const totalWidth = this.word.length * LETTER_WIDTH + (hasZero ? 40 : 0);
-    area.style.width = `${totalWidth}px`;
+    area.style.maxWidth = `${totalWidth}px`;
     const letters = makeElement(this.document, 'div', 'morpheme-builder__letters');
+    letters.style.gridTemplateColumns = hasZero
+      ? `repeat(${this.word.length}, minmax(34px, 1fr)) minmax(24px, 0.6667fr)`
+      : `repeat(${this.word.length}, minmax(34px, 1fr))`;
     for (let index = 0; index < this.word.length; index += 1) {
       const letter = makeElement(this.document, 'button', 'morpheme-builder__letter', this.word[index]);
       letter.type = 'button';
@@ -318,6 +274,12 @@ export class MorphemeBuilder {
       if (this.preview && rangeContains(this.preview, index)) letter.classList.add('morpheme-builder__letter--preview');
       letters.append(letter);
     }
+    if (hasZero) {
+      const zeroSlot = makeElement(this.document, 'span', 'morpheme-builder__zero-slot');
+      zeroSlot.setAttribute('aria-label', 'Нулевое окончание');
+      zeroSlot.append(makeElement(this.document, 'span', 'morpheme-builder__zero-mark', '∅'));
+      letters.append(zeroSlot);
+    }
     area.append(letters, this.renderSvg(this.ranges, false));
     return area;
   }
@@ -327,21 +289,12 @@ export class MorphemeBuilder {
     const svgWidth = this.word.length * LETTER_WIDTH + (hasZero ? 40 : 0);
     const svg = svgElement(this.document, 'svg', {
       viewBox: `0 0 ${svgWidth} ${WORD_HEIGHT}`,
-      width: svgWidth,
-      height: WORD_HEIGHT,
+      preserveAspectRatio: 'none',
       class: `morpheme-builder__svg${reference ? ' morpheme-builder__svg--reference' : ''}`,
       'aria-hidden': 'true',
     });
     for (const range of ranges) {
       if (range.zero) {
-        const zero = svgElement(this.document, 'text', {
-          x: this.word.length * LETTER_WIDTH + 20,
-          y: 66,
-          'text-anchor': 'middle',
-          class: 'morpheme-builder__zero-mark',
-        });
-        zero.textContent = '∅';
-        svg.append(zero);
         continue;
       }
       const x1 = range.start * LETTER_WIDTH + 5;

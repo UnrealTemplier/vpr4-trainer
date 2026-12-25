@@ -73,9 +73,9 @@
 ## Статус проекта (обновляется агентом после каждого шага)
 
 - **Текущий этап:** Этап 2.5 (Укрепление фундамента, закрытие всех замечаний аудита и подготовка к мультипредметности)
-- **Выполнено шагов:** 7 / 12
-- **Следующий шаг к выполнению:** Шаг 8
-- **Последний коммит этапа 2.5:** `stage-2.5/step-7` (доработка плеера диктанта, проверщика и отчёта)
+- **Выполнено шагов:** 8 / 12
+- **Следующий шаг к выполнению:** Шаг 9
+- **Последний коммит этапа 2.5:** `stage-2.5/step-8` (исправление виджетов русского языка и расширяемый реестр)
 
 ---
 
@@ -398,7 +398,7 @@ node src/qa-cli.mjs
 
 ---
 
-### [ ] Шаг 8: Русский язык — исправление всех виджетов и расширяемый реестр `input-renderer.js`
+### [x] Шаг 8: Русский язык — исправление всех виджетов и расширяемый реестр `input-renderer.js`
 
 **Проблемы, которые решает шаг:**
 1. `sentence-markup.js:228-237` + `widgets.css:1625-1665`: на вкладке «Части речи» активное слово имеет только `aria-pressed="true"` без визуального стиля; на вкладке «Главные члены» повторный клик по слову не снимает назначенную роль.
@@ -413,26 +413,26 @@ node src/qa-cli.mjs
 - Создать/обновить: `src/tests/stage25-widgets.test.mjs`.
 
 **Подробный план действий:**
-- [ ] **`sentence-markup.js` + `widgets.css`:**
+- [x] **`sentence-markup.js` + `widgets.css`:**
   - Добавить заметную визуальную рамку, фон и индикатор для выбранного слова `[aria-pressed="true"]` на вкладке «Части речи».
   - На вкладке «Главные члены» при клике по слову, которому уже назначена текущая выбранная роль (`subject` или `predicate`), снимать эту роль (toggle).
-- [ ] **`morpheme-builder.js` + `drill-tasks.js` + `widgets.css`:**
+- [x] **`morpheme-builder.js` + `drill-tasks.js` + `widgets.css`:**
   - Вынести единую функцию `morphemeEditDistance` / `scoreMorphemeAnswer` и использовать её и в `drill-tasks.js`, и в `morpheme-builder.js` (`scoreMorphemeAnswers`), чтобы боевой оценщик и QA-песочница давали 100% одинаковый балл.
   - Сделать размер ячеек букв гибким (`clamp(36px, ...)` / масштабируемый `viewBox` в SVG-слое), чтобы слова из 12+ букв с нулевым окончанием комфортно помещались в правой колонке на `1280px` без горизонтального скролла.
-- [ ] **`stress-picker.js`:**
+- [x] **`stress-picker.js`:**
   - При `showCheckButton: false` выводить инструкцию «Выбери ударную гласную в каждом слове» (без упоминания скрытой кнопки «Проверить»).
   - В `showSolution()` вычислять `this.result = scoreStressAnswers(...)` по текущему `this.value`, чтобы неверно выбранные гласные стабильно подсвечивались `.stress-picker__letter--wrong`.
-- [ ] **`rubric-checker.js`:**
+- [x] **`rubric-checker.js`:**
   - В режиме тренировки убрать дублирующую кнопку «Готово» рядом с «Самопроверка по критериям» (оставить одну понятную кнопку или синхронизировать с внешней кнопкой проверки `trainer.js`).
   - В режиме экзамена (`mode === 'exam'`) убрать внутреннюю кнопку «Готово» и вводящую в заблуждение подпись о «нажатии Готово» — выводить короткий статус «Ответ сохраняется автоматически и будет отправлен родителю после сдачи работы».
-- [ ] **`text-reader.js` + `trainer.js` + `russian-exam.js`:**
+- [x] **`text-reader.js` + `trainer.js` + `russian-exam.js`:**
   - Если в `TextReader` передано `<= 1` задания, не рендерить лишнюю панель вкладок навигации.
   - Передавать в `TextReader` настоящий заголовок текста (`task.readingText?.title`), а не `task.title` темы задания (проверить `exam-builder.js`, чтобы `readingText.title` не перезаписывался).
   - В `russian-exam.js`: проверять наличие `Boolean(currentTask.readingText)` и для `rus_15` (пословица, не связанная с рассказом) не рендерить левую колонку с рассказом!
-- [ ] **Реестр виджетов и форматеров (`input-renderer.js`, `shared.js`):**
+- [x] **Реестр виджетов и форматеров (`input-renderer.js`, `shared.js`):**
   - В `input-renderer.js` ввести `registerWidgetFactory(widgetType, factory)` и перенести все 12 русских + математические специальные виджеты в `Map`-реестр (сохранив все прежние экспорты и поведение).
   - В `shared.js` ввести `registerAnswerFormatter(predicateOrType, formatter)` вместо монолитного `formatRussianAnswer`.
-- [ ] Добавить тесты `src/tests/stage25-widgets.test.mjs` на все 6 пунктов.
+- [x] Добавить тесты `src/tests/stage25-widgets.test.mjs` на все 6 пунктов.
 
 **Проверка Шага 8:**
 ```bash
@@ -720,3 +720,15 @@ git diff --check
 - **Тесты**: создан `src/tests/stage25-dictation.test.mjs` (6 новых тестов).
 - Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **116/116 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
 - **Заметка для Шага 8:** исправить виджеты (`sentence-markup.js`, `morpheme-builder.js` + `drill-tasks.js`, `stress-picker.js`, `rubric-checker.js`, `text-reader.js`) и ввести расширяемый реестр виджетов и форматеров в `input-renderer.js` и `shared.js`.
+
+### Шаг 8 — выполнен (26.12.2026)
+
+- **`src/js/ui/widgets/sentence-markup.js` + `src/css/widgets.css`**: на вкладке «Части речи» активному слову добавляется класс `sentence-markup__word--active` (с рамкой, фоном и кольцом фокуса в CSS); на вкладке «Главные члены» повторный клик по слову снимает уже назначенную роль (`subject` / `predicate` → `none`).
+- **`src/js/generators/russian/drill-tasks.js` + `src/js/ui/widgets/morpheme-builder.js` + `src/css/widgets.css`**: экспортированы единые `morphemeEditDistance()` и `scoreMorphemeAnswer()`, на которые переведены и `rus11Generator.evaluate`, и `scoreMorphemeAnswers()`. В конструкторе морфем убрана жёсткая ширина `style.width`, добавлены гибкая сетка `grid-template-columns`, адаптивные ячейки (`min-width: 34px`, `clamp`), `preserveAspectRatio="none"` у SVG и отдельный `.morpheme-builder__zero-slot` для `∅`.
+- **`src/js/ui/widgets/stress-picker.js`**: при `showCheckButton: false` выводится текст «Выбери ударную гласную в каждом слове.» без упоминания кнопки «Проверить»; в `showSolution()` вычисляется `this.result = scoreStressAnswers(...)` для подсветки ошибок `.stress-picker__letter--wrong`.
+- **`src/js/ui/widgets/rubric-checker.js`**: в режиме тренировки убрана дублирующая кнопка «Готово» рядом с «Самопроверка по критериям»; в режиме экзамена убрана кнопка «Готово» и обновлён текст `.rubric-checker__exam-note`.
+- **`src/js/ui/widgets/text-reader.js` + `text-tasks.js` + `drill-tasks.js` + `trainer.js` + `russian-exam.js`**: в `variantFields()` копируется `readingText.title = variant.title` (если не задан); `TextReader` не рендерит `.text-reader__task-nav` при `<= 1` задании и берёт заголовок из `readingText.title`; в `russian-exam.js` панель чтения скрывается для `rus_15`.
+- **`src/js/ui/widgets/input-renderer.js` + `src/js/ui/views/shared.js`**: добавлены расширяемые реестры `registerWidgetFactory`/`unregisterWidgetFactory`/`hasWidgetFactory`/`getWidgetFactory`/`getRegisteredWidgetTypes` (перенесены все 11 специальных русских виджетов) и `registerAnswerFormatter`/`unregisterAnswerFormatter` (перенесены все 12 русских форматеров).
+- **Тесты**: создан `src/tests/stage25-widgets.test.mjs` (6 новых тестов).
+- Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **122/122 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK.
+- **Заметка для Шага 9:** обобщённые маршруты (`#/exam/:subject`), умная кнопка «Пробный ВПР», повтор загрузки банков, декларативные флаги и единый конвейер `rus_01`/антиповтор в `trainer.js`, выбор непройденного варианта и вынос общего каркаса экзаменов в `exam-shared.js`.

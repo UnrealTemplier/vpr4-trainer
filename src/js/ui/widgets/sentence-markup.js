@@ -229,17 +229,18 @@ export class SentenceMarkup {
     }
     words.forEach((word, index) => {
       const selected = this.mode === 'homogeneous' && this.wordIndices.includes(index);
+      const isPosActive = this.mode === 'parse' && this.activeTab === 'pos' && this.activeWordIndex === index;
       const role = this.mode === 'parse' ? this.roles[index] : 'none';
       const part = this.mode === 'parse' ? this.pos[index] : '';
       const button = makeElement(
         this.document,
         'button',
-        `sentence-markup__word${selected ? ' sentence-markup__word--selected' : ''}${role !== 'none' ? ` sentence-markup__word--${role}` : ''}`,
+        `sentence-markup__word${selected ? ' sentence-markup__word--selected' : ''}${isPosActive ? ' sentence-markup__word--active' : ''}${role !== 'none' ? ` sentence-markup__word--${role}` : ''}`,
       );
       button.type = 'button';
       button.dataset.wordIndex = String(index);
       button.disabled = this.disabled;
-      button.setAttribute('aria-pressed', String(selected || (this.mode === 'parse' && this.activeWordIndex === index)));
+      button.setAttribute('aria-pressed', String(selected || isPosActive));
       button.setAttribute('aria-label', `Слово ${index + 1}: ${word}`);
       if (this.mode === 'parse') {
         if (part) button.append(makeElement(this.document, 'span', 'sentence-markup__pos-tag', part));
@@ -414,7 +415,9 @@ export class SentenceMarkup {
         else this.wordIndices.push(index);
         this.wordIndices.sort((first, second) => first - second);
       } else if (this.activeTab === 'roles') {
-        this.roles[index] = this.activeRole;
+        this.roles[index] = this.activeRole === 'none'
+          ? 'none'
+          : (this.roles[index] === this.activeRole ? 'none' : this.activeRole);
       } else {
         this.activeWordIndex = index;
       }

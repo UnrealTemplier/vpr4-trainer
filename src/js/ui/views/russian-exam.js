@@ -702,14 +702,15 @@ export function renderRussianExam(container, context) {
     const savedAnswer = session.answers[currentTask.taskId];
     if (savedAnswer !== null && savedAnswer !== undefined) inputRenderer.setValue(savedAnswer);
 
-    const hasReadingPanel = part === 'part2' && currentTask.number >= 6 && Boolean(currentTask.readingText);
+    const hasReadingPanel = part === 'part2' && currentTask.number >= 6
+      && currentTask.taskId !== 'rus_15' && Boolean(currentTask.readingText);
     if (hasReadingPanel) {
       const readerHost = createElement(document, 'div', 'exam-reading');
       textReader = createTextReader(readerHost, {
         task: currentTask,
         tasks: [currentTask],
         readingText: currentTask.readingText,
-        title: currentTask.title,
+        title: currentTask.readingText?.title ?? currentTask.task?.title ?? currentTask.title,
         highlights: session.highlights,
         onHighlightsChange: (next) => {
           session.highlights = [...next];

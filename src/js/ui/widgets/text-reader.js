@@ -197,7 +197,12 @@ export class TextReader {
     panel.setAttribute('aria-label', 'Текст для чтения');
     const header = makeElement(this.document, 'div', 'text-reader__text-header');
     header.append(
-      makeElement(this.document, 'h2', 'text-reader__title', this.options.title ?? this.task?.title ?? 'Текст для чтения'),
+      makeElement(
+        this.document,
+        'h2',
+        'text-reader__title',
+        this.options.title ?? this.options.readingText?.title ?? this.task?.readingText?.title ?? this.task?.title ?? 'Текст для чтения',
+      ),
       makeElement(this.document, 'p', 'text-reader__instruction', 'Нажми «Выделить» возле важного предложения. Выделение сохранится до конца сессии.'),
     );
     panel.append(header);
@@ -236,7 +241,7 @@ export class TextReader {
     const panel = makeElement(this.document, 'section', 'text-reader__tasks-panel');
     panel.setAttribute('aria-label', 'Задания к тексту');
     panel.append(makeElement(this.document, 'h2', 'text-reader__tasks-title', 'Задания'));
-    if (this.tasks.length > 0) {
+    if (this.tasks.length > 1) {
       const navigation = makeElement(this.document, 'nav', 'text-reader__task-nav');
       navigation.setAttribute('aria-label', 'Выбор задания');
       for (const task of this.tasks) {

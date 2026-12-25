@@ -223,16 +223,28 @@ export class RubricChecker {
     }
 
     const actions = makeElement(this.document, 'div', 'rubric-checker__actions');
-    actions.append(this.makeButton('complete', 'Готово', 'primary-button'));
-    if (this.options.showParentButton !== false) {
-      actions.append(this.makeButton('parent', 'Отправить в Кабинет родителя', 'secondary-button'));
-    }
-    if (this.mode !== 'exam' && this.options.selfCheck !== false && this.sampleAnswer) {
-      actions.append(this.makeButton('self-check', 'Самопроверка по критериям', 'secondary-button'));
-    }
-    section.append(actions);
     if (this.mode === 'exam') {
-      section.append(makeElement(this.document, 'p', 'rubric-checker__exam-note', 'Ответ сохраняется автоматически и отправляется на проверку родителю после нажатия «Готово».'));
+      if (this.options.showParentButton !== false) {
+        actions.append(this.makeButton('parent', 'Отправить в Кабинет родителя', 'secondary-button'));
+      }
+      if (actions.childNodes.length > 0) section.append(actions);
+      section.append(makeElement(
+        this.document,
+        'p',
+        'rubric-checker__exam-note',
+        'Ответ сохраняется автоматически и будет отправлен родителю после сдачи работы.',
+      ));
+    } else {
+      const hasSelfCheck = this.options.selfCheck !== false && Boolean(this.sampleAnswer);
+      if (hasSelfCheck) {
+        actions.append(this.makeButton('self-check', 'Самопроверка по критериям', 'primary-button'));
+      } else {
+        actions.append(this.makeButton('complete', 'Готово', 'primary-button'));
+      }
+      if (this.options.showParentButton !== false) {
+        actions.append(this.makeButton('parent', 'Отправить в Кабинет родителя', 'secondary-button'));
+      }
+      section.append(actions);
     }
     this.root.replaceChildren(section);
   }

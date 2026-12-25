@@ -10,7 +10,63 @@ import {
   RUSSIAN_WIDGET_TYPES,
 } from './russian-fields.js';
 
-const SPECIAL_RUSSIAN_TYPES = new Set(RUSSIAN_WIDGET_TYPES.filter((type) => type !== 'lexical_input'));
+const WIDGET_FACTORIES = new Map();
+
+/** Регистрирует фабрику кастомного виджета по widgetType. */
+export function registerWidgetFactory(widgetType, factory) {
+  if (typeof widgetType !== 'string' || !widgetType.trim()) {
+    throw new TypeError('Тип виджета должен быть непустой строкой.');
+  }
+  if (typeof factory !== 'function') {
+    throw new TypeError(`Фабрика для виджета «${widgetType}» должна быть функцией.`);
+  }
+  WIDGET_FACTORIES.set(widgetType.trim(), factory);
+  return factory;
+}
+
+export function unregisterWidgetFactory(widgetType) {
+  return WIDGET_FACTORIES.delete(String(widgetType ?? '').trim());
+}
+
+export function hasWidgetFactory(widgetType) {
+  return WIDGET_FACTORIES.has(String(widgetType ?? '').trim());
+}
+
+export function getWidgetFactory(widgetType) {
+  return WIDGET_FACTORIES.get(String(widgetType ?? '').trim()) ?? null;
+}
+
+export function getRegisteredWidgetTypes() {
+  return [...WIDGET_FACTORIES.keys()];
+}
+
+// Регистрация встроенных специальных виджетов русского языка.
+registerWidgetFactory('dictation_notebook', (host, options, content) => createDictationPlayer(host, {
+  ...options,
+  dictation: content?.dictation,
+  audioFile: content?.audioFile,
+}));
+registerWidgetFactory('sentence_homogeneous', (host, options) => createSentenceMarkup(host, options));
+registerWidgetFactory('sentence_parse', (host, options) => createSentenceMarkup(host, options));
+registerWidgetFactory('stress_picker', (host, options, content) => createStressPicker(host, {
+  ...options,
+  words: content?.words,
+  correctAnswer: content?.correctAnswer,
+}));
+registerWidgetFactory('word_picker', (host, options) => createWordPicker(host, options));
+registerWidgetFactory('rubric_text', (host, options) => createRubricChecker(host, { ...options, plan: false }));
+registerWidgetFactory('rubric_plan', (host, options) => createRubricChecker(host, { ...options, plan: true }));
+registerWidgetFactory('morpheme_builder', (host, options, content) => createMorphemeBuilder(host, {
+  ...options,
+  word: content?.targetWord ?? content?.word,
+  correctAnswer: content?.correctAnswer ?? content?.morphemes,
+  alternatives: content?.alternatives,
+}));
+registerWidgetFactory('morphology_noun', (host, options) => createMorphologyInput(host, { ...options, kind: 'noun' }));
+registerWidgetFactory('morphology_adj', (host, options) => createMorphologyInput(host, { ...options, kind: 'adj' }));
+registerWidgetFactory('morphology_verb', (host, options) => createMorphologyInput(host, { ...options, kind: 'verb' }));
+
+export { RUSSIAN_WIDGET_TYPES };
 
 function isObject(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -114,7 +170,7 @@ export class InputRenderer {
     this.root = this.document.createElement('div');
     this.root.className = `input-renderer input-renderer--${this.type}`;
     this.container.append(this.root);
-    if (SPECIAL_RUSSIAN_TYPES.has(this.type)) {
+    if (hasWidgetFactory(this.type)) {
       this.renderSpecialWidget();
       return;
     }
@@ -151,54 +207,24 @@ export class InputRenderer {
         if (typeof this.options.onChange === 'function') this.options.onChange(value);
       },
     };
-    let widget;
-    if (this.type === 'dictation_notebook') {
-      widget = createDictationPlayer(host, {
-        ...options,
-        dictation: content?.dictation,
-        audioFile: content?.audioFile,
+    const factory = getWidgetFactory(this.type);
+    if (!factory) {
+      throw new TypeError(`Для типа ${this.type} не найден специализированный виджет.`);
+    }
+    const widget = factory(host, {
+      ...options,
+      ...(this.type === 'dictation_notebook' ? {
         onComplete: (value) => {
           if (typeof this.options.onComplete === 'function') this.options.onComplete(value);
           if (typeof this.options.onChange === 'function') this.options.onChange(this.getValue());
         },
-      });
-      this.specialWidget = widget;
-      if (initial !== undefined && initial !== null && typeof widget.setValue === 'function') {
-        widget.setValue(initial, { silent: true });
-      }
-      return;
-    }
-    if (this.type === 'sentence_homogeneous' || this.type === 'sentence_parse') {
-      widget = createSentenceMarkup(host, options);
-    } else if (this.type === 'stress_picker') {
-      widget = createStressPicker(host, {
-        ...options,
-        words: content?.words,
-        correctAnswer: content?.correctAnswer,
-      });
-    } else if (this.type === 'word_picker') {
-      widget = createWordPicker(host, options);
-    } else if (this.type === 'rubric_text' || this.type === 'rubric_plan') {
-      widget = createRubricChecker(host, {
-        ...options,
-        plan: this.type === 'rubric_plan',
-      });
-    } else if (this.type === 'morpheme_builder') {
-      widget = createMorphemeBuilder(host, {
-        ...options,
-        word: content?.targetWord ?? content?.word,
-        correctAnswer: content?.correctAnswer ?? content?.morphemes,
-        alternatives: content?.alternatives,
-      });
-    } else if (this.type === 'morphology_noun' || this.type === 'morphology_adj' || this.type === 'morphology_verb') {
-      widget = createMorphologyInput(host, {
-        ...options,
-        kind: this.type === 'morphology_noun' ? 'noun' : this.type === 'morphology_adj' ? 'adj' : 'verb',
-      });
-    } else {
-      throw new TypeError(`Для типа ${this.type} не найден специализированный виджет.`);
-    }
+      } : {}),
+    }, content, this);
     this.specialWidget = widget;
+    if (this.type === 'dictation_notebook' && initial !== undefined && initial !== null
+      && typeof widget?.setValue === 'function') {
+      widget.setValue(initial, { silent: true });
+    }
   }
 
   renderChoiceCardsField(field, index) {

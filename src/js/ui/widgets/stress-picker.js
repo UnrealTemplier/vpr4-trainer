@@ -155,7 +155,10 @@ export class StressPicker {
         makeElement(this.document, 'p', '', this.result.feedback),
       );
     } else {
-      result.append(makeElement(this.document, 'p', 'stress-picker__empty', 'Выбери по одной гласной в каждом слове, затем нажми «Проверить».'));
+      const hintText = this.options.showCheckButton === false
+        ? 'Выбери ударную гласную в каждом слове.'
+        : 'Выбери по одной гласной в каждом слове, затем нажми «Проверить».';
+      result.append(makeElement(this.document, 'p', 'stress-picker__empty', hintText));
     }
 
     const hints = makeElement(this.document, 'section', 'stress-picker__hints');
@@ -310,6 +313,7 @@ export class StressPicker {
   }
 
   showSolution() {
+    this.result = scoreStressAnswers(this.selections, this.expected);
     this.revealed = true;
     this.referenceVisible = true;
     this.hintsVisible = true;

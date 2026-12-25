@@ -109,70 +109,120 @@ function formatRubricAnswer(value) {
   return parts.length > 0 ? parts.join('; ') : 'Ответ не заполнен';
 }
 
-function formatRussianAnswer(value, widgetType, task) {
-  if (widgetType === 'dictation_notebook') {
-    return value?.completed === true || value?.dictationDone === true
-      ? 'Диктант записан в тетради'
-      : 'Диктант не завершён';
+const ANSWER_FORMATTERS = [];
+
+/** Регистрирует форматер ответа по строковому widgetType или функции-предикату. */
+export function registerAnswerFormatter(predicateOrType, formatter) {
+  if (typeof formatter !== 'function') {
+    throw new TypeError('Форматер ответа должен быть функцией.');
   }
-  if (widgetType === 'sentence_homogeneous') {
-    const indices = Array.isArray(value?.wordIndices) ? value.wordIndices : [];
-    const sentences = Array.isArray(task?.dictation?.sentences) ? task.dictation.sentences : [];
-    const chosenSentence = Number.isInteger(value?.sentenceIndex)
-      ? sentences.find((sentence) => sentence?.index === value.sentenceIndex)
-      : null;
-    const words = chosenSentence?.text
-      ? (chosenSentence.text.match(/[А-ЯЁа-яё]+(?:-[А-ЯЁа-яё]+)*/g) ?? [])
-      : (Array.isArray(task?.words) ? task.words : []);
-    const selected = indices.map((index) => words[index]).filter(Boolean);
-    return `Предложение №${value?.sentenceIndex ?? 'не указано'}; однородные слова: ${selected.length > 0 ? selected.join(', ') : 'не указаны'}`;
+  if (typeof predicateOrType === 'string') {
+    const type = predicateOrType.trim();
+    if (!type) throw new TypeError('Тип ответа для форматера должен быть непустой строкой.');
+    const existing = ANSWER_FORMATTERS.findIndex((entry) => entry.key === type);
+    const entry = {
+      key: type,
+      match: (_value, widgetType) => widgetType === type,
+      formatter,
+    };
+    if (existing >= 0) ANSWER_FORMATTERS[existing] = entry;
+    else ANSWER_FORMATTERS.push(entry);
+    return entry;
   }
-  if (widgetType === 'sentence_parse') {
-    const tokens = Array.isArray(task?.tokens) ? task.tokens : [];
-    const roles = Array.isArray(value?.roles) ? value.roles : [];
-    const partsOfSpeech = Array.isArray(value?.pos) ? value.pos : [];
-    const roleLabels = { subject: 'подлежащее', predicate: 'сказуемое', none: 'не главный член' };
-    if (tokens.length > 0) {
-      return tokens.map((token, index) => {
-        const role = roleLabels[roles[index]] ?? roles[index] ?? 'роль не указана';
-        const part = partsOfSpeech[index] ? `, ${partsOfSpeech[index]}` : '';
-        return `${token.text}: ${role}${part}`;
-      }).join('; ');
-    }
-    return `Главные члены: ${roles.join(', ') || 'не указаны'}; части речи: ${partsOfSpeech.join(', ') || 'не указаны'}`;
+  if (typeof predicateOrType === 'function') {
+    const existing = ANSWER_FORMATTERS.findIndex((entry) => entry.key === predicateOrType);
+    const entry = {
+      key: predicateOrType,
+      match: predicateOrType,
+      formatter,
+    };
+    if (existing >= 0) ANSWER_FORMATTERS[existing] = entry;
+    else ANSWER_FORMATTERS.push(entry);
+    return entry;
   }
-  if (widgetType === 'stress_picker') {
-    const indices = Array.isArray(value) ? value : (value?.answers ?? []);
-    const words = Array.isArray(task?.words) ? task.words : [];
-    const selected = indices.map((index, wordIndex) => {
-      const word = words[wordIndex];
-      if (!word || !Number.isInteger(index) || index < 0) return null;
-      return `${word.word} (${word.word[index] ?? 'гласная не указана'})`;
-    }).filter(Boolean);
-    return selected.length > 0 ? `Ударения: ${selected.join('; ')}` : 'Ударения не расставлены';
-  }
-  if (widgetType === 'word_picker') {
-    const word = typeof value === 'object' ? value?.word : value;
-    return word ? `Выбрано слово «${word}»` : 'Слово не выбрано';
-  }
-  if (widgetType === 'rubric_text' || widgetType === 'rubric_plan') return formatRubricAnswer(value);
-  if (widgetType === 'lexical_input') return value ? `Слово: «${value}»` : 'Слово не введено';
-  if (widgetType === 'morpheme_builder') return formatMorphemes(value);
-  if (widgetType === 'morphology_noun') {
-    const nouns = Array.isArray(value?.allNouns) ? value.allNouns.join(', ') : 'не указаны';
-    return `Существительные: ${nouns}; род: ${value?.gender || 'не указан'}; склонение: ${value?.declension || 'не указано'}; число: ${value?.number || 'не указано'}; падеж: ${value?.case || 'не указан'}`;
-  }
-  if (widgetType === 'morphology_adj') {
-    return `Словосочетание: «${value?.phrase || 'не указано'}»; род: ${value?.gender || 'не определён'}; число: ${value?.number || 'не указано'}; падеж: ${value?.case || 'не указан'}`;
-  }
-  if (widgetType === 'morphology_verb') {
-    const verbs = Array.isArray(value?.verbs) ? value.verbs : [];
-    return verbs.length > 0
-      ? `Глаголы: ${verbs.map((verb) => `${verb.word} (${verb.tense || 'время не указано'}, ${verb.number || 'число не указано'})`).join('; ')}`
-      : 'Глаголы не указаны';
-  }
-  return null;
+  throw new TypeError('Первый аргумент registerAnswerFormatter должен быть строкой или функцией.');
 }
+
+export function unregisterAnswerFormatter(predicateOrType) {
+  const key = typeof predicateOrType === 'string' ? predicateOrType.trim() : predicateOrType;
+  const index = ANSWER_FORMATTERS.findIndex((entry) => entry.key === key);
+  if (index >= 0) {
+    ANSWER_FORMATTERS.splice(index, 1);
+    return true;
+  }
+  return false;
+}
+
+registerAnswerFormatter('dictation_notebook', (value) => (
+  value?.completed === true || value?.dictationDone === true
+    ? 'Диктант записан в тетради'
+    : 'Диктант не завершён'
+));
+
+registerAnswerFormatter('sentence_homogeneous', (value, _widgetType, task) => {
+  const indices = Array.isArray(value?.wordIndices) ? value.wordIndices : [];
+  const sentences = Array.isArray(task?.dictation?.sentences) ? task.dictation.sentences : [];
+  const chosenSentence = Number.isInteger(value?.sentenceIndex)
+    ? sentences.find((sentence) => sentence?.index === value.sentenceIndex)
+    : null;
+  const words = chosenSentence?.text
+    ? (chosenSentence.text.match(/[А-ЯЁа-яё]+(?:-[А-ЯЁа-яё]+)*/g) ?? [])
+    : (Array.isArray(task?.words) ? task.words : []);
+  const selected = indices.map((index) => words[index]).filter(Boolean);
+  return `Предложение №${value?.sentenceIndex ?? 'не указано'}; однородные слова: ${selected.length > 0 ? selected.join(', ') : 'не указаны'}`;
+});
+
+registerAnswerFormatter('sentence_parse', (value, _widgetType, task) => {
+  const tokens = Array.isArray(task?.tokens) ? task.tokens : [];
+  const roles = Array.isArray(value?.roles) ? value.roles : [];
+  const partsOfSpeech = Array.isArray(value?.pos) ? value.pos : [];
+  const roleLabels = { subject: 'подлежащее', predicate: 'сказуемое', none: 'не главный член' };
+  if (tokens.length > 0) {
+    return tokens.map((token, index) => {
+      const role = roleLabels[roles[index]] ?? roles[index] ?? 'роль не указана';
+      const part = partsOfSpeech[index] ? `, ${partsOfSpeech[index]}` : '';
+      return `${token.text}: ${role}${part}`;
+    }).join('; ');
+  }
+  return `Главные члены: ${roles.join(', ') || 'не указаны'}; части речи: ${partsOfSpeech.join(', ') || 'не указаны'}`;
+});
+
+registerAnswerFormatter('stress_picker', (value, _widgetType, task) => {
+  const indices = Array.isArray(value) ? value : (value?.answers ?? []);
+  const words = Array.isArray(task?.words) ? task.words : [];
+  const selected = indices.map((index, wordIndex) => {
+    const word = words[wordIndex];
+    if (!word || !Number.isInteger(index) || index < 0) return null;
+    return `${word.word} (${word.word[index] ?? 'гласная не указана'})`;
+  }).filter(Boolean);
+  return selected.length > 0 ? `Ударения: ${selected.join('; ')}` : 'Ударения не расставлены';
+});
+
+registerAnswerFormatter('word_picker', (value) => {
+  const word = typeof value === 'object' ? value?.word : value;
+  return word ? `Выбрано слово «${word}»` : 'Слово не выбрано';
+});
+
+registerAnswerFormatter('rubric_text', (value) => formatRubricAnswer(value));
+registerAnswerFormatter('rubric_plan', (value) => formatRubricAnswer(value));
+registerAnswerFormatter('lexical_input', (value) => (value ? `Слово: «${value}»` : 'Слово не введено'));
+registerAnswerFormatter('morpheme_builder', (value) => formatMorphemes(value));
+
+registerAnswerFormatter('morphology_noun', (value) => {
+  const nouns = Array.isArray(value?.allNouns) ? value.allNouns.join(', ') : 'не указаны';
+  return `Существительные: ${nouns}; род: ${value?.gender || 'не указан'}; склонение: ${value?.declension || 'не указано'}; число: ${value?.number || 'не указано'}; падеж: ${value?.case || 'не указан'}`;
+});
+
+registerAnswerFormatter('morphology_adj', (value) => (
+  `Словосочетание: «${value?.phrase || 'не указано'}»; род: ${value?.gender || 'не определён'}; число: ${value?.number || 'не указано'}; падеж: ${value?.case || 'не указан'}`
+));
+
+registerAnswerFormatter('morphology_verb', (value) => {
+  const verbs = Array.isArray(value?.verbs) ? value.verbs : [];
+  return verbs.length > 0
+    ? `Глаголы: ${verbs.map((verb) => `${verb.word} (${verb.tense || 'время не указано'}, ${verb.number || 'число не указано'})`).join('; ')}`
+    : 'Глаголы не указаны';
+});
 
 export function formatAnswer(value, taskOrSubject = null) {
   if (value === null || value === undefined || value === '') return 'Ответ не заполнен';
@@ -181,9 +231,11 @@ export function formatAnswer(value, taskOrSubject = null) {
     ?? (typeof taskOrSubject === 'string' && taskOrSubject !== 'russian' && taskOrSubject !== 'math'
       ? taskOrSubject
       : null);
-  if (widgetType) {
-    const russianAnswer = formatRussianAnswer(value, widgetType, task);
-    if (russianAnswer !== null) return russianAnswer;
+  for (const entry of ANSWER_FORMATTERS) {
+    if (entry.match(value, widgetType, task)) {
+      const formatted = entry.formatter(value, widgetType, task);
+      if (formatted !== null && formatted !== undefined) return String(formatted);
+    }
   }
   if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
     return String(value);

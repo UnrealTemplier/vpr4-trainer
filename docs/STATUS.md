@@ -7,7 +7,7 @@
 
 - **Этап 1 завершён:** по плану в `docs/stage-1-roadmap.md` выполнены все 8 шагов. Реализованы математика ВПР, тренажёр, боевой экзамен, отчёты, компаньон и консольные проверки.
 - **Этап 2 завершён по плану реализации:** в `docs/stage-2-roadmap.md` отмечены все 15 шагов из 15 + выполнен сквозной аудит (`a40ea6f`).
-- **Этап 2.5 в работе (`7 / 12` шагов):** выполнен **Шаг 7** — доработаны плеер диктанта (проверка русского голоса, одна кнопка «Слушать/Пауза/Продолжить», `onSettingsChange`, подсветка активного чанка и финальная пауза в режиме родителя, подсказка у кнопки завершения), проверщик диктанта (inline-меню с фокусом, `Escape` и кликом вне меню, сохранение `tokenText`/`sentenceIndex`) и отчёт по русскому ВПР (слова вместо позиций и `hasNumberedSteps()`). Следующий шаг — **Шаг 8** в `docs/stage-2.5-roadmap.md`.
+- **Этап 2.5 в работе (`8 / 12` шагов):** выполнен **Шаг 8** — исправлены виджеты русского языка (`sentence-markup.js`, `morpheme-builder.js` + `drill-tasks.js`, `stress-picker.js`, `rubric-checker.js`, `text-reader.js` и скрытие рассказа у `rus_15` в экзамене Ч.2) и введены расширяемые реестры `registerWidgetFactory` (`input-renderer.js`) и `registerAnswerFormatter` (`shared.js`). Следующий шаг — **Шаг 9** в `docs/stage-2.5-roadmap.md`.
 - В репозитории уже есть подготовительные материалы для Этапа 2: три JSON-банка в `src/data/russian/`, фонетический модуль `src/js/engine/phonetics-ru.js` и тест `src/tests/phonetics-ru.test.mjs`. Эти материалы используются как основа шагов: финальные объёмы пяти словарей достигнуты после Шага 4, банк Части 1 доведён до 10 вариантов в Шаге 5, а банк Части 2 расширен до 10 вариантов в Шаге 7. Шаги 2–7 добавили автоматические проверки текущего содержимого.
 - Документация находится в каталоге `docs/`. Файл `CLAUDE.md` остаётся в корне проекта.
 - Перенос документации не относится к шагам Этапа 2 и не меняет статусы `[ ]` в плане реализации.
@@ -216,9 +216,9 @@
 
 ## 4. Следующий шаг
 
-**Активный этап: Этап 2.5 — Шаг 5 (`4 / 12`).**
+**Активный этап: Этап 2.5 — Шаг 9 (`8 / 12`).**
 
-Источник: `docs/stage-2.5-roadmap.md`, раздел «Шаг 5: Математика — методическая доработка генераторов №1, №3, №4, №5, №6, №8, №9, №10».
+Источник: `docs/stage-2.5-roadmap.md`, раздел «Шаг 9: Обобщённые маршруты, тренировка (`rus_01`/`rus_10`/антиповтор) и экзамен без повторения вариантов».
 
 Для запуска следующего шага в новом чате использовать команду: `@docs/stage-2.5-roadmap.md продолжи`.
 
@@ -324,6 +324,15 @@
 - В `src/js/ui/widgets/dictation-checker.js` меню отметки перенесено inline в предложение выбранного токена с фокусом, закрытием по `Escape` и клику вне меню и возвратом фокуса; в объектах ошибок сохраняются `tokenText` и `sentenceIndex`.
 - В `src/js/ui/views/russian-exam-report.js` подключён `hasNumberedSteps()`, а ошибки диктанта выводятся со словами и номером предложения через `buildDictationTokenLookup()` и `formatDictationErrorItem()` (с реконструкцией по `variants-part1.json` для старых записей).
 - Обновлены стили в `src/css/widgets.css`, создан тест `src/tests/stage25-dictation.test.mjs` (6 новых тестов). Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **116/116 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK. Коммит этапа: `stage-2.5/step-7`.
+
+### 3.25. Шаг 8 Этапа 2.5 — выполнен (26.12.2026)
+
+- В `src/js/ui/widgets/sentence-markup.js` и `src/css/widgets.css` добавлен класс `sentence-markup__word--active` на вкладке «Части речи» и переключение/снятие роли повторным кликом на вкладке «Главные члены».
+- В `src/js/generators/russian/drill-tasks.js` экспортированы единые `morphemeEditDistance()` и `scoreMorphemeAnswer()`; `src/js/ui/widgets/morpheme-builder.js` переведён на них и на адаптивную CSS Grid раскладку без жёсткого `style.width` (с `preserveAspectRatio="none"` у SVG и `.morpheme-builder__zero-slot`).
+- В `src/js/ui/widgets/stress-picker.js` обновлён текст при `showCheckButton: false` и добавлен расчёт `this.result` в `showSolution()`; в `src/js/ui/widgets/rubric-checker.js` убрана дублирующая кнопка «Готово» в тренировке и в экзамене.
+- В `src/js/generators/russian/text-tasks.js`, `drill-tasks.js`, `src/js/ui/widgets/text-reader.js`, `src/js/ui/views/trainer.js` и `src/js/ui/views/russian-exam.js` сохраняется заголовок `readingText.title`, скрыта панель вкладок для 1 задания и скрыт `TextReader` для `rus_15` в экзамене Ч.2.
+- В `src/js/ui/widgets/input-renderer.js` и `src/js/ui/views/shared.js` введены расширяемые реестры `registerWidgetFactory()` (11 виджетов) и `registerAnswerFormatter()` (12 форматеров).
+- Создан тест `src/tests/stage25-widgets.test.mjs` (6 новых тестов). Проверки: `node --check` — OK; `node --test src/tests/*.test.mjs` — **122/122 PASS**; `node src/qa-cli.mjs` — 11 000 математических задач + 320 записей русского банка (**100% PASS**); `git diff --check` — OK. Коммит этапа: `stage-2.5/step-8`.
 
 ### Повторная сверка документации — 22.12.2026
 

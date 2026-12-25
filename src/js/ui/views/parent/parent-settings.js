@@ -5,7 +5,12 @@ import {
   isRussianBanksLoaded,
   preloadRussianBanks,
 } from '../../../engine/russian-bank.js';
-import { ALL_TASK_IDS } from '../../../state/gamification.js';
+import {
+  getAllTaskIds,
+  getSubjectLabel,
+  isValidTaskId,
+  subjectFromTaskId,
+} from '../../../engine/subject-registry.js';
 import { createSkillState } from '../../../state/mastery.js';
 import {
   isParentUnlocked,
@@ -14,10 +19,17 @@ import {
   unlockParent,
 } from '../../../state/parent-store.js';
 import {
+  createAdditionalProfile,
+  createStateSnapshot,
+  deleteProfile,
   downloadState,
   exportState,
   importStateFile,
+  listProfiles,
   renameProfile,
+  resetActiveProfileProgress,
+  restoreStateSnapshot,
+  switchProfile,
 } from '../../../state/storage.js';
 import { createElement, getTaskMeta, resolveContainer } from '../shared.js';
 
@@ -49,7 +61,11 @@ function clamp(value, min, max, fallback) {
 }
 
 function validTaskId(taskId) {
-  return ALL_TASK_IDS.includes(taskId);
+  return isValidTaskId(taskId);
+}
+
+export function isFullResetConfirmationValid(value) {
+  return String(value ?? '').trim().toUpperCase() === 'СБРОС';
 }
 
 function formatDate(value) {
@@ -146,6 +162,7 @@ export function replaceStateData(target, source) {
 
 /**
  * Сбрасывает прогресс одной темы, не удаляя историю экзаменов и награды.
+ * Неразобранные работы из непроверенных пробных ВПР сохраняются в очереди.
  */
 export function resetTopicProgress(state, taskId) {
   if (!isObject(state)) throw new TypeError('Для сброса нужен объект состояния.');
@@ -155,8 +172,19 @@ export function resetTopicProgress(state, taskId) {
   if (Array.isArray(state.errorQueue)) {
     state.errorQueue = state.errorQueue.filter((entry) => entry?.taskId !== taskId);
   }
+  const pendingExamIds = new Set(
+    (Array.isArray(state.examHistory) ? state.examHistory : [])
+      .filter((exam) => exam?.status === 'pending_review' && exam?.id)
+      .map((exam) => exam.id),
+  );
   if (Array.isArray(state.reviewQueue)) {
-    state.reviewQueue = state.reviewQueue.filter((entry) => entry?.taskId !== taskId);
+    state.reviewQueue = state.reviewQueue.filter((entry) => {
+      if (entry?.taskId !== taskId) return true;
+      if (entry?.examId && entry?.status === 'pending' && pendingExamIds.has(entry.examId)) {
+        return true;
+      }
+      return false;
+    });
   }
   if (isObject(state.parent) && Array.isArray(state.parent.pinnedTopics)) {
     state.parent.pinnedTopics = state.parent.pinnedTopics.filter((item) => item !== taskId);
@@ -181,16 +209,21 @@ export class ParentSettings {
     this.bankSummary = null;
     this.bankError = null;
     this.confirmResetTaskId = null;
+    this.confirmDeleteProfileId = null;
+    this.fullResetStep = 0;
+    this.fullResetInput = '';
     this.fileInput = null;
     this.destroyed = false;
     this.soundActive = false;
     this.handleClick = (event) => this.onClick(event);
     this.handleSubmit = (event) => this.onSubmit(event);
     this.handleChange = (event) => this.onChange(event);
+    this.handleInput = (event) => this.onInput(event);
     this.handleVoicesChanged = () => this.refreshVoiceSelect();
     this.root.addEventListener('click', this.handleClick);
     this.root.addEventListener('submit', this.handleSubmit);
     this.root.addEventListener('change', this.handleChange);
+    this.root.addEventListener('input', this.handleInput);
     const synthesis = this.getSpeechSynthesis();
     if (typeof synthesis?.addEventListener === 'function') {
       synthesis.addEventListener('voiceschanged', this.handleVoicesChanged);
@@ -265,17 +298,189 @@ export class ParentSettings {
     if (this.destroyed) return;
     this.root.replaceChildren();
     if (this.message) {
-      const type = this.message.type === 'error' ? 'error' : (this.message.type === 'success' ? 'success' : 'info');
+      const type = this.message.type === 'error'
+        ? 'error'
+        : (this.message.type === 'warning'
+          ? 'warning'
+          : (this.message.type === 'success' ? 'success' : 'info'));
       const message = createElement(this.document, 'div', `message message--${type} parent-settings__message`, this.message.text);
-      message.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      message.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
       this.root.append(message);
     }
     this.root.append(
+      this.renderProfiles(),
       this.renderBackup(),
       this.renderTts(),
       this.renderBanks(),
       this.renderProfileAndSecurity(),
+      this.renderFullReset(),
     );
+  }
+
+  renderProfiles() {
+    const section = createElement(this.document, 'section', 'panel parent-settings__section');
+    section.append(
+      createElement(this.document, 'h2', '', 'Профили'),
+      createElement(
+        this.document,
+        'p',
+        'parent-settings__hint',
+        'Можно вести несколько профилей (например, основной профиль ученика и тестовый профиль для проверки). PIN-код и настройки озвучки общие для устройства.',
+      ),
+    );
+    const profiles = listProfiles(this.getState());
+    const list = createElement(this.document, 'div', 'parent-settings__profiles-list');
+    for (const profile of profiles) {
+      const row = createElement(
+        this.document,
+        'div',
+        `parent-settings__profile-row${profile.isActive ? ' parent-settings__profile-row--active' : ''}`,
+      );
+      row.dataset.profileId = profile.id;
+      const info = createElement(this.document, 'div', 'parent-settings__profile-info');
+      const titleLine = createElement(this.document, 'div', 'parent-settings__profile-title');
+      titleLine.append(createElement(this.document, 'strong', '', profile.name));
+      if (profile.isActive) {
+        titleLine.append(createElement(this.document, 'span', 'status-pill status-pill--success', 'Активный'));
+      }
+      info.append(
+        titleLine,
+        createElement(this.document, 'small', 'parent-settings__hint', `${profile.xp} XP · ${profile.stars} зв.`),
+      );
+      const actions = createElement(this.document, 'div', 'parent-settings__actions');
+      if (!profile.isActive) {
+        actions.append(makeButton(
+          this.document,
+          'secondary-button button--compact',
+          'Переключить',
+          'switch-profile',
+          { profileId: profile.id },
+        ));
+        if (profiles.length > 1) {
+          if (this.confirmDeleteProfileId === profile.id) {
+            actions.append(
+              makeButton(
+                this.document,
+                'danger-button button--compact',
+                'Подтвердить удаление',
+                'confirm-delete-profile',
+                { profileId: profile.id },
+              ),
+              makeButton(
+                this.document,
+                'secondary-button button--compact',
+                'Отмена',
+                'cancel-delete-profile',
+              ),
+            );
+          } else {
+            actions.append(makeButton(
+              this.document,
+              'secondary-button button--compact',
+              'Удалить',
+              'request-delete-profile',
+              { profileId: profile.id },
+            ));
+          }
+        }
+      }
+      row.append(info, actions);
+      list.append(row);
+    }
+    section.append(list);
+
+    const addForm = this.document.createElement('form');
+    addForm.className = 'parent-settings__form';
+    addForm.dataset.form = 'add-profile';
+    const newName = this.document.createElement('input');
+    newName.className = 'text-input';
+    newName.name = 'newProfileName';
+    newName.type = 'text';
+    newName.maxLength = 80;
+    newName.placeholder = 'Например, Тестовый';
+    newName.required = true;
+    const addButton = createElement(this.document, 'button', 'secondary-button', 'Добавить профиль');
+    addButton.type = 'submit';
+    addForm.append(makeField(this.document, 'Новый профиль', newName), addButton);
+    section.append(addForm);
+    return section;
+  }
+
+  renderFullReset() {
+    const section = createElement(this.document, 'section', 'panel parent-settings__section parent-settings__section--danger');
+    section.append(
+      createElement(this.document, 'h2', '', 'Полный сброс прогресса (для тестирования)'),
+      createElement(
+        this.document,
+        'p',
+        'parent-settings__hint',
+        'Очищает весь прогресс только активного профиля. PIN-код, настройки озвучки, имя профиля и другие профили сохраняются.',
+      ),
+    );
+    if (this.fullResetStep === 0) {
+      section.append(makeButton(
+        this.document,
+        'danger-button',
+        'Сбросить весь прогресс профиля',
+        'full-reset-step1',
+      ));
+      return section;
+    }
+    const dangerBox = createElement(this.document, 'div', 'parent-settings__danger-box');
+    dangerBox.setAttribute('role', 'alert');
+    if (this.fullResetStep === 1) {
+      dangerBox.append(
+        createElement(this.document, 'strong', '', 'Внимание! Это действие необратимо.'),
+        createElement(
+          this.document,
+          'p',
+          '',
+          'Будут удалены: навыки и уровни мастерства, очередь ошибок, история пробных ВПР, очередь проверки, уведомления, опыт (XP), серия дней, бейджи, покупки компаньона и черновики.',
+        ),
+        createElement(
+          this.document,
+          'p',
+          '',
+          'Сохранятся: PIN-код родителя, настройки озвучки, имя профиля и остальные профили.',
+        ),
+      );
+      const actions = createElement(this.document, 'div', 'parent-settings__actions');
+      actions.append(
+        makeButton(this.document, 'secondary-button', 'Сначала скачать бэкап (.json)', 'backup'),
+        makeButton(this.document, 'danger-button', 'Продолжить к подтверждению', 'full-reset-step2'),
+        makeButton(this.document, 'secondary-button', 'Отмена', 'full-reset-cancel'),
+      );
+      dangerBox.append(actions);
+      section.append(dangerBox);
+      return section;
+    }
+    const form = this.document.createElement('form');
+    form.className = 'parent-settings__form';
+    form.dataset.form = 'full-reset-confirm';
+    const input = this.document.createElement('input');
+    input.className = 'text-input';
+    input.name = 'confirmWord';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.placeholder = 'СБРОС';
+    input.value = this.fullResetInput;
+    const submit = createElement(this.document, 'button', 'danger-button', 'Да, сбросить весь прогресс');
+    submit.type = 'submit';
+    submit.dataset.action = 'full-reset-submit';
+    submit.disabled = !isFullResetConfirmationValid(this.fullResetInput);
+    const actions = createElement(this.document, 'div', 'parent-settings__actions');
+    actions.append(
+      submit,
+      makeButton(this.document, 'secondary-button', 'Отмена', 'full-reset-cancel'),
+    );
+    form.append(
+      createElement(this.document, 'strong', '', 'Шаг 2 из 2: подтверждение полного сброса'),
+      makeField(this.document, 'Введи слово СБРОС для подтверждения', input),
+      actions,
+    );
+    dangerBox.append(form);
+    section.append(dangerBox);
+    return section;
   }
 
   renderBackup() {
@@ -411,17 +616,19 @@ export class ParentSettings {
     section.append(scroll);
     const link = createElement(this.document, 'a', 'secondary-button', 'Открыть QA-песочницу русского языка');
     link.href = './qa-runner.html';
+    link.target = '_blank';
+    link.rel = 'noopener';
     section.append(link);
     return section;
   }
 
   topicOptions() {
-    return ALL_TASK_IDS.map((taskId) => {
-      const subject = taskId.startsWith('rus_') ? 'russian' : 'math';
+    return getAllTaskIds().map((taskId) => {
+      const subject = subjectFromTaskId(taskId) ?? 'math';
       const meta = getTaskMeta(taskId, subject);
-      const number = meta?.taskNumber ?? Number(taskId.match(/(\d+)$/)?.[1] ?? 0);
+      const number = meta?.taskNumber ?? Number(String(taskId).match(/(\d+)$/)?.[1] ?? 0);
       const title = meta?.title ?? `Задание №${number}`;
-      return { taskId, label: `${subject === 'russian' ? 'Русский язык' : 'Математика'} · №${number}. ${title}` };
+      return { taskId, label: `${getSubjectLabel(subject)} · №${number}. ${title}` };
     });
   }
 
@@ -631,9 +838,18 @@ export class ParentSettings {
       const imported = await importStateFile(file);
       replaceStateData(state, imported);
       if (!(await this.persist())) throw new Error('Не удалось сохранить восстановленное состояние.');
+      lockParent();
       this.context?.refreshHeader?.();
       this.options.onChanged?.();
-      this.setMessage('Полный бэкап восстановлен. Прогресс и настройки загружены из файла.', 'success');
+      this.setMessage('Полный бэкап восстановлен. Прогресс и настройки загружены из файла. Введите PIN для продолжения.', 'success');
+      if (typeof this.options.onLock === 'function') {
+        this.options.onLock();
+        return;
+      }
+      if (typeof this.context?.navigate === 'function') {
+        this.context.navigate('#/parent');
+        return;
+      }
     } catch (error) {
       if (before) {
         try {
@@ -649,11 +865,33 @@ export class ParentSettings {
     this.render();
   }
 
+  hasSystemRussianVoice() {
+    const synthesis = this.getSpeechSynthesis();
+    let voices = [];
+    try {
+      voices = synthesis?.getVoices?.() ?? [];
+    } catch {
+      voices = [];
+    }
+    return Array.isArray(voices)
+      && voices.some((voice) => voice && String(voice.lang ?? '').toLowerCase().startsWith('ru'));
+  }
+
   async testSound() {
     const synthesis = this.getSpeechSynthesis();
     const Utterance = this.getUtterance();
     if (!synthesis || typeof Utterance !== 'function') {
       throw new Error('Этот браузер не поддерживает проверку озвучки через Web Speech API.');
+    }
+    if (!this.hasSystemRussianVoice()) {
+      const warningText = 'В браузере не найден русский системный голос. Озвучка диктантов может не работать — используйте режим диктовки родителем.';
+      this.setMessage(warningText, 'warning');
+      const existing = this.root.querySelector('.parent-settings__message');
+      const banner = createElement(this.document, 'div', 'message message--warning parent-settings__message', warningText);
+      banner.setAttribute('role', 'alert');
+      if (existing) existing.replaceWith(banner);
+      else this.root.prepend(banner);
+      return;
     }
     const ttsForm = this.root.querySelector('form[data-form="tts"]');
     const formData = ttsForm ? new FormData(ttsForm) : null;
@@ -697,7 +935,14 @@ export class ParentSettings {
       this.confirmResetTaskId = null;
       this.context?.refreshHeader?.();
       this.options.onChanged?.();
-      this.setMessage('Прогресс темы сброшен. История экзаменов и награды сохранены.', 'success');
+      const keptPendingExamReview = Array.isArray(state.reviewQueue)
+        && state.reviewQueue.some((entry) => entry?.taskId === taskId && entry?.examId && entry?.status === 'pending');
+      this.setMessage(
+        keptPendingExamReview
+          ? 'Сброшен тренировочный прогресс; неразобранная работа из пробного ВПР сохранена в очереди проверки.'
+          : 'Прогресс темы сброшен. История экзаменов и награды сохранены.',
+        keptPendingExamReview ? 'warning' : 'success',
+      );
     } catch (error) {
       try {
         replaceStateData(state, JSON.parse(before));
@@ -707,6 +952,55 @@ export class ParentSettings {
       }
       throw error;
     }
+  }
+
+  async runProfileMutation(mutator, successMessage) {
+    const state = this.getState();
+    if (!state) throw new Error('Состояние приложения недоступно.');
+    const snapshot = createStateSnapshot(state);
+    try {
+      mutator(state);
+      if (!(await this.persist())) {
+        restoreStateSnapshot(state, snapshot);
+        throw new Error('Не удалось сохранить изменения профиля.');
+      }
+      this.confirmDeleteProfileId = null;
+      this.context?.refreshHeader?.();
+      this.options.onChanged?.();
+      this.setMessage(successMessage, 'success');
+    } catch (error) {
+      restoreStateSnapshot(state, snapshot);
+      throw error;
+    }
+  }
+
+  async performFullReset() {
+    const state = this.getState();
+    if (!state) throw new Error('Состояние приложения недоступно.');
+    const snapshot = createStateSnapshot(state);
+    try {
+      resetActiveProfileProgress(state);
+      if (!(await this.persist())) {
+        restoreStateSnapshot(state, snapshot);
+        throw new Error('Не удалось сохранить сброшенное состояние.');
+      }
+      this.fullResetStep = 0;
+      this.fullResetInput = '';
+      this.context?.refreshHeader?.();
+      this.options.onChanged?.();
+      this.setMessage('Прогресс активного профиля полностью сброшен. PIN-код и настройки озвучки сохранены.', 'success');
+    } catch (error) {
+      restoreStateSnapshot(state, snapshot);
+      throw error;
+    }
+  }
+
+  onInput(event) {
+    const input = event.target;
+    if (input?.name !== 'confirmWord' || !this.root.contains(input)) return;
+    this.fullResetInput = input.value;
+    const submit = this.root.querySelector('button[data-action="full-reset-submit"]');
+    if (submit) submit.disabled = !isFullResetConfirmationValid(this.fullResetInput);
   }
 
   async onClick(event) {
@@ -726,7 +1020,30 @@ export class ParentSettings {
         this.confirmResetTaskId = taskId;
       } else if (action === 'confirm-reset-topic') await this.confirmReset(button.dataset.taskId);
       else if (action === 'cancel-reset-topic') this.confirmResetTaskId = null;
-      else return;
+      else if (action === 'switch-profile') {
+        await this.runProfileMutation(
+          (state) => switchProfile(state, button.dataset.profileId),
+          'Профиль переключён.',
+        );
+      } else if (action === 'request-delete-profile') {
+        this.confirmDeleteProfileId = button.dataset.profileId;
+      } else if (action === 'cancel-delete-profile') {
+        this.confirmDeleteProfileId = null;
+      } else if (action === 'confirm-delete-profile') {
+        await this.runProfileMutation(
+          (state) => deleteProfile(state, button.dataset.profileId),
+          'Профиль удалён.',
+        );
+      } else if (action === 'full-reset-step1') {
+        this.fullResetStep = 1;
+        this.fullResetInput = '';
+      } else if (action === 'full-reset-step2') {
+        this.fullResetStep = 2;
+        this.fullResetInput = '';
+      } else if (action === 'full-reset-cancel') {
+        this.fullResetStep = 0;
+        this.fullResetInput = '';
+      } else return;
       this.render();
     } catch (error) {
       this.setMessage(error.message ?? 'Не удалось выполнить действие.', 'error');
@@ -741,6 +1058,24 @@ export class ParentSettings {
     try {
       if (form.dataset.form === 'profile') {
         await this.saveProfile(new FormData(form).get('profileName'));
+        return;
+      }
+      if (form.dataset.form === 'add-profile') {
+        const profileName = String(new FormData(form).get('newProfileName') ?? '').trim();
+        await this.runProfileMutation(
+          (state) => createAdditionalProfile(state, profileName),
+          `Профиль «${profileName}» создан.`,
+        );
+        this.render();
+        return;
+      }
+      if (form.dataset.form === 'full-reset-confirm') {
+        const word = String(new FormData(form).get('confirmWord') ?? this.fullResetInput);
+        if (!isFullResetConfirmationValid(word)) {
+          throw new Error('Для подтверждения введите слово СБРОС.');
+        }
+        await this.performFullReset();
+        this.render();
         return;
       }
       if (form.dataset.form === 'tts') {
@@ -785,6 +1120,7 @@ export class ParentSettings {
     this.root.removeEventListener('click', this.handleClick);
     this.root.removeEventListener('submit', this.handleSubmit);
     this.root.removeEventListener('change', this.handleChange);
+    this.root.removeEventListener('input', this.handleInput);
     const synthesis = this.getSpeechSynthesis();
     if (typeof synthesis?.removeEventListener === 'function') {
       synthesis.removeEventListener('voiceschanged', this.handleVoicesChanged);

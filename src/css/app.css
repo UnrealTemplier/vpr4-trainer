@@ -564,6 +564,12 @@
   justify-self: start;
 }
 
+.home-notification__comment {
+  margin: var(--spacing-xs) 0 0;
+  color: var(--color-text);
+  font-style: italic;
+}
+
 .home-backup-reminder {
   display: flex;
   flex-wrap: wrap;
@@ -2465,11 +2471,47 @@
   justify-self: start;
 }
 
+.review-queue__item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.review-queue__delete-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: 4px 10px;
+  border: 1.5px solid var(--color-error-border);
+  border-radius: var(--radius-small);
+  background: var(--color-error-soft);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+.review-queue__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.review-queue__filter--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+
 .review-queue__workspace {
   display: grid;
   grid-template-columns: minmax(320px, 0.85fr) minmax(520px, 1.15fr);
   align-items: start;
   gap: 20px;
+}
+
+.review-queue__workspace--single {
+  grid-template-columns: 1fr;
 }
 
 .review-queue__student,
@@ -2904,6 +2946,58 @@
 .parent-settings__reset-confirmation {
   display: grid;
   gap: var(--spacing-sm);
+}
+
+.parent-settings__profiles-list {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
+.parent-settings__profile-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-muted);
+}
+
+.parent-settings__profile-row--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.parent-settings__profile-info {
+  display: grid;
+  gap: 2px;
+}
+
+.parent-settings__profile-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.parent-settings__section--danger {
+  border-color: var(--color-error-border);
+}
+
+.parent-settings__danger-box {
+  display: grid;
+  gap: var(--spacing-sm);
+  padding: 16px;
+  border: 1.5px solid var(--color-error-border);
+  border-radius: var(--radius-small);
+  background: var(--color-error-soft);
+  color: var(--color-text);
+}
+
+.parent-settings__danger-box p {
+  margin: 0;
+  line-height: 1.5;
 }
 
 @media (max-width: 900px) {

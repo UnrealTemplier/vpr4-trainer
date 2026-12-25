@@ -130,6 +130,7 @@ export class ParentDashboard {
     this.activeView = tab.create(host, {
       context: this.context,
       onChanged: () => this.updateCounter(),
+      onLock: () => this.render(),
     });
   }
 
@@ -160,11 +161,12 @@ export class ParentDashboard {
     }
   }
 
-  destroy() {
+  destroy(options = {}) {
     this.destroyActiveView();
     this.root.removeEventListener('click', this.handleClick);
     this.root.remove();
-    lockParent();
+    const keepUnlocked = Boolean(options?.keepUnlocked || this.context?.shouldKeepParentUnlocked?.());
+    if (!keepUnlocked) lockParent();
   }
 }
 

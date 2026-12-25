@@ -1,15 +1,19 @@
-import { getRussianGenerator } from '../../../generators/russian/index.js';
 import {
   getPart1Variants,
   getPart2Variants,
   getRussianConfig,
 } from '../../../engine/russian-bank.js';
-import { runTask } from '../../../engine/task-runner.js';
+import { getSubject, subjectFromTaskId } from '../../../engine/subject-registry.js';
+import { resolveGenerator, runTask } from '../../../engine/task-runner.js';
 import {
-  finalizeRussianExamIfReady,
+  deleteReviewItem,
+  finalizeExamIfReady,
   getPendingReviews,
+  getResolvedReviews,
+  reopenOrEditReviewItem,
   resolveReviewItem,
 } from '../../../state/parent-store.js';
+import { createStateSnapshot, restoreStateSnapshot } from '../../../state/storage.js';
 import { createDictationChecker } from '../../widgets/dictation-checker.js';
 import { createRubricChecker } from '../../widgets/rubric-checker.js';
 import {
@@ -87,8 +91,8 @@ function findVariant(entry) {
  * Возвращает сохранённую задачу из очереди либо восстанавливает её из банка.
  */
 export function resolveReviewTask(entry) {
-  if (isObject(entry?.task) && (entry.task.id || entry.task.taskId)) return entry.task;
-  const generator = getRussianGenerator(entry?.taskId);
+  if (isObject(entry?.task) && (entry.task.id || entry.task.taskId) && entry.task.prompt) return entry.task;
+  const generator = resolveGenerator(entry?.taskId);
   if (!generator) throw new Error(`Для задания ${entry?.taskId ?? 'неизвестно'} нет адаптера.`);
   const variant = findVariant(entry);
   const options = { mode: entry?.source === 'exam' ? 'exam' : 'training' };
@@ -254,6 +258,9 @@ export class ReviewQueue {
     this.root.className = 'review-queue';
     this.container.replaceChildren(this.root);
     this.activeEntryId = null;
+    this.filterMode = 'pending';
+    this.editingResolved = false;
+    this.confirmDeleteId = null;
     this.currentTask = null;
     this.currentKind = null;
     this.checker = null;
@@ -283,6 +290,12 @@ export class ReviewQueue {
     this.currentKind = null;
   }
 
+  findEntryById(id) {
+    const state = this.getState();
+    if (!Array.isArray(state?.reviewQueue) || !id) return null;
+    return state.reviewQueue.find((item) => item?.id === id) ?? null;
+  }
+
   render() {
     this.destroyChecker();
     this.root.replaceChildren();
@@ -296,16 +309,18 @@ export class ReviewQueue {
       message.setAttribute('role', this.message.type === 'error' ? 'alert' : 'status');
       if (this.message.examId) {
         const report = createElement(this.document, 'a', 'secondary-button button--compact', 'Открыть отчёт');
-        report.href = `#/report/${encodeURIComponent(this.message.examId)}`;
+        report.href = `#/report/${encodeURIComponent(this.message.examId)}?from=parent`;
         message.append(report);
       }
       this.root.append(message);
     }
     if (this.activeEntryId) {
-      const entry = getPendingReviews(this.getState()).find((item) => item.id === this.activeEntryId);
-      if (entry) this.renderReview(entry);
-      else {
+      const entry = this.findEntryById(this.activeEntryId);
+      if (entry && (this.editingResolved ? entry.status === 'resolved' : entry.status === 'pending')) {
+        this.renderReview(entry);
+      } else {
         this.activeEntryId = null;
+        this.editingResolved = false;
         this.renderList();
       }
     } else {
@@ -313,8 +328,60 @@ export class ReviewQueue {
     }
   }
 
+  renderFilterTabs(state) {
+    const pendingCount = getPendingReviews(state).length;
+    const resolvedCount = getResolvedReviews(state).length;
+    const tabs = createElement(this.document, 'div', 'review-queue__filters');
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Фильтр очереди проверки');
+    const pendingBtn = makeButton(
+      this.document,
+      `secondary-button button--compact${this.filterMode === 'pending' ? ' review-queue__filter--active' : ''}`,
+      `Ожидают проверки (${pendingCount})`,
+      'review-filter',
+      { filter: 'pending' },
+    );
+    pendingBtn.setAttribute('aria-pressed', this.filterMode === 'pending' ? 'true' : 'false');
+    const resolvedBtn = makeButton(
+      this.document,
+      `secondary-button button--compact${this.filterMode === 'resolved' ? ' review-queue__filter--active' : ''}`,
+      `Проверенные (${resolvedCount})`,
+      'review-filter',
+      { filter: 'resolved' },
+    );
+    resolvedBtn.setAttribute('aria-pressed', this.filterMode === 'resolved' ? 'true' : 'false');
+    tabs.append(pendingBtn, resolvedBtn);
+    this.root.append(tabs);
+  }
+
+  appendDeleteControls(container, entry) {
+    if (entry.examId) return;
+    if (this.confirmDeleteId === entry.id) {
+      const confirmWrap = createElement(this.document, 'div', 'review-queue__delete-confirm');
+      confirmWrap.append(
+        createElement(this.document, 'span', '', 'Удалить запись?'),
+        makeButton(this.document, 'danger-button button--compact', 'Да, удалить', 'confirm-delete-review', { reviewId: entry.id }),
+        makeButton(this.document, 'secondary-button button--compact', 'Отмена', 'cancel-delete-review'),
+      );
+      container.append(confirmWrap);
+    } else {
+      container.append(makeButton(
+        this.document,
+        'secondary-button button--compact',
+        'Удалить',
+        'request-delete-review',
+        { reviewId: entry.id },
+      ));
+    }
+  }
+
   renderList() {
     const state = this.getState();
+    this.renderFilterTabs(state);
+    if (this.filterMode === 'resolved') {
+      this.renderResolvedList(state);
+      return;
+    }
     const pending = getPendingReviews(state);
     if (pending.length === 0) {
       const empty = createElement(this.document, 'div', 'empty-state empty-state--success');
@@ -352,19 +419,79 @@ export class ReviewQueue {
         const meta = createElement(this.document, 'p', 'review-queue__item-meta');
         meta.textContent = `${formatDate(entry.createdAt)}${entry.variantId ? ` · вариант ${entry.variantId}` : ''}`;
         const answer = createElement(this.document, 'p', 'review-queue__item-answer', studentAnswer(entry, task));
-        const open = makeButton(
+        const actions = createElement(this.document, 'div', 'review-queue__item-actions');
+        actions.append(makeButton(
           this.document,
           'primary-button button--compact',
           'Проверить работу',
           'open-review',
           { reviewId: entry.id },
-        );
-        card.append(heading, meta, answer, open);
+        ));
+        this.appendDeleteControls(actions, entry);
+        card.append(heading, meta, answer, actions);
         list.append(card);
       }
       section.append(list);
       this.root.append(section);
     }
+  }
+
+  renderResolvedList(state) {
+    const resolved = getResolvedReviews(state);
+    if (resolved.length === 0) {
+      const empty = createElement(this.document, 'div', 'empty-state empty-state--compact');
+      empty.append(
+        createElement(this.document, 'h3', '', 'Проверенных работ пока нет'),
+        createElement(this.document, 'p', '', 'Здесь будут отображаться закрытые проверки с возможностью перепроверки.'),
+      );
+      this.root.append(empty);
+      return;
+    }
+    const section = createElement(this.document, 'section', 'panel review-queue__group');
+    const header = createElement(this.document, 'div', 'panel-header');
+    header.append(
+      createElement(this.document, 'h2', '', 'Проверенные работы'),
+      createElement(this.document, 'span', 'count-badge', String(resolved.length)),
+    );
+    section.append(header);
+    const list = createElement(this.document, 'div', 'review-queue__items');
+    for (const entry of resolved) {
+      const task = isObject(entry.task) ? entry.task : null;
+      const card = createElement(this.document, 'article', 'review-queue__item');
+      card.dataset.reviewId = entry.id;
+      const maxPts = task?.maxPoints ?? entry.reviewResult?.maxPoints ?? null;
+      const pts = getReviewPoints(entry.reviewResult, maxPts);
+      const scoreLabel = pts !== null ? (maxPts !== null ? `${pts} из ${maxPts} б.` : `${pts} б.`) : 'Проверено';
+      const heading = createElement(this.document, 'div', 'review-queue__item-heading');
+      heading.append(
+        createElement(this.document, 'div', '', taskTitle(entry, task)),
+        createElement(this.document, 'span', 'status-pill status-pill--success', scoreLabel),
+      );
+      const meta = createElement(this.document, 'p', 'review-queue__item-meta');
+      meta.textContent = `Проверено: ${formatDate(entry.resolvedAt ?? entry.createdAt)}${entry.examId ? ' · пробный ВПР' : ' · тренировка'}${entry.variantId ? ` · вариант ${entry.variantId}` : ''}`;
+      card.append(heading, meta);
+      if (typeof entry.reviewResult?.comment === 'string' && entry.reviewResult.comment.trim()) {
+        card.append(createElement(
+          this.document,
+          'p',
+          'review-queue__item-answer',
+          `Комментарий: ${entry.reviewResult.comment.trim()}`,
+        ));
+      }
+      const actions = createElement(this.document, 'div', 'review-queue__item-actions');
+      actions.append(makeButton(
+        this.document,
+        'secondary-button button--compact',
+        'Изменить проверку',
+        'edit-review',
+        { reviewId: entry.id },
+      ));
+      this.appendDeleteControls(actions, entry);
+      card.append(actions);
+      list.append(card);
+    }
+    section.append(list);
+    this.root.append(section);
   }
 
   renderReview(entry) {
@@ -401,16 +528,30 @@ export class ReviewQueue {
       return;
     }
 
-    const workspace = createElement(this.document, 'div', 'review-queue__workspace');
-    const student = createElement(this.document, 'section', 'panel review-queue__student');
-    student.append(createElement(this.document, 'h3', '', 'Работа ученика'));
-    appendTaskDetails(this.document, student, task);
-    student.append(
-      createElement(this.document, 'h3', '', 'Ответ или отметка'),
-      createElement(this.document, 'p', 'review-queue__answer', studentAnswer(entry, task)),
+    const workspace = createElement(
+      this.document,
+      'div',
+      `review-queue__workspace${this.currentKind === 'dictation' ? ' review-queue__workspace--single' : ''}`,
     );
     const checkerHost = createElement(this.document, 'section', 'panel review-queue__checker');
-    workspace.append(student, checkerHost);
+    if (this.currentKind === 'dictation') {
+      checkerHost.append(createElement(
+        this.document,
+        'p',
+        'review-queue__item-answer',
+        studentAnswer(entry, task),
+      ));
+      workspace.append(checkerHost);
+    } else {
+      const student = createElement(this.document, 'section', 'panel review-queue__student');
+      student.append(createElement(this.document, 'h3', '', 'Работа ученика'));
+      appendTaskDetails(this.document, student, task);
+      student.append(
+        createElement(this.document, 'h3', '', 'Ответ или отметка'),
+        createElement(this.document, 'p', 'review-queue__answer', studentAnswer(entry, task)),
+      );
+      workspace.append(student, checkerHost);
+    }
     this.root.append(workspace);
 
     if (this.currentKind === 'dictation') {
@@ -479,7 +620,7 @@ export class ReviewQueue {
 
   applyTrainingReview(entry, result) {
     const state = this.getState();
-    const generator = getRussianGenerator(entry.taskId);
+    const generator = resolveGenerator(entry.taskId);
     if (!generator || !this.currentTask) return;
     runTask({
       generator: reviewGenerator(generator, result),
@@ -498,10 +639,18 @@ export class ReviewQueue {
     });
   }
 
+  configForEntry(entry) {
+    const subject = subjectFromTaskId(entry?.taskId);
+    const descriptorConfig = subject ? getSubject(subject)?.getConfig?.() : null;
+    return descriptorConfig ?? this.russianConfig();
+  }
+
   async saveReview(review = null) {
     if (this.saving || !this.activeEntryId) return;
-    const entry = getPendingReviews(this.getState()).find((item) => item.id === this.activeEntryId);
+    const entry = this.findEntryById(this.activeEntryId);
     if (!entry || !this.currentTask) return;
+    const expectedStatus = this.editingResolved ? 'resolved' : 'pending';
+    if (entry.status !== expectedStatus) return;
     const value = review ?? this.checker?.getValue?.();
     if (!value) {
       this.message = { type: 'error', text: 'Сначала заполните проверку.' };
@@ -512,22 +661,24 @@ export class ReviewQueue {
     const state = this.getState();
     let snapshot = null;
     try {
-      snapshot = JSON.parse(JSON.stringify(state));
+      snapshot = createStateSnapshot(state);
       const result = normalizeReviewResult(value, this.currentTask);
       const now = new Date();
-      if (!entry.examId) this.applyTrainingReview(entry, result);
-      resolveReviewItem(state, entry.id, result, now);
       let finalized = null;
-      if (entry.examId) {
-        const config = this.russianConfig();
-        if (!config) throw new Error('Не загружена конфигурация русского языка.');
-        finalized = finalizeRussianExamIfReady(state, entry.examId, config, now);
+      if (this.editingResolved) {
+        const config = entry.examId ? this.configForEntry(entry) : null;
+        reopenOrEditReviewItem(state, entry.id, result, config, now);
+      } else {
+        if (!entry.examId) this.applyTrainingReview(entry, result);
+        resolveReviewItem(state, entry.id, result, now);
+        if (entry.examId) {
+          const config = this.configForEntry(entry);
+          if (!config) throw new Error('Не загружена конфигурация предмета.');
+          finalized = finalizeExamIfReady(state, entry.examId, config, now);
+        }
       }
       if (!(await this.persist())) {
-        if (snapshot && state && typeof state === 'object') {
-          for (const key of Object.keys(state)) delete state[key];
-          Object.assign(state, snapshot);
-        }
+        if (snapshot) restoreStateSnapshot(state, snapshot);
         this.message = {
           type: 'error',
           text: 'Не удалось сохранить проверку в хранилище. Проверьте доступность браузерного хранилища.',
@@ -538,19 +689,25 @@ export class ReviewQueue {
       const exam = (Array.isArray(state.examHistory) ? state.examHistory : [])
         .find((item) => item.id === entry.examId);
       const remaining = getPendingReviews(state).length;
-      const text = finalized || exam?.status === 'graded'
-        ? `Проверка сохранена. Работа переведена в итоговый отчёт${exam?.grade ? `, оценка «${exam.grade}»` : ''}.`
-        : `Проверка сохранена. Ожидающих работ осталось: ${remaining}.`;
+      const text = this.editingResolved
+        ? (exam?.status === 'graded'
+          ? `Проверка обновлена. Итоговая оценка пересчитана${exam?.grade ? `: «${exam.grade}»` : ''}.`
+          : 'Проверка обновлена.')
+        : (finalized || exam?.status === 'graded'
+          ? `Проверка сохранена. Работа переведена в итоговый отчёт${exam?.grade ? `, оценка «${exam.grade}»` : ''}.`
+          : `Проверка сохранена. Ожидающих работ осталось: ${remaining}.`);
       this.message = {
         type: 'success',
         text,
-        examId: finalized ? entry.examId : null,
+        examId: (finalized || (this.editingResolved && exam?.status === 'graded')) ? entry.examId : null,
       };
       this.activeEntryId = null;
+      this.editingResolved = false;
       this.context?.refreshHeader?.();
       if (typeof this.options.onChanged === 'function') this.options.onChanged();
       this.render();
     } catch (error) {
+      if (snapshot) restoreStateSnapshot(state, snapshot);
       this.message = { type: 'error', text: error.message ?? 'Не удалось сохранить проверку.' };
       this.render();
     } finally {
@@ -558,18 +715,81 @@ export class ReviewQueue {
     }
   }
 
+  async deleteEntry(reviewId) {
+    const state = this.getState();
+    let snapshot = null;
+    try {
+      snapshot = createStateSnapshot(state);
+      const deleted = deleteReviewItem(state, reviewId);
+      if (!deleted) {
+        this.confirmDeleteId = null;
+        this.render();
+        return;
+      }
+      if (!(await this.persist())) {
+        if (snapshot) restoreStateSnapshot(state, snapshot);
+        this.message = { type: 'error', text: 'Не удалось сохранить удаление записи.' };
+        this.render();
+        return;
+      }
+      this.confirmDeleteId = null;
+      this.message = { type: 'success', text: 'Запись удалена из очереди.' };
+      this.context?.refreshHeader?.();
+      if (typeof this.options.onChanged === 'function') this.options.onChanged();
+      this.render();
+    } catch (error) {
+      if (snapshot) restoreStateSnapshot(state, snapshot);
+      this.confirmDeleteId = null;
+      this.message = { type: 'error', text: error.message ?? 'Не удалось удалить запись.' };
+      this.render();
+    }
+  }
+
   async onClick(event) {
     const button = event.target.closest?.('button[data-action]');
     if (!button || !this.root.contains(button)) return;
     const action = button.dataset.action;
+    if (action === 'review-filter') {
+      this.filterMode = button.dataset.filter === 'resolved' ? 'resolved' : 'pending';
+      this.activeEntryId = null;
+      this.editingResolved = false;
+      this.confirmDeleteId = null;
+      this.render();
+      return;
+    }
     if (action === 'open-review') {
       this.activeEntryId = button.dataset.reviewId;
+      this.editingResolved = false;
+      this.confirmDeleteId = null;
       this.message = null;
       this.render();
       return;
     }
+    if (action === 'edit-review') {
+      this.activeEntryId = button.dataset.reviewId;
+      this.editingResolved = true;
+      this.confirmDeleteId = null;
+      this.message = null;
+      this.render();
+      return;
+    }
+    if (action === 'request-delete-review') {
+      this.confirmDeleteId = button.dataset.reviewId;
+      this.render();
+      return;
+    }
+    if (action === 'cancel-delete-review') {
+      this.confirmDeleteId = null;
+      this.render();
+      return;
+    }
+    if (action === 'confirm-delete-review') {
+      await this.deleteEntry(button.dataset.reviewId);
+      return;
+    }
     if (action === 'back') {
       this.activeEntryId = null;
+      this.editingResolved = false;
       this.render();
       return;
     }

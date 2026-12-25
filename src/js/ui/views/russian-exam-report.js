@@ -89,7 +89,7 @@ function combinedResult(state) {
   );
 }
 
-function renderHistory(container, exams, currentId = '') {
+function renderHistory(container, exams, currentId = '', fromParent = false) {
   const document = container.ownerDocument;
   const section = createElement(document, 'section', 'panel exam-report-history');
   const header = createElement(document, 'div', 'panel-header');
@@ -114,7 +114,7 @@ function renderHistory(container, exams, currentId = '') {
       `exam-report-history__item${isCurrent ? ' exam-report-history__item--current' : ''}`,
     );
     const link = createElement(document, 'a', 'exam-report-history__link');
-    link.href = `#/report/${encodeURIComponent(exam.id)}`;
+    link.href = `#/report/${encodeURIComponent(exam.id)}${fromParent ? '?from=parent' : ''}`;
     const gradeBadge = createElement(
       document,
       'span',
@@ -350,6 +350,7 @@ export function renderRussianExamReport(container, context, route) {
   root.replaceChildren();
   const exams = Array.isArray(context.state?.examHistory) ? context.state.examHistory : [];
   const examId = reportExamId(route);
+  const fromParent = route?.params?.from === 'parent';
   const exam = exams.find((item) => item.id === examId && item.subject === 'russian');
   if (!exam) {
     const panel = createElement(document, 'section', 'panel');
@@ -357,8 +358,13 @@ export function renderRussianExamReport(container, context, route) {
       createElement(document, 'h1', '', 'Отчёт не найден'),
       createElement(document, 'p', '', 'В истории сохранений нет работы по русскому языку с таким номером.'),
     );
-    const homeLink = createElement(document, 'a', 'primary-button', 'На главную');
-    homeLink.href = '#/home';
+    const homeLink = createElement(
+      document,
+      'a',
+      'primary-button',
+      fromParent ? '← Вернуться в кабинет родителя' : 'На главную',
+    );
+    homeLink.href = fromParent ? '#/parent' : '#/home';
     panel.append(homeLink);
     root.append(panel);
     return null;
@@ -377,6 +383,11 @@ export function renderRussianExamReport(container, context, route) {
     createElement(document, 'h1', '', `Отчёт · ${partLabel(exam.part)}`),
   );
   const headerActions = createElement(document, 'div', 'page-header__actions');
+  if (fromParent) {
+    const parentLink = createElement(document, 'a', 'secondary-button', '← Вернуться в кабинет родителя');
+    parentLink.href = '#/parent';
+    headerActions.append(parentLink);
+  }
   const homeLink = createElement(document, 'a', 'secondary-button', '← На главную');
   homeLink.href = '#/home';
   const newExamLink = createElement(
@@ -521,7 +532,7 @@ export function renderRussianExamReport(container, context, route) {
   scrollWrap.append(table);
   tableSection.append(scrollWrap);
   root.append(tableSection);
-  renderHistory(root, exams, exam.id);
+  renderHistory(root, exams, exam.id, fromParent);
   return null;
 }
 

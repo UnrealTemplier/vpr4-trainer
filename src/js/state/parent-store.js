@@ -9,6 +9,7 @@ import {
 } from './mastery.js';
 import { calculateGrade } from '../engine/exam-builder.js';
 import {
+  getSubject,
   isValidTaskId,
   parseTaskId,
   subjectFromTaskId,
@@ -392,6 +393,35 @@ export function pruneResolvedReviews(reviewQueue, maxResolved = MAX_RESOLVED_REV
   return reviewQueue.filter((entry, index) => entry?.status !== 'resolved' || keepResolved.has(index));
 }
 
+export function getResolvedReviews(state, filter = {}) {
+  const criteria = typeof filter === 'string' ? { examId: filter } : filter;
+  if (!Array.isArray(state?.reviewQueue)) return [];
+  return state.reviewQueue
+    .filter((entry) => entry?.status === 'resolved'
+      && (!criteria?.examId || entry.examId === criteria.examId)
+      && (!criteria?.taskId || entry.taskId === criteria.taskId))
+    .sort((first, second) => {
+      const firstTime = Date.parse(first.resolvedAt ?? first.createdAt ?? '') || 0;
+      const secondTime = Date.parse(second.resolvedAt ?? second.createdAt ?? '') || 0;
+      return secondTime - firstTime;
+    });
+}
+
+export function deleteReviewItem(state, reviewId) {
+  if (!Array.isArray(state?.reviewQueue)) return false;
+  const index = state.reviewQueue.findIndex((item) => item?.id === reviewId);
+  if (index === -1) return false;
+  const entry = state.reviewQueue[index];
+  if (entry.examId && entry.status === 'pending' && Array.isArray(state.examHistory)) {
+    const exam = state.examHistory.find((item) => item?.id === entry.examId);
+    if (exam && exam.status === 'pending_review') {
+      throw new Error('Нельзя удалить ожидающую работу из непроверенного пробного ВПР.');
+    }
+  }
+  state.reviewQueue.splice(index, 1);
+  return true;
+}
+
 export function resolveReviewItem(state, reviewId, reviewResult = {}, now = new Date()) {
   if (!Array.isArray(state?.reviewQueue)) return null;
   const entry = state.reviewQueue.find((item) => item?.id === reviewId);
@@ -401,9 +431,14 @@ export function resolveReviewItem(state, reviewId, reviewResult = {}, now = new 
   if (points !== null && (!Number.isInteger(points) || points < 0)) {
     return null;
   }
+  const resolvedAt = isoDate(now);
   entry.reviewResult = result;
   entry.status = 'resolved';
-  entry.resolvedAt = isoDate(now);
+  entry.resolvedAt = resolvedAt;
+  const maxPoints = Number.isInteger(entry.task?.maxPoints)
+    ? entry.task.maxPoints
+    : (Number.isInteger(result?.maxPoints) ? result.maxPoints : null);
+  const taskNumber = parseTaskId(entry.taskId)?.number ?? entry.task?.taskNumber ?? '';
   compactResolvedReviewEntry(entry);
 
   if (entry.examId && Array.isArray(state.examHistory)) {
@@ -424,8 +459,75 @@ export function resolveReviewItem(state, reviewId, reviewResult = {}, now = new 
         if (Number.isInteger(result.manualScore) && result.manualScore >= 0) exam.manualScore = result.manualScore;
       }
     }
+  } else if (!entry.examId) {
+    if (!Array.isArray(state.pendingNotifications)) {
+      state.pendingNotifications = [];
+    }
+    const comment = typeof result?.comment === 'string' ? result.comment.trim() : '';
+    const scoreText = points !== null
+      ? (maxPoints !== null ? ` Баллы: ${points} из ${maxPoints}.` : ` Баллы: ${points}.`)
+      : '';
+    state.pendingNotifications.push({
+      id: makeId('notif', resolvedAt, state.pendingNotifications),
+      createdAt: resolvedAt,
+      reviewId: entry.id,
+      taskId: entry.taskId,
+      subject: subjectFromTaskId(entry.taskId),
+      source: 'training',
+      points,
+      maxPoints,
+      comment,
+      message: `Родитель проверил задание №${taskNumber}!${scoreText}`,
+    });
   }
   state.reviewQueue = pruneResolvedReviews(state.reviewQueue);
+  return entry;
+}
+
+export function reopenOrEditReviewItem(state, reviewId, updatedReview = {}, config = null, now = new Date()) {
+  if (!Array.isArray(state?.reviewQueue)) return null;
+  const entry = state.reviewQueue.find((item) => item?.id === reviewId);
+  if (!entry || entry.status !== 'resolved') return null;
+  const result = copyValue(updatedReview ?? {});
+  const points = reviewPoints(result);
+  if (points !== null && (!Number.isInteger(points) || points < 0)) {
+    return null;
+  }
+  const resolvedAt = isoDate(now);
+  entry.reviewResult = result;
+  entry.resolvedAt = resolvedAt;
+  compactResolvedReviewEntry(entry);
+
+  if (entry.examId && Array.isArray(state.examHistory)) {
+    const exam = state.examHistory.find((item) => item?.id === entry.examId);
+    if (exam) {
+      if (!exam.reviews || typeof exam.reviews !== 'object' || Array.isArray(exam.reviews)) {
+        exam.reviews = {};
+      }
+      exam.reviews[entry.taskId] = result;
+      if (!exam.perTask || typeof exam.perTask !== 'object' || Array.isArray(exam.perTask)) {
+        exam.perTask = {};
+      }
+      if (points !== null) {
+        exam.perTask[entry.taskId] = points;
+      }
+      if (exam.results && typeof exam.results === 'object' && points !== null) {
+        const prev = exam.results[entry.taskId] && typeof exam.results[entry.taskId] === 'object'
+          ? exam.results[entry.taskId]
+          : {};
+        const maxPoints = validScore(prev.maxPoints) ?? validScore(entry.task?.maxPoints) ?? validScore(result?.maxPoints);
+        exam.results[entry.taskId] = {
+          ...prev,
+          points,
+          ...(maxPoints !== null ? { maxPoints, isFullCorrect: points === maxPoints } : {}),
+          needsManualReview: false,
+        };
+      }
+      if (exam.status === 'graded') {
+        recalculateGradedExamScores(state, exam, config, resolvedAt);
+      }
+    }
+  }
   return entry;
 }
 
@@ -459,7 +561,9 @@ function validScore(value) {
   return Number.isInteger(value) && value >= 0 ? value : null;
 }
 
-function topicList(exam, config, part) {
+function topicList(exam, config, part, subjectDescriptor = null) {
+  const manualIds = subjectDescriptor?.manualTaskIds ?? MANUAL_TASK_IDS;
+  const hybridIds = subjectDescriptor?.hybridTaskIds ?? HYBRID_TASK_IDS;
   const configured = Array.isArray(config?.topics) ? config.topics : [];
   const configuredTopics = configured
     .filter((topic) => !part || topic.part === part)
@@ -467,7 +571,7 @@ function topicList(exam, config, part) {
       ...topic,
       taskId: topic.taskId,
       maxPoints: validScore(topic.maxPoints) ?? 1,
-      checkType: topic.checkType ?? 'auto',
+      checkType: topic.checkType ?? (manualIds.has(topic.taskId) ? 'manual' : (hybridIds.has(topic.taskId) ? 'hybrid' : 'auto')),
     }));
   const tasks = Array.isArray(exam?.tasks) ? exam.tasks : [];
   const descriptors = tasks.map((task) => {
@@ -476,9 +580,10 @@ function topicList(exam, config, part) {
     return {
       taskId,
       number: task?.number ?? generated?.taskNumber,
+      part: task?.part ?? generated?.part ?? null,
       maxPoints: validScore(task?.maxPoints ?? generated?.maxPoints) ?? 1,
       checkType: task?.checkType ?? generated?.checkType
-        ?? (MANUAL_TASK_IDS.has(taskId) ? 'manual' : (HYBRID_TASK_IDS.has(taskId) ? 'hybrid' : 'auto')),
+        ?? (manualIds.has(taskId) ? 'manual' : (hybridIds.has(taskId) ? 'hybrid' : 'auto')),
       seed: task?.seed ?? generated?.seed ?? exam?.seed ?? 0,
       subType: task?.subType ?? generated?.subType ?? '',
     };
@@ -559,7 +664,78 @@ function combinedResult(state, config) {
   return { combinedScore, combinedGrade, part1, part2 };
 }
 
-export function finalizeRussianExamIfReady(state, examId, config, now = new Date()) {
+function inferExamSubject(exam) {
+  if (typeof exam?.subject === 'string' && getSubject(exam.subject)) return exam.subject;
+  const firstTask = Array.isArray(exam?.tasks) ? exam.tasks[0] : null;
+  const firstTaskId = firstTask?.taskId ?? firstTask?.task?.id ?? firstTask?.id
+    ?? (exam?.perTask && typeof exam.perTask === 'object' ? Object.keys(exam.perTask)[0] : null);
+  return subjectFromTaskId(firstTaskId) ?? 'russian';
+}
+
+function resolveExamGradeConfig(effectiveConfig, part) {
+  if (part && effectiveConfig?.parts?.[part]) {
+    return effectiveConfig.parts[part];
+  }
+  return effectiveConfig ?? null;
+}
+
+function recalculateGradedExamScores(state, exam, config = null, resolvedNow = isoDate()) {
+  const subject = inferExamSubject(exam);
+  const subjectDescriptor = getSubject(subject);
+  const effectiveConfig = config ?? subjectDescriptor?.getConfig?.() ?? null;
+  const hasParts = Array.isArray(subjectDescriptor?.parts) && subjectDescriptor.parts.length > 0;
+  const validPartIds = hasParts ? subjectDescriptor.parts.map((item) => item.id) : [];
+  const part = hasParts && validPartIds.includes(exam.part) ? exam.part : null;
+  const topics = topicList(exam, effectiveConfig, part, subjectDescriptor);
+  if (topics.length === 0) return null;
+
+  const scores = {};
+  const manualTopics = [];
+  const automaticTopics = [];
+  for (const topic of topics) {
+    const score = scoreForTask(state, exam, topic);
+    if (score !== null && score > topic.maxPoints) return null;
+    if (score !== null) scores[topic.taskId] = score;
+    if (isManualTopic(state, exam, topic, score)) manualTopics.push(topic);
+    else automaticTopics.push(topic);
+  }
+  const autoComplete = automaticTopics.every((topic) => scores[topic.taskId] !== undefined);
+  const manualComplete = manualTopics.every((topic) => scores[topic.taskId] !== undefined);
+  const calculatedAuto = automaticTopics.reduce((sum, topic) => sum + (scores[topic.taskId] ?? 0), 0);
+  const calculatedManual = manualTopics.reduce((sum, topic) => sum + (scores[topic.taskId] ?? 0), 0);
+  const autoScore = autoComplete ? calculatedAuto : validScore(exam.autoScore);
+  const manualScore = manualComplete ? calculatedManual : validScore(exam.manualScore);
+  if (autoScore === null || manualScore === null) return null;
+
+  const gradeConfig = resolveExamGradeConfig(effectiveConfig, part);
+  const maxScore = validScore(exam.maxScore)
+    ?? validScore(gradeConfig?.totalMaxPoints)
+    ?? validScore(gradeConfig?.exam?.totalMaxPoints)
+    ?? topics.reduce((sum, topic) => sum + topic.maxPoints, 0);
+  const primaryScore = autoScore + manualScore;
+  if (primaryScore > maxScore || !Array.isArray(gradeConfig?.gradeThresholds)) return null;
+
+  exam.autoScore = autoScore;
+  exam.manualScore = manualScore;
+  exam.primaryScore = primaryScore;
+  exam.maxScore = maxScore;
+  exam.grade = calculateGrade(primaryScore, {
+    exam: { totalMaxPoints: maxScore },
+    gradeThresholds: gradeConfig.gradeThresholds,
+  });
+  exam.reviewedAt = resolvedNow;
+
+  if (subject === 'russian' && hasParts && validPartIds.includes('part1') && validPartIds.includes('part2')) {
+    const combined = combinedResult(state, effectiveConfig);
+    if (exam === combined.part1 || exam === combined.part2) {
+      exam.combinedScore = combined.combinedScore;
+      exam.combinedGrade = combined.combinedGrade;
+    }
+  }
+  return exam;
+}
+
+export function finalizeExamIfReady(state, examId, config = null, now = new Date()) {
   if (!state || typeof state !== 'object' || !Array.isArray(state.examHistory)) {
     throw new TypeError('Для финализации нужен объект состояния с историей экзаменов.');
   }
@@ -567,14 +743,20 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
   if (!exam || exam.status !== 'pending_review') return null;
   if (getPendingReviews(state, examId).length > 0) return null;
   const resolvedNow = isoDate(now);
-  let part = ['part1', 'part2'].includes(exam.part) ? exam.part : null;
-  let topics = topicList(exam, config, part);
-  if (!part && topics.length > 0) {
+  const subject = inferExamSubject(exam);
+  const subjectDescriptor = getSubject(subject);
+  const effectiveConfig = config ?? subjectDescriptor?.getConfig?.() ?? null;
+  const hasParts = Array.isArray(subjectDescriptor?.parts) && subjectDescriptor.parts.length > 0;
+  const validPartIds = hasParts ? subjectDescriptor.parts.map((item) => item.id) : [];
+
+  let part = hasParts ? (validPartIds.includes(exam.part) ? exam.part : null) : null;
+  let topics = topicList(exam, effectiveConfig, part, subjectDescriptor);
+  if (hasParts && !part && topics.length > 0) {
     const parts = new Set(topics.map((topic) => topic.part).filter(Boolean));
     if (parts.size === 1) part = [...parts][0];
   }
-  if (!part) return null;
-  topics = topicList(exam, config, part);
+  if (hasParts && !part) return null;
+  topics = topicList(exam, effectiveConfig, part, subjectDescriptor);
   if (topics.length === 0) return null;
 
   const scores = {};
@@ -599,19 +781,21 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
   const autoScore = autoComplete ? calculatedAuto : validScore(exam.autoScore);
   const manualScore = manualComplete ? calculatedManual : validScore(exam.manualScore);
   if (autoScore === null || manualScore === null) return null;
-  const partConfig = config?.parts?.[part];
+
+  const gradeConfig = resolveExamGradeConfig(effectiveConfig, part);
   const maxScore = validScore(exam.maxScore)
-    ?? validScore(partConfig?.totalMaxPoints)
+    ?? validScore(gradeConfig?.totalMaxPoints)
+    ?? validScore(gradeConfig?.exam?.totalMaxPoints)
     ?? topics.reduce((sum, topic) => sum + topic.maxPoints, 0);
   const primaryScore = autoScore + manualScore;
-  if (primaryScore > maxScore || !Array.isArray(partConfig?.gradeThresholds)) return null;
+  if (primaryScore > maxScore || !Array.isArray(gradeConfig?.gradeThresholds)) return null;
   const grade = calculateGrade(primaryScore, {
     exam: { totalMaxPoints: maxScore },
-    gradeThresholds: partConfig.gradeThresholds,
+    gradeThresholds: gradeConfig.gradeThresholds,
   });
 
   exam.status = 'graded';
-  exam.subject = 'russian';
+  exam.subject = subject;
   exam.part = part;
   exam.autoScore = autoScore;
   exam.manualScore = manualScore;
@@ -665,11 +849,15 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
   }
   const clearedCount = Math.max(0, (Number(state.gamification?.errorQueueClearedCount) || 0) - clearedBefore);
 
-  const combined = combinedResult(state, config);
-  const examInCombined = exam === combined.part1 || exam === combined.part2;
-  if (examInCombined) {
-    exam.combinedScore = combined.combinedScore;
-    exam.combinedGrade = combined.combinedGrade;
+  let examInCombined = false;
+  let combined = { combinedScore: null, combinedGrade: null };
+  if (subject === 'russian' && hasParts && validPartIds.includes('part1') && validPartIds.includes('part2')) {
+    combined = combinedResult(state, effectiveConfig);
+    examInCombined = exam === combined.part1 || exam === combined.part2;
+    if (examInCombined) {
+      exam.combinedScore = combined.combinedScore;
+      exam.combinedGrade = combined.combinedGrade;
+    }
   }
   if (!state.gamification || typeof state.gamification !== 'object') {
     state.gamification = createGamificationState(now);
@@ -690,11 +878,11 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
     awardXp(state, xpAwarded, {
       now: resolvedNow,
       context: {
-        subject: 'russian',
+        subject,
         examCompleted: true,
         examGrade: grade,
         grade,
-        russianExamGrade: grade,
+        russianExamGrade: subject === 'russian' ? grade : null,
         dictationFullScore: scores.rus_01 === 7,
         tasksSolved: topics.filter((topic) => scores[topic.taskId] === topic.maxPoints).length,
         errorQueueCleared: Number(state.gamification?.errorQueueClearedCount) || 0,
@@ -707,24 +895,30 @@ export function finalizeRussianExamIfReady(state, examId, config, now = new Date
   if (!Array.isArray(state.pendingNotifications)) {
     state.pendingNotifications = [];
   }
+  const partLabelText = subjectDescriptor?.parts?.find((item) => item.id === part)?.label ?? part;
+  const message = part
+    ? `Родитель проверил ${part === 'part1' ? 'диктант' : 'работу'}! Оценка за ${partLabelText}: «${grade}» (${primaryScore} из ${maxScore}).`
+    : `Родитель проверил работу по предмету «${subjectDescriptor?.label ?? subject}»! Оценка: «${grade}» (${primaryScore} из ${maxScore}).`;
   const notification = {
     id: makeId('notif', resolvedNow, state.pendingNotifications),
     createdAt: resolvedNow,
     examId,
-    subject: 'russian',
+    subject,
     part,
     grade,
     primaryScore,
     maxScore,
     xpAwarded,
     combinedGrade: examInCombined ? combined.combinedGrade : null,
-    message: `Родитель проверил ${part === 'part1' ? 'диктант' : 'работу'}! Оценка за ${part === 'part1' ? 'Часть 1' : 'Часть 2'}: «${grade}» (${primaryScore} из ${maxScore}).`,
+    message,
   };
   if (!existingNotification) {
     state.pendingNotifications.push(notification);
   }
   return exam;
 }
+
+export const finalizeRussianExamIfReady = finalizeExamIfReady;
 
 export function dismissNotification(state, notificationId) {
   if (typeof notificationId !== 'string' || !notificationId || !Array.isArray(state?.pendingNotifications)) return false;

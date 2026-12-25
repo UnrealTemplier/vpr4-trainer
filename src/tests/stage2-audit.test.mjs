@@ -194,7 +194,7 @@ test('аналитика не удваивает сводные пары в св
     },
   );
   const allAttempts = buildAnalyticsAttempts(state, 'all', config);
-  assert.equal(allAttempts.length, 3); // p1, p2, combined
+  assert.equal(allAttempts.length, 2); // p1, p2 (без дублирования combined)
   const summary = calculateAnalyticsSummary(allAttempts);
   assert.equal(summary.attemptCount, 2); // Only regular exams counted in 'all' KPI
   assert.equal(summary.averageDurationSec, 1500);

@@ -1,6 +1,45 @@
 import { calculateCombinedRussianScore } from '../../../engine/exam-builder.js';
 import { getRussianConfig } from '../../../engine/russian-bank.js';
+import {
+  getSubject,
+  getSubjectLabel,
+  getSubjects,
+  hasSubject,
+  subjectFromTaskId,
+} from '../../../engine/subject-registry.js';
 import { createElement, getTaskMeta, resolveContainer } from '../shared.js';
+
+export function getAnalyticsFilters() {
+  const filters = [{ id: 'all', label: 'Все' }];
+  for (const descriptor of getSubjects()) {
+    if (Array.isArray(descriptor.parts) && descriptor.parts.length > 0) {
+      for (const part of descriptor.parts) {
+        filters.push({
+          id: `${descriptor.id}-${part.id}`,
+          label: `${descriptor.label} (${part.label})`,
+          subject: descriptor.id,
+          part: part.id,
+        });
+      }
+      if (descriptor.id === 'russian') {
+        filters.push({
+          id: 'russian-combined',
+          label: 'Русский (Сводный)',
+          subject: 'russian',
+          part: 'combined',
+        });
+      }
+    } else {
+      filters.push({
+        id: descriptor.id,
+        label: descriptor.label,
+        subject: descriptor.id,
+        part: null,
+      });
+    }
+  }
+  return filters;
+}
 
 export const ANALYTICS_FILTERS = Object.freeze([
   { id: 'all', label: 'Все' },
@@ -10,7 +49,6 @@ export const ANALYTICS_FILTERS = Object.freeze([
   { id: 'russian-combined', label: 'Русский (Сводный)' },
 ]);
 
-const FILTER_IDS = new Set(ANALYTICS_FILTERS.map((filter) => filter.id));
 const GRADE_VALUES = new Set([2, 3, 4, 5]);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DEFAULT_COMBINED_CONFIG = Object.freeze({
@@ -46,16 +84,22 @@ function examDate(exam) {
 }
 
 function inferSubject(exam) {
-  if (exam?.subject === 'math' || exam?.subject === 'russian') return exam.subject;
+  if (typeof exam?.subject === 'string' && hasSubject(exam.subject)) return exam.subject;
   const taskIds = [
     ...Object.keys(isObject(exam?.perTask) ? exam.perTask : {}),
     ...(Array.isArray(exam?.tasks) ? exam.tasks : []).map((task) => task?.taskId ?? task?.task?.id ?? task?.id),
   ];
-  return taskIds.some((taskId) => String(taskId).startsWith('rus_')) ? 'russian' : 'math';
+  for (const taskId of taskIds) {
+    const resolved = subjectFromTaskId(taskId);
+    if (resolved) return resolved;
+  }
+  return 'math';
 }
 
-function validPart(value) {
-  return value === 'part1' || value === 'part2' ? value : null;
+function validPart(value, subject = 'russian') {
+  const parts = getSubject(subject)?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) return null;
+  return parts.some((part) => part.id === value) ? value : null;
 }
 
 function validScore(value) {
@@ -78,6 +122,11 @@ function scoreForExam(exam) {
 function maximumForExam(exam, subject, part) {
   const stored = validScore(exam?.maxScore);
   if (stored !== null && stored > 0) return stored;
+  const descriptor = getSubject(subject);
+  if (descriptor && typeof descriptor.defaultMaxScore === 'function') {
+    const value = descriptor.defaultMaxScore(part);
+    if (Number.isFinite(value) && value > 0) return value;
+  }
   if (subject === 'math') return 18;
   if (part === 'part1') return 12;
   if (part === 'part2') return 26;
@@ -90,17 +139,24 @@ function gradeForExam(exam) {
 }
 
 function filterForExam(subject, part) {
-  if (subject === 'math') return 'math';
-  if (part === 'part1') return 'russian-part1';
-  if (part === 'part2') return 'russian-part2';
-  return 'russian-combined';
+  if (part) return `${subject}-${part}`;
+  if (Array.isArray(getSubject(subject)?.parts) && getSubject(subject).parts.length > 0) {
+    return `${subject}-combined`;
+  }
+  return subject;
 }
 
 function examLabel(subject, part) {
-  if (subject === 'math') return 'Математика';
-  if (part === 'part1') return 'Русский язык · Часть 1';
-  if (part === 'part2') return 'Русский язык · Часть 2';
-  return 'Русский язык · Сводный';
+  const descriptor = getSubject(subject);
+  const label = getSubjectLabel(subject);
+  if (part) {
+    const partInfo = descriptor?.parts?.find((item) => item.id === part);
+    return `${label} · ${partInfo?.label ?? part}`;
+  }
+  if (Array.isArray(descriptor?.parts) && descriptor.parts.length > 0) {
+    return `${label} · Сводный`;
+  }
+  return label;
 }
 
 function taskIdFromDescriptor(task) {
@@ -113,7 +169,7 @@ function taskIdFromDescriptor(task) {
 export function normalizeAnalyticsAttempt(exam) {
   if (!isObject(exam)) return null;
   const subject = inferSubject(exam);
-  const part = subject === 'russian' ? validPart(exam.part) : null;
+  const part = validPart(exam.part, subject);
   const score = scoreForExam(exam);
   const maxScore = maximumForExam(exam, subject, part);
   const id = String(exam.id ?? `exam_${examTimestamp(exam)}`);
@@ -221,11 +277,13 @@ export function buildCombinedAttempts(historyOrState, config = null) {
 }
 
 export function normalizeAnalyticsFilter(value) {
-  return FILTER_IDS.has(value) ? value : 'all';
+  const allowed = new Set(getAnalyticsFilters().map((filter) => filter.id));
+  return allowed.has(value) ? value : 'all';
 }
 
 /**
  * Формирует список попыток с учётом выбранного фильтра.
+ * В фильтре «Все» возвращаются только отдельные работы, без дублирования сводных пар.
  */
 export function buildAnalyticsAttempts(stateOrHistory, filter = 'all', config = null) {
   const history = Array.isArray(stateOrHistory)
@@ -233,10 +291,9 @@ export function buildAnalyticsAttempts(stateOrHistory, filter = 'all', config = 
     : (Array.isArray(stateOrHistory?.examHistory) ? stateOrHistory.examHistory : []);
   const normalizedFilter = normalizeAnalyticsFilter(filter);
   const regular = history.map(normalizeAnalyticsAttempt).filter(Boolean);
-  const combined = buildCombinedAttempts(history, config);
   let attempts;
-  if (normalizedFilter === 'russian-combined') attempts = combined;
-  else if (normalizedFilter === 'all') attempts = [...regular, ...combined];
+  if (normalizedFilter === 'russian-combined') attempts = buildCombinedAttempts(history, config);
+  else if (normalizedFilter === 'all') attempts = regular;
   else attempts = regular.filter((attempt) => attempt.filter === normalizedFilter);
   return attempts.sort((first, second) => second.timestamp - first.timestamp
     || first.id.localeCompare(second.id));
@@ -302,6 +359,7 @@ export function calculateAnalyticsSummary(attempts) {
   const averagePercent = latest.length > 0 && latest.every((attempt) => attempt.maxScore > 0)
     ? latest.reduce((sum, attempt) => sum + (attempt.score / attempt.maxScore) * 100, 0) / latest.length
     : null;
+  const hasMixedScales = new Set(latest.map((attempt) => attempt.maxScore)).size > 1;
   const timed = list.filter((attempt) => validDuration(attempt.durationSec) > 0);
   const averageDurationSec = timed.length > 0
     ? timed.reduce((sum, attempt) => sum + validDuration(attempt.durationSec), 0) / timed.length
@@ -311,23 +369,27 @@ export function calculateAnalyticsSummary(attempts) {
     scoredCount: scored.length,
     averageScore,
     averagePercent,
+    hasMixedScales,
     averageDurationSec,
     problemTask: problemTaskFromAttempts(list),
   };
 }
 
-export function getAttemptReportLinks(attempt) {
+export function getAttemptReportLinks(attempt, options = {}) {
   if (!attempt) return [];
+  const suffix = options?.fromParent ? '?from=parent' : '';
   if (attempt.part === 'combined') {
     return [
       { exam: attempt.part1, label: 'Отчёт Части 1' },
       { exam: attempt.part2, label: 'Отчёт Части 2' },
     ].filter((item) => item.exam?.id).map((item) => ({
       label: item.label,
-      href: `#/report/${encodeURIComponent(item.exam.id)}`,
+      href: `#/report/${encodeURIComponent(item.exam.id)}${suffix}`,
     }));
   }
-  return attempt.examId ? [{ label: 'Открыть отчёт', href: `#/report/${encodeURIComponent(attempt.examId)}` }] : [];
+  return attempt.examId
+    ? [{ label: 'Открыть отчёт', href: `#/report/${encodeURIComponent(attempt.examId)}${suffix}` }]
+    : [];
 }
 
 function formatDate(value, withTime = false) {
@@ -591,7 +653,7 @@ export class Analytics {
     const filters = createElement(this.document, 'div', 'analytics__filters');
     filters.setAttribute('role', 'group');
     filters.setAttribute('aria-label', 'Фильтр попыток');
-    for (const definition of ANALYTICS_FILTERS) {
+    for (const definition of getAnalyticsFilters()) {
       const button = makeButton(
         this.document,
         `secondary-button button--compact analytics__filter${definition.id === this.filter ? ' analytics__filter--active' : ''}`,
@@ -611,16 +673,22 @@ export class Analytics {
 
   renderSummary(panel, summary) {
     const cards = createElement(this.document, 'div', 'analytics__cards');
-    const averageScore = summary.averageScore === null
-      ? 'Нет данных'
-      : `${formatDecimal(summary.averageScore)} б.`;
+    const usePercent = this.filter === 'all' || summary.hasMixedScales;
+    const averageLabel = usePercent
+      ? 'Средний результат за последние 3'
+      : 'Средний балл за последние 3';
+    const averageValue = usePercent
+      ? (summary.averagePercent === null ? 'Нет данных' : `${formatDecimal(summary.averagePercent, 0)}%`)
+      : (summary.averageScore === null ? 'Нет данных' : `${formatDecimal(summary.averageScore)} б.`);
     const averageDetail = summary.averagePercent === null
       ? 'Нужны проверенные работы'
-      : `${formatDecimal(summary.averagePercent, 0)}% от максимума за последние 3 работы`;
+      : (usePercent
+        ? 'Средний процент от максимума по разным шкалам'
+        : `${formatDecimal(summary.averagePercent, 0)}% от максимума за последние 3 работы`);
     const problem = summary.problemTask;
     const cardsData = [
       ['Среднее время решения', summary.averageDurationSec === null ? 'Нет данных' : formatDuration(summary.averageDurationSec), 'По работам с сохранённым временем'],
-      ['Средний балл за последние 3', averageScore, averageDetail],
+      [averageLabel, averageValue, averageDetail],
       ['Чаще всего проблемный номер', problem ? `№${problem.number}` : 'Проблем не найдено', problem ? `${problem.title} · ${worksLabel(problem.count)}` : 'Ошибок в проверенных работах нет'],
     ];
     for (const [label, value, detail] of cardsData) {
@@ -639,12 +707,13 @@ export class Analytics {
     const chartData = getAnalyticsChartData(attempts);
     const charts = createElement(this.document, 'div', 'analytics__charts');
     const groups = new Map();
+    const filterDefinitions = getAnalyticsFilters();
     for (const attempt of chartData.scores) {
       if (!groups.has(attempt.filter)) groups.set(attempt.filter, []);
       groups.get(attempt.filter).push(attempt);
     }
     for (const [filter, group] of groups) {
-      const definition = ANALYTICS_FILTERS.find((item) => item.id === filter);
+      const definition = filterDefinitions.find((item) => item.id === filter);
       charts.append(createLineChart(
         this.document,
         group,
@@ -690,7 +759,7 @@ export class Analytics {
           createElement(this.document, 'td', '', formatDuration(attempt.durationSec)),
         );
         const actions = createElement(this.document, 'td', 'analytics__report-actions');
-        for (const linkData of getAttemptReportLinks(attempt)) {
+        for (const linkData of getAttemptReportLinks(attempt, { fromParent: true })) {
           const link = createElement(this.document, 'a', 'secondary-button button--compact', linkData.label);
           link.href = linkData.href;
           actions.append(link);

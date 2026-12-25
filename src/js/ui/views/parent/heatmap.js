@@ -1,4 +1,10 @@
-import { MATH_TASK_IDS, RUSSIAN_TASK_IDS } from '../../../state/gamification.js';
+import {
+  getAllTaskIds,
+  getSubjectLabel,
+  getSubjects,
+  subjectFromTaskId,
+} from '../../../engine/subject-registry.js';
+import { pluralize } from '../../../generators/math/validators.js';
 import { getMasteryLabel } from '../../../state/mastery.js';
 import { togglePinnedTopic } from '../../../state/parent-store.js';
 import {
@@ -65,16 +71,16 @@ export function getHeatmapTone(levelOrInfo, accuracy = null, lastExamFailed = fa
 }
 
 /**
- * Формирует единый список из 11 математических и 15 русских тем.
+ * Формирует единый список тем по всем зарегистрированным предметам.
  */
 export function buildHeatmapRows(state) {
   const pinned = new Set(Array.isArray(state?.parent?.pinnedTopics) ? state.parent.pinnedTopics : []);
   const errorTasks = new Set(
     (Array.isArray(state?.errorQueue) ? state.errorQueue : []).map((entry) => entry?.taskId),
   );
-  const ids = [...MATH_TASK_IDS, ...RUSSIAN_TASK_IDS];
+  const ids = getAllTaskIds();
   return ids.map((taskId) => {
-    const subject = taskId.startsWith('rus_') ? 'russian' : 'math';
+    const subject = subjectFromTaskId(taskId) ?? 'math';
     const meta = getTaskMeta(taskId, subject);
     const skill = state?.skills?.[taskId] ?? {};
     const level = Number.isInteger(skill.masteryLevel) ? skill.masteryLevel : 0;
@@ -84,7 +90,7 @@ export function buildHeatmapRows(state) {
     return {
       taskId,
       subject,
-      subjectLabel: subject === 'russian' ? 'Русский язык' : 'Математика',
+      subjectLabel: getSubjectLabel(subject),
       number: meta?.taskNumber ?? taskNumberFromId(taskId),
       title: meta?.title ?? `Задание №${taskNumberFromId(taskId)}`,
       level,
@@ -128,14 +134,16 @@ function appendLegend(document, container) {
 
 function appendSubjectTable(document, container, rows, subject) {
   const subjectRows = rows.filter((row) => row.subject === subject);
+  if (subjectRows.length === 0) return;
   const section = createElement(document, 'section', 'heatmap__subject');
   const heading = createElement(document, 'div', 'panel-header');
+  const taskWord = pluralize(subjectRows.length, ['задание', 'задания', 'заданий']);
   heading.append(
     createElement(
       document,
       'h2',
       '',
-      subject === 'russian' ? 'Русский язык (15 заданий)' : 'Математика (11 заданий)',
+      `${getSubjectLabel(subject)} (${subjectRows.length} ${taskWord})`,
     ),
     createElement(document, 'span', 'count-badge', String(subjectRows.length)),
   );
@@ -279,9 +287,11 @@ export class Heatmap {
     const pinnedCount = Array.isArray(this.getState()?.parent?.pinnedTopics)
       ? this.getState().parent.pinnedTopics.length
       : 0;
+    const rows = buildHeatmapRows(this.getState());
+    const topicWord = pluralize(rows.length, ['тема', 'темы', 'тем']);
     header.append(
       createElement(this.document, 'h2', '', 'Тепловая карта тем'),
-      createElement(this.document, 'span', 'count-badge', '26 тем'),
+      createElement(this.document, 'span', 'count-badge', `${rows.length} ${topicWord}`),
     );
     panel.append(
       header,
@@ -294,9 +304,9 @@ export class Heatmap {
       createElement(this.document, 'p', 'heatmap__pinned', `В плане на сегодня: ${pinnedCount} из 3`),
     );
     appendLegend(this.document, panel);
-    const rows = buildHeatmapRows(this.getState());
-    appendSubjectTable(this.document, panel, rows, 'math');
-    appendSubjectTable(this.document, panel, rows, 'russian');
+    for (const descriptor of getSubjects()) {
+      appendSubjectTable(this.document, panel, rows, descriptor.id);
+    }
     this.root.append(panel);
   }
 

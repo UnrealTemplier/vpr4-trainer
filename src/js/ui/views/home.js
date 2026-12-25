@@ -144,6 +144,14 @@ function renderNotifications(container, context) {
     ?? `Родитель проверил работу! Оценка: «${notification.grade ?? '—'}».`;
   const xp = Number(notification.xpAwarded) || 0;
   banner.append(createElement(document, 'p', '', xp > 0 ? `${text} Начислено ${xp} XP.` : text));
+  if (typeof notification.comment === 'string' && notification.comment.trim()) {
+    banner.append(createElement(
+      document,
+      'p',
+      'home-notification__comment',
+      `Комментарий родителя: ${notification.comment.trim()}`,
+    ));
+  }
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'secondary-button button--compact';

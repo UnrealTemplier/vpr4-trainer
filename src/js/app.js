@@ -138,6 +138,10 @@ function renderNotFound(root, route) {
   root.append(panel);
 }
 
+export function shouldKeepParentUnlocked(route) {
+  return Boolean(route && (route.name === 'parent' || (route.name === 'report' && route.params?.from === 'parent')));
+}
+
 export function activeExamHash(exam) {
   return getDefaultExamHash(exam?.subject ?? 'math', exam?.part ?? null);
 }
@@ -180,6 +184,7 @@ export function startApp() {
   let russianBanksError = null;
   let russianBanksLoading = false;
   let russianBanksPromise = null;
+  let pendingRoute = null;
 
   function startRussianBanksPreload() {
     russianBanksError = null;
@@ -434,6 +439,7 @@ export function startApp() {
     },
     save: persistState,
     refreshHeader: renderHeader,
+    shouldKeepParentUnlocked: () => shouldKeepParentUnlocked(pendingRoute ?? parseHash(window.location.hash)),
     navigate(hash) {
       const nextHash = hash.startsWith('#') ? hash : `#${hash}`;
       if (window.location.hash === nextHash) renderRoute();
@@ -454,9 +460,11 @@ export function startApp() {
   }
 
   function renderRoute() {
+    const route = parseHash(window.location.hash);
+    pendingRoute = route;
     if (typeof currentCleanup === 'function') currentCleanup();
     currentCleanup = null;
-    const route = parseHash(window.location.hash);
+    if (!shouldKeepParentUnlocked(route)) lockParent();
     main.replaceChildren();
     main.className = route.name === 'train'
       || (route.name === 'exam' && route.subject === 'russian' && route.part === 'part1')
